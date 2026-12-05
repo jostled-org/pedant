@@ -1,0 +1,16 @@
+{
+  "spec_version": "0.1.0",
+  "source_hash": "8ae29d607e6a5f94a19ff672675c3994f64f93eda57a04072c0f8b1fccfd74c3",
+  "crate_name": "globset",
+  "crate_version": "0.4.22",
+  "analysis_tier": "syntactic",
+  "timestamp": 1796506464,
+  "analysis_completeness": {
+    "analyzed_files": 5,
+    "skipped_files": 0
+  },
+  "rust_version": "1.88",
+  "profile": {
+    "findings": []
+  }
+}

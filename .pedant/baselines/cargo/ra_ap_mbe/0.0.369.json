@@ -1,0 +1,16 @@
+{
+  "spec_version": "0.1.0",
+  "source_hash": "79d650f5f33fef003435b130ede3ee50fb6441772794c40d3f8f4ebefd31a6ca",
+  "crate_name": "ra_ap_mbe",
+  "crate_version": "0.0.369",
+  "analysis_tier": "syntactic",
+  "timestamp": 1796506498,
+  "analysis_completeness": {
+    "analyzed_files": 8,
+    "skipped_files": 0
+  },
+  "rust_version": "1.98",
+  "profile": {
+    "findings": []
+  }
+}

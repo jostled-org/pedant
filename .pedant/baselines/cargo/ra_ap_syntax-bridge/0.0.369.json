@@ -1,0 +1,16 @@
+{
+  "spec_version": "0.1.0",
+  "source_hash": "88c2ae94d4923f601e5ec15297a59f9b9b894aa7218d3880a0dea7a75acebdd3",
+  "crate_name": "ra_ap_syntax-bridge",
+  "crate_version": "0.0.369",
+  "analysis_tier": "syntactic",
+  "timestamp": 1796506500,
+  "analysis_completeness": {
+    "analyzed_files": 4,
+    "skipped_files": 0
+  },
+  "rust_version": "1.98",
+  "profile": {
+    "findings": []
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "spec_version": "0.1.0",
+  "source_hash": "bca28a1626fc5e36f59823ba837d64fec5f6a66cb704990696258e806c3ee1e1",
+  "crate_name": "regex-syntax",
+  "crate_version": "0.8.12",
+  "analysis_tier": "syntactic",
+  "timestamp": 1796506504,
+  "analysis_completeness": {
+    "analyzed_files": 33,
+    "skipped_files": 0
+  },
+  "rust_version": "1.65",
+  "profile": {
+    "findings": []
+  }
+}

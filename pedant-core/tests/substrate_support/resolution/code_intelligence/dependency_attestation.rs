@@ -268,17 +268,21 @@ fn accepted_sites(admitted: &AdmittedDependency) -> BTreeSet<String> {
     admitted
         .accepted_findings
         .iter()
-        .map(|accepted| {
+        .flat_map(|accepted| {
             assert_the_row_excuses_something(admitted.edge.package, accepted);
-            site(accepted.capability, accepted.file, accepted.evidence)
+            accepted
+                .evidence
+                .iter()
+                .map(|evidence| site(accepted.capability, accepted.file, evidence))
         })
         .collect()
 }
 
 /// One accepted row names a capability this closure forbids, and says why.
 ///
-/// A row for a capability nothing forbade could never match a reported site. It
-/// would sit in the table reading like an audit finding and excuse nothing.
+/// A row for a capability nothing forbade, or a row that names no symbol, could
+/// never match a reported site. It would sit in the table reading like an audit
+/// finding and excuse nothing.
 fn assert_the_row_excuses_something(package: &str, accepted: &AcceptedFinding) {
     assert!(
         FORBIDDEN_CAPABILITIES.contains(&accepted.capability),
@@ -287,8 +291,14 @@ fn assert_the_row_excuses_something(package: &str, accepted: &AcceptedFinding) {
         accepted.file
     );
     assert!(
+        !accepted.evidence.is_empty(),
+        "{package} accepts {} at {} without naming a symbol",
+        accepted.capability,
+        accepted.file
+    );
+    assert!(
         !accepted.reason.is_empty(),
-        "{package} accepts the {} site at {} with no reason",
+        "{package} accepts the {:?} sites at {} with no reason",
         accepted.evidence,
         accepted.file
     );

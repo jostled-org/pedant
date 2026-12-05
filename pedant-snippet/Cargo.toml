@@ -76,7 +76,7 @@ clap = { version = "4", features = ["derive"] }
 # selects tokio's `net` to reopen FIFO streams, a socket capability a
 # read-only product has no reason to hold. The server reads and writes
 # tokio's own standard streams through the async read/write transport.
-rmcp = { version = "3", features = ["server", "transport-async-rw"] }
+rmcp = { version = "3", default-features = false, features = ["server", "transport-async-rw"] }
 # `rc` is what lets an answer serialize the shared handles it already holds.
 # Without it every `Arc` in a response would have to be deep-copied into an
 # owned twin on the way out, which is the allocation the sharing exists to
@@ -99,7 +99,8 @@ tokio = { version = "1", features = ["rt", "time", "io-std"] }
 # registers macOS temporary roots successfully but misses ordinary create,
 # modify, and rename events in them, so this repository selects kqueue for the
 # same reason `pedant-mcp` does. Linux and Windows keep notify's own
-# platform-gated backends.
+# platform-gated backends. It stays on notify 8 for the reason `pedant-mcp`
+# gives: rust-analyzer's VFS still requires notify ^8.
 notify = { version = "8", default-features = false, features = ["macos_kqueue"] }
 # The ignore-aware repository walker. `default-features = false` leaves out the
 # SIMD acceleration feature; the walker reads directory entries and ignore

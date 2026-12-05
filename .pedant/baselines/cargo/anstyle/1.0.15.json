@@ -1,0 +1,27 @@
+{
+  "spec_version": "0.1.0",
+  "source_hash": "2fdafd6df834d185138fce22c3c1fd533c458e86ab7b0c3b627cf01e6d9bbe19",
+  "crate_name": "anstyle",
+  "crate_version": "1.0.15",
+  "analysis_tier": "syntactic",
+  "timestamp": 1796506459,
+  "analysis_completeness": {
+    "analyzed_files": 6,
+    "skipped_files": 0
+  },
+  "rust_version": "1.66.0",
+  "profile": {
+    "findings": [
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/color.rs",
+          "line": 615,
+          "column": 9
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      }
+    ]
+  }
+}

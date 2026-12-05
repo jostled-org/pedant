@@ -1,0 +1,16 @@
+{
+  "spec_version": "0.1.0",
+  "source_hash": "8dccd1f2fb21d2f992bc9f4447f775229a1f2552b2247289488fdcd2e7b45e94",
+  "crate_name": "toml",
+  "crate_version": "1.2.3+spec-1.1.0",
+  "analysis_tier": "syntactic",
+  "timestamp": 1796506515,
+  "analysis_completeness": {
+    "analyzed_files": 36,
+    "skipped_files": 0
+  },
+  "rust_version": "1.85",
+  "profile": {
+    "findings": []
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "spec_version": "0.1.0",
+  "source_hash": "e1ff035c02d07273b64ffceef102ff0cb4f011afaacc8c8bd50ee77114cf451d",
+  "crate_name": "ra_ap_hir-ide",
+  "crate_version": "0.0.369",
+  "analysis_tier": "syntactic",
+  "timestamp": 1796506492,
+  "analysis_completeness": {
+    "analyzed_files": 40,
+    "skipped_files": 0
+  },
+  "rust_version": "1.98",
+  "profile": {
+    "findings": []
+  }
+}

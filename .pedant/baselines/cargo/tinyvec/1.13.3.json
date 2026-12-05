@@ -1,0 +1,15 @@
+{
+  "spec_version": "0.1.0",
+  "source_hash": "ba644247c59b625d5b3dbbae89517679553d6673ba89278f87fac6abcf9dca2c",
+  "crate_name": "tinyvec",
+  "crate_version": "1.13.3",
+  "analysis_tier": "syntactic",
+  "timestamp": 1796506514,
+  "analysis_completeness": {
+    "analyzed_files": 8,
+    "skipped_files": 0
+  },
+  "profile": {
+    "findings": []
+  }
+}

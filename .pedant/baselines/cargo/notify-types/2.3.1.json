@@ -1,0 +1,27 @@
+{
+  "spec_version": "0.1.0",
+  "source_hash": "d4244547d2977d40cd4db20cb629d69a2e8a6bfc95686de84c2bf5271409b597",
+  "crate_name": "notify-types",
+  "crate_version": "2.3.1",
+  "analysis_tier": "syntactic",
+  "timestamp": 1796506485,
+  "analysis_completeness": {
+    "analyzed_files": 4,
+    "skipped_files": 0
+  },
+  "rust_version": "1.91",
+  "profile": {
+    "findings": [
+      {
+        "capability": "system_time",
+        "location": {
+          "file": "./src/debouncer_full.rs",
+          "line": 7,
+          "column": 5
+        },
+        "evidence": "std::time::Instant",
+        "origin": "import"
+      }
+    ]
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "spec_version": "0.1.0",
+  "source_hash": "0a37c116b56aa2dc0c37bddff3a4729cc1d3ba19d6408ff583690f994b5e818c",
+  "crate_name": "wasm-bindgen-shared",
+  "crate_version": "0.2.130",
+  "analysis_tier": "syntactic",
+  "timestamp": 1796506519,
+  "analysis_completeness": {
+    "analyzed_files": 5,
+    "skipped_files": 0
+  },
+  "rust_version": "1.81",
+  "profile": {
+    "findings": [
+      {
+        "capability": "process_exec",
+        "location": {
+          "file": "./build.rs",
+          "line": 5,
+          "column": 1
+        },
+        "evidence": "std::process::Command",
+        "origin": "import",
+        "execution_context": "build_hook"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./build.rs",
+          "line": 56,
+          "column": 27
+        },
+        "evidence": "std::fs::read_to_string",
+        "origin": "import",
+        "execution_context": "build_hook"
+      }
+    ]
+  }
+}

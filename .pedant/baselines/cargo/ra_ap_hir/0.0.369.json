@@ -1,0 +1,27 @@
+{
+  "spec_version": "0.1.0",
+  "source_hash": "01fd5876f6785a1a9735aff7327942e1fcf1fa865a9e47515791c3d0be818cbf",
+  "crate_name": "ra_ap_hir",
+  "crate_version": "0.0.369",
+  "analysis_tier": "syntactic",
+  "timestamp": 1796506491,
+  "analysis_completeness": {
+    "analyzed_files": 15,
+    "skipped_files": 0
+  },
+  "rust_version": "1.98",
+  "profile": {
+    "findings": [
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/lib.rs",
+          "line": 618,
+          "column": 22
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      }
+    ]
+  }
+}

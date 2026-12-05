@@ -1,0 +1,16 @@
+{
+  "spec_version": "0.1.0",
+  "source_hash": "e0184f01098ac1daff82672f24950a8b4767d798949bfaf6a5789b2f766879f2",
+  "crate_name": "rustc-hash",
+  "crate_version": "2.1.4",
+  "analysis_tier": "syntactic",
+  "timestamp": 1796506505,
+  "analysis_completeness": {
+    "analyzed_files": 3,
+    "skipped_files": 0
+  },
+  "rust_version": "1.77",
+  "profile": {
+    "findings": []
+  }
+}

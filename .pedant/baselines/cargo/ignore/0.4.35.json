@@ -1,0 +1,197 @@
+{
+  "spec_version": "0.1.0",
+  "source_hash": "ca3cacaef1e307b5650d738dd89dd40ed8513a6dad009bfacbc9c64e3dbc1c80",
+  "crate_name": "ignore",
+  "crate_version": "0.4.35",
+  "analysis_tier": "syntactic",
+  "timestamp": 1796506468,
+  "analysis_completeness": {
+    "analyzed_files": 9,
+    "skipped_files": 0
+  },
+  "rust_version": "1.88",
+  "profile": {
+    "findings": [
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/dir.rs",
+          "line": 16,
+          "column": 1
+        },
+        "evidence": "std::fs::self",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/dir.rs",
+          "line": 16,
+          "column": 1
+        },
+        "evidence": "std::fs::File",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/dir.rs",
+          "line": 16,
+          "column": 1
+        },
+        "evidence": "std::fs::FileType",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/dir.rs",
+          "line": 1182,
+          "column": 24
+        },
+        "evidence": "std::fs::File::create",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/dir.rs",
+          "line": 1187,
+          "column": 9
+        },
+        "evidence": "std::fs::create_dir_all",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/dir.rs",
+          "line": 1712,
+          "column": 17
+        },
+        "evidence": "std::fs::remove_file",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/gitignore.rs",
+          "line": 10,
+          "column": 1
+        },
+        "evidence": "std::fs::File",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/gitignore.rs",
+          "line": 788,
+          "column": 9
+        },
+        "evidence": "std::fs::write",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/incremental.rs",
+          "line": 604,
+          "column": 5
+        },
+        "evidence": "std::fs::self",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/incremental.rs",
+          "line": 604,
+          "column": 5
+        },
+        "evidence": "std::fs::File",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/lib.rs",
+          "line": 483,
+          "column": 5
+        },
+        "evidence": "std::fs",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/walk.rs",
+          "line": 1,
+          "column": 1
+        },
+        "evidence": "std::fs::self",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/walk.rs",
+          "line": 1,
+          "column": 1
+        },
+        "evidence": "std::fs::FileType",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/walk.rs",
+          "line": 1,
+          "column": 1
+        },
+        "evidence": "std::fs::Metadata",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/walk.rs",
+          "line": 11,
+          "column": 1
+        },
+        "evidence": "walkdir::WalkDir",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/walk.rs",
+          "line": 221,
+          "column": 9
+        },
+        "evidence": "walkdir::DirEntryExt",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/walk.rs",
+          "line": 2265,
+          "column": 5
+        },
+        "evidence": "std::fs::self",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/walk.rs",
+          "line": 2265,
+          "column": 5
+        },
+        "evidence": "std::fs::File",
+        "origin": "import"
+      }
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "spec_version": "0.1.0",
+  "source_hash": "001ec98e8c61de5cb4df2f428f50f2e45dca5f9febf421e2a07c77fcb41d5e18",
+  "crate_name": "wasm-bindgen-macro-support",
+  "crate_version": "0.2.130",
+  "analysis_tier": "syntactic",
+  "timestamp": 1796506519,
+  "analysis_completeness": {
+    "analyzed_files": 8,
+    "skipped_files": 0
+  },
+  "rust_version": "1.81",
+  "profile": {
+    "findings": [
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/encode.rs",
+          "line": 5,
+          "column": 1
+        },
+        "evidence": "std::fs",
+        "origin": "import"
+      }
+    ]
+  }
+}

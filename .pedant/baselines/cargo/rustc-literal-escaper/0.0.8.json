@@ -1,0 +1,16 @@
+{
+  "spec_version": "0.1.0",
+  "source_hash": "432a6d339db5b2c32425e87cbbf34a364edc11b0e79c8dfc1f8c8e14460615da",
+  "crate_name": "rustc-literal-escaper",
+  "crate_version": "0.0.8",
+  "analysis_tier": "syntactic",
+  "timestamp": 1796506505,
+  "analysis_completeness": {
+    "analyzed_files": 1,
+    "skipped_files": 0
+  },
+  "rust_version": "1.89",
+  "profile": {
+    "findings": []
+  }
+}

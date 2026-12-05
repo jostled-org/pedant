@@ -1,0 +1,15 @@
+{
+  "spec_version": "0.1.0",
+  "source_hash": "1fc41320b3a56c037c18395d90f0b49bd073305f374dda2f462a89b3f63178dc",
+  "crate_name": "ra-ap-rustc_parse_format",
+  "crate_version": "0.180.0",
+  "analysis_tier": "syntactic",
+  "timestamp": 1796506490,
+  "analysis_completeness": {
+    "analyzed_files": 2,
+    "skipped_files": 0
+  },
+  "profile": {
+    "findings": []
+  }
+}

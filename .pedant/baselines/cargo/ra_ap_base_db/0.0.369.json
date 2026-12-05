@@ -1,0 +1,16 @@
+{
+  "spec_version": "0.1.0",
+  "source_hash": "60e0b1e8056e0fb73050c904f610d9c1afc199db4fc730f0f785bb72a9f895f3",
+  "crate_name": "ra_ap_base_db",
+  "crate_version": "0.0.369",
+  "analysis_tier": "syntactic",
+  "timestamp": 1796506491,
+  "analysis_completeness": {
+    "analyzed_files": 5,
+    "skipped_files": 0
+  },
+  "rust_version": "1.98",
+  "profile": {
+    "findings": []
+  }
+}

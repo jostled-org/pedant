@@ -1,0 +1,27 @@
+{
+  "spec_version": "0.1.0",
+  "source_hash": "0a1cb6114c42b6109769c711948f8feb3caa9c116a533b57efb40884aee2d8b3",
+  "crate_name": "const-oid",
+  "crate_version": "0.10.3",
+  "analysis_tier": "syntactic",
+  "timestamp": 1796506462,
+  "analysis_completeness": {
+    "analyzed_files": 10,
+    "skipped_files": 0
+  },
+  "rust_version": "1.85",
+  "profile": {
+    "findings": [
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/lib.rs",
+          "line": 320,
+          "column": 9
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      }
+    ]
+  }
+}

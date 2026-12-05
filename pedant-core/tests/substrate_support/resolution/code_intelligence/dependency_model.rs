@@ -179,8 +179,9 @@ pub(crate) const FORBIDDEN_CAPABILITIES: &[Capability] = &[
     Capability::Network,
 ];
 
-/// One site in an admitted crate's attestation that states a capability this
-/// closure otherwise forbids, and the reason the audit admitted it.
+/// The sites in one file of an admitted crate's attestation that state a
+/// capability this closure otherwise forbids, and the reason the audit admitted
+/// them.
 ///
 /// A forbidden finding is not automatically a forbidden crate: a hashing crate
 /// that writes a file in its own test module ships no writer, and a watcher that
@@ -189,14 +190,17 @@ pub(crate) const FORBIDDEN_CAPABILITIES: &[Capability] = &[
 ///
 /// The row is matched on the file and the evidence rather than the line, so a
 /// patch bump that moves a test module does not rewrite the table while a new
-/// spawn, socket, or write the audit never saw still fails it.
+/// spawn, socket, or write the audit never saw still fails it. Each listed
+/// symbol is its own site: the comparison is exact in both directions, so one
+/// row cannot excuse a symbol it does not name.
 pub(crate) struct AcceptedFinding {
     /// The forbidden capability the site states.
     pub(crate) capability: Capability,
     /// The attestation-relative source the site sits in.
     pub(crate) file: &'static str,
-    /// The exact symbol pedant named as the evidence.
-    pub(crate) evidence: &'static str,
+    /// Every exact symbol pedant named as evidence for this capability in this
+    /// file.
+    pub(crate) evidence: &'static [&'static str],
     /// Why the audit admitted it.
     pub(crate) reason: &'static str,
 }
@@ -218,8 +222,8 @@ pub(crate) struct AdmittedDependency {
 /// The reason a write inside a crate's own tests is not a write this product
 /// ships.
 ///
-/// Four of the six accepted sites are this one fact, and one spelling of it
-/// keeps them from drifting into disagreeing about what a test module is.
+/// Most accepted sites are this one fact, and one spelling of it keeps them from
+/// drifting into disagreeing about what a test module is.
 const TEST_SCAFFOLDING: &str = "the crate's own test scaffolding, which no non-test build compiles";
 
 /// The watcher, ignore walker, and digest owner, added before any code consumes
@@ -236,33 +240,108 @@ pub(crate) const ADMITTED_DEPENDENCIES: &[AdmittedDependency] = &[
             AcceptedFinding {
                 capability: Capability::ProcessExec,
                 file: "./src/fsevent.rs",
-                evidence: "std::process::id",
+                evidence: &["std::process::id"],
                 reason: "reading this process's own identifier to tag the events it raised itself, \
                          which starts nothing; the FSEvents backend holding it is deselected here \
                          in favour of macos_kqueue",
             },
             AcceptedFinding {
+                capability: Capability::Network,
+                file: "./src/fsevent.rs",
+                evidence: &["https://github.com/notify-rs/notify/issues/729"],
+                reason: "an issue link quoted in an `#[ignore]` reason on one of the crate's own \
+                         tests; it is text, and nothing requests it",
+            },
+            AcceptedFinding {
                 capability: Capability::FileWrite,
                 file: "./src/fsevent.rs",
-                evidence: "tempfile::tempdir",
+                evidence: &[
+                    "std::fs::create_dir",
+                    "std::fs::create_dir_all",
+                    "std::fs::hard_link",
+                    "std::fs::remove_dir",
+                    "std::fs::remove_file",
+                    "std::fs::rename",
+                    "std::fs::set_permissions",
+                    "std::fs::write",
+                    "tempfile::tempdir",
+                ],
                 reason: TEST_SCAFFOLDING,
             },
             AcceptedFinding {
                 capability: Capability::FileWrite,
                 file: "./src/inotify.rs",
-                evidence: "tempfile::tempdir",
+                evidence: &[
+                    "std::fs::create_dir",
+                    "std::fs::create_dir_all",
+                    "std::fs::hard_link",
+                    "std::fs::remove_dir",
+                    "std::fs::remove_dir_all",
+                    "std::fs::remove_file",
+                    "std::fs::rename",
+                    "std::fs::set_permissions",
+                    "std::fs::write",
+                    "tempfile::tempdir",
+                ],
                 reason: TEST_SCAFFOLDING,
             },
             AcceptedFinding {
                 capability: Capability::FileWrite,
-                file: "./src/inotify.rs",
-                evidence: "std::fs::create_dir",
+                file: "./src/kqueue.rs",
+                evidence: &[
+                    "std::fs::create_dir",
+                    "std::fs::create_dir_all",
+                    "std::fs::hard_link",
+                    "std::fs::remove_dir",
+                    "std::fs::remove_file",
+                    "std::fs::rename",
+                    "std::fs::set_permissions",
+                    "std::fs::write",
+                ],
                 reason: TEST_SCAFFOLDING,
             },
             AcceptedFinding {
                 capability: Capability::FileWrite,
                 file: "./src/lib.rs",
-                evidence: "tempfile::tempdir",
+                evidence: &[
+                    "std::fs::create_dir",
+                    "std::fs::remove_file",
+                    "std::fs::write",
+                    "tempfile::tempdir",
+                ],
+                reason: TEST_SCAFFOLDING,
+            },
+            AcceptedFinding {
+                capability: Capability::FileWrite,
+                file: "./src/poll.rs",
+                evidence: &[
+                    "std::fs::create_dir",
+                    "std::fs::remove_file",
+                    "std::fs::rename",
+                    "std::fs::write",
+                ],
+                reason: TEST_SCAFFOLDING,
+            },
+            AcceptedFinding {
+                capability: Capability::FileWrite,
+                file: "./src/test.rs",
+                evidence: &["tempfile::tempdir"],
+                reason: TEST_SCAFFOLDING,
+            },
+            AcceptedFinding {
+                capability: Capability::FileWrite,
+                file: "./src/windows.rs",
+                evidence: &[
+                    "std::fs::create_dir",
+                    "std::fs::create_dir_all",
+                    "std::fs::hard_link",
+                    "std::fs::remove_dir",
+                    "std::fs::remove_file",
+                    "std::fs::rename",
+                    "std::fs::set_permissions",
+                    "std::fs::write",
+                    "tempfile::tempdir",
+                ],
                 reason: TEST_SCAFFOLDING,
             },
         ],
@@ -278,13 +357,13 @@ pub(crate) const ADMITTED_DEPENDENCIES: &[AdmittedDependency] = &[
             AcceptedFinding {
                 capability: Capability::FileWrite,
                 file: "./src/dir.rs",
-                evidence: "std::fs::create_dir_all",
+                evidence: &["std::fs::create_dir_all", "std::fs::remove_file"],
                 reason: TEST_SCAFFOLDING,
             },
             AcceptedFinding {
                 capability: Capability::FileWrite,
-                file: "./src/dir.rs",
-                evidence: "std::fs::remove_file",
+                file: "./src/gitignore.rs",
+                evidence: &["std::fs::write"],
                 reason: TEST_SCAFFOLDING,
             },
         ],

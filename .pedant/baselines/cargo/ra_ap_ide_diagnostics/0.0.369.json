@@ -1,0 +1,67 @@
+{
+  "spec_version": "0.1.0",
+  "source_hash": "e2fb0c095b01042cda677506971513bc47453af5dd1eee50cef448daacf2ab78",
+  "crate_name": "ra_ap_ide_diagnostics",
+  "crate_version": "0.0.369",
+  "analysis_tier": "syntactic",
+  "timestamp": 1796506498,
+  "analysis_completeness": {
+    "analyzed_files": 85,
+    "skipped_files": 0
+  },
+  "rust_version": "1.98",
+  "profile": {
+    "findings": [
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/lib.rs",
+          "line": 154,
+          "column": 25
+        },
+        "evidence": "https://doc.rust-lang.org/stable/error_codes/{e}.html",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/lib.rs",
+          "line": 157,
+          "column": 30
+        },
+        "evidence": "https://doc.rust-lang.org/stable/reference/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/lib.rs",
+          "line": 160,
+          "column": 25
+        },
+        "evidence": "https://doc.rust-lang.org/rustc/?search={e}",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/lib.rs",
+          "line": 163,
+          "column": 25
+        },
+        "evidence": "https://rust-lang.github.io/rust-clippy/master/#/{e}",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/lib.rs",
+          "line": 166,
+          "column": 25
+        },
+        "evidence": "https://rust-analyzer.github.io/book/diagnostics.html#{e}",
+        "origin": "string_literal"
+      }
+    ]
+  }
+}

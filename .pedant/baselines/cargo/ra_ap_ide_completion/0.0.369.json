@@ -1,0 +1,16 @@
+{
+  "spec_version": "0.1.0",
+  "source_hash": "f94503d59d81468bb97bae2ac9f1a522d1aad03bf2f444b5ac30c2b41cbe3f9a",
+  "crate_name": "ra_ap_ide_completion",
+  "crate_version": "0.0.369",
+  "analysis_tier": "syntactic",
+  "timestamp": 1796506497,
+  "analysis_completeness": {
+    "analyzed_files": 65,
+    "skipped_files": 0
+  },
+  "rust_version": "1.98",
+  "profile": {
+    "findings": []
+  }
+}

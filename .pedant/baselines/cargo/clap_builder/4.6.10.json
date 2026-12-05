@@ -1,0 +1,27 @@
+{
+  "spec_version": "0.1.0",
+  "source_hash": "5d5302dd72a8eb493be8284befdf65a49851900311df03ff8a9cc9beae66bb12",
+  "crate_name": "clap_builder",
+  "crate_version": "4.6.10",
+  "analysis_tier": "syntactic",
+  "timestamp": 1796506462,
+  "analysis_completeness": {
+    "analyzed_files": 57,
+    "skipped_files": 0
+  },
+  "rust_version": "1.85",
+  "profile": {
+    "findings": [
+      {
+        "capability": "process_exec",
+        "location": {
+          "file": "./src/error/mod.rs",
+          "line": 248,
+          "column": 9
+        },
+        "evidence": "std::process::exit",
+        "origin": "import"
+      }
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "spec_version": "0.1.0",
+  "source_hash": "1b9bc156ca51b442bd26bd2372aa8756c0a2908cf1ec62ca856485e43fcf5fb2",
+  "crate_name": "ra-ap-rustc_lexer",
+  "crate_version": "0.180.0",
+  "analysis_tier": "syntactic",
+  "timestamp": 1796506490,
+  "analysis_completeness": {
+    "analyzed_files": 2,
+    "skipped_files": 0
+  },
+  "profile": {
+    "findings": []
+  }
+}

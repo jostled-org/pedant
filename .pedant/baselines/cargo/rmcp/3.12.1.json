@@ -1,0 +1,6369 @@
+{
+  "spec_version": "0.1.0",
+  "source_hash": "05839a5680395af3a0645ed97c5991344dbfd3d72aedcb9c91e1c0e5190d3fff",
+  "crate_name": "rmcp",
+  "crate_version": "3.12.1",
+  "analysis_tier": "syntactic",
+  "timestamp": 1796506505,
+  "analysis_completeness": {
+    "analyzed_files": 70,
+    "skipped_files": 0
+  },
+  "rust_version": "1.88",
+  "profile": {
+    "findings": [
+      {
+        "capability": "env_access",
+        "location": {
+          "file": "./build.rs",
+          "line": 4,
+          "column": 24
+        },
+        "evidence": "std::env::var",
+        "origin": "import",
+        "execution_context": "build_hook"
+      },
+      {
+        "capability": "process_exec",
+        "location": {
+          "file": "./build.rs",
+          "line": 17,
+          "column": 21
+        },
+        "evidence": "std::process::Command::new",
+        "origin": "import",
+        "execution_context": "build_hook"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/handler/server/skill_catalog.rs",
+          "line": 510,
+          "column": 14
+        },
+        "evidence": "libc::ELOOP",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/handler/server/skill_catalog.rs",
+          "line": 512,
+          "column": 14
+        },
+        "evidence": "libc::EMLINK",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/handler/server/skill_catalog.rs",
+          "line": 514,
+          "column": 14
+        },
+        "evidence": "libc::EFTYPE",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/handler/server/skill_catalog.rs",
+          "line": 516,
+          "column": 38
+        },
+        "evidence": "windows_sys::Win32::Foundation::ERROR_STOPPED_ON_SYMLINK",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/handler/server/skill_catalog.rs",
+          "line": 550,
+          "column": 18
+        },
+        "evidence": "libc::ENXIO",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/handler/server/skill_catalog.rs",
+          "line": 550,
+          "column": 32
+        },
+        "evidence": "libc::ENODEV",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/handler/server/skill_catalog.rs",
+          "line": 553,
+          "column": 35
+        },
+        "evidence": "windows_sys::Win32::Foundation::ERROR_DIRECTORY_NOT_SUPPORTED",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/handler/server/skill_catalog.rs",
+          "line": 764,
+          "column": 5
+        },
+        "evidence": "std::fs::File",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/handler/server/skill_catalog.rs",
+          "line": 770,
+          "column": 19
+        },
+        "evidence": "tempfile::tempdir",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/handler/server/skill_catalog.rs",
+          "line": 796,
+          "column": 9
+        },
+        "evidence": "std::fs",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/handler/server/skill_catalog.rs",
+          "line": 829,
+          "column": 9
+        },
+        "evidence": "std::fs",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/handler/server/skill_catalog.rs",
+          "line": 871,
+          "column": 9
+        },
+        "evidence": "std::fs",
+        "origin": "import"
+      },
+      {
+        "capability": "process_exec",
+        "location": {
+          "file": "./src/handler/server/skill_catalog.rs",
+          "line": 871,
+          "column": 9
+        },
+        "evidence": "std::process::Command",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/handler/server/skill_catalog.rs",
+          "line": 907,
+          "column": 9
+        },
+        "evidence": "std::fs::write",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/handler/server/skill_catalog.rs",
+          "line": 931,
+          "column": 9
+        },
+        "evidence": "std::fs",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/model.rs",
+          "line": 6150,
+          "column": 18
+        },
+        "evidence": "https://example.com/icon.png",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/model.rs",
+          "line": 6157,
+          "column": 33
+        },
+        "evidence": "https://example.com/icon.png",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/model.rs",
+          "line": 6192,
+          "column": 26
+        },
+        "evidence": "https://example.com/icon.png",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/model.rs",
+          "line": 6198,
+          "column": 26
+        },
+        "evidence": "https://example.com/icon.svg",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/model.rs",
+          "line": 6204,
+          "column": 31
+        },
+        "evidence": "https://example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/model.rs",
+          "line": 6210,
+          "column": 40
+        },
+        "evidence": "https://example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/model.rs",
+          "line": 6212,
+          "column": 45
+        },
+        "evidence": "https://example.com/icon.png",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/model.rs",
+          "line": 6247,
+          "column": 26
+        },
+        "evidence": "https://example.com/server.png",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/model.rs",
+          "line": 6252,
+          "column": 35
+        },
+        "evidence": "https://docs.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/model.rs",
+          "line": 6262,
+          "column": 13
+        },
+        "evidence": "https://example.com/server.png",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/model.rs",
+          "line": 6266,
+          "column": 54
+        },
+        "evidence": "https://docs.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/model.rs",
+          "line": 6360,
+          "column": 29
+        },
+        "evidence": "https://example.com/form",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/model.rs",
+          "line": 6400,
+          "column": 18
+        },
+        "evidence": "https://example.com/form",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "system_time",
+        "location": {
+          "file": "./src/model/annotated.rs",
+          "line": 7,
+          "column": 1
+        },
+        "evidence": "chrono::DateTime",
+        "origin": "import"
+      },
+      {
+        "capability": "system_time",
+        "location": {
+          "file": "./src/model/annotated.rs",
+          "line": 7,
+          "column": 1
+        },
+        "evidence": "chrono::Utc",
+        "origin": "import"
+      },
+      {
+        "capability": "system_time",
+        "location": {
+          "file": "./src/model/annotated.rs",
+          "line": 130,
+          "column": 9
+        },
+        "evidence": "chrono::TimeZone",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/model/elicitation_schema.rs",
+          "line": 1991,
+          "column": 18
+        },
+        "evidence": "https://json-schema.org/draft/2020-12/schema",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/model/elicitation_schema.rs",
+          "line": 2015,
+          "column": 26
+        },
+        "evidence": "https://json-schema.org/draft/2020-12/schema",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/model/elicitation_schema.rs",
+          "line": 2019,
+          "column": 13
+        },
+        "evidence": "https://json-schema.org/draft/2020-12/schema",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "crypto",
+        "location": {
+          "file": "./src/model/request_state.rs",
+          "line": 72,
+          "column": 1
+        },
+        "evidence": "hmac::Hmac",
+        "origin": "import"
+      },
+      {
+        "capability": "crypto",
+        "location": {
+          "file": "./src/model/request_state.rs",
+          "line": 72,
+          "column": 1
+        },
+        "evidence": "hmac::KeyInit",
+        "origin": "import"
+      },
+      {
+        "capability": "crypto",
+        "location": {
+          "file": "./src/model/request_state.rs",
+          "line": 72,
+          "column": 1
+        },
+        "evidence": "hmac::Mac",
+        "origin": "import"
+      },
+      {
+        "capability": "crypto",
+        "location": {
+          "file": "./src/model/request_state.rs",
+          "line": 74,
+          "column": 1
+        },
+        "evidence": "sha2::Sha256",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/model/resource.rs",
+          "line": 268,
+          "column": 22
+        },
+        "evidence": "https://example.com/icon.png",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/model/resource.rs",
+          "line": 276,
+          "column": 45
+        },
+        "evidence": "https://example.com/icon.png",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "crypto",
+        "location": {
+          "file": "./src/model/skill.rs",
+          "line": 119,
+          "column": 5
+        },
+        "evidence": "sha2::Digest",
+        "origin": "import"
+      },
+      {
+        "capability": "crypto",
+        "location": {
+          "file": "./src/model/skill.rs",
+          "line": 119,
+          "column": 5
+        },
+        "evidence": "sha2::Sha256",
+        "origin": "import"
+      },
+      {
+        "capability": "system_time",
+        "location": {
+          "file": "./src/service/client.rs",
+          "line": 5,
+          "column": 1
+        },
+        "evidence": "std::time::Instant",
+        "origin": "import"
+      },
+      {
+        "capability": "system_time",
+        "location": {
+          "file": "./src/service/client/cache.rs",
+          "line": 1,
+          "column": 1
+        },
+        "evidence": "std::time::Instant",
+        "origin": "import"
+      },
+      {
+        "capability": "system_time",
+        "location": {
+          "file": "./src/task_manager.rs",
+          "line": 20,
+          "column": 1
+        },
+        "evidence": "std::time::Instant",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 1,
+          "column": 1
+        },
+        "evidence": "std::net::Ipv4Addr",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 1,
+          "column": 1
+        },
+        "evidence": "std::net::Ipv6Addr",
+        "origin": "import"
+      },
+      {
+        "capability": "system_time",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 1,
+          "column": 1
+        },
+        "evidence": "std::time::SystemTime",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 19,
+          "column": 1
+        },
+        "evidence": "reqwest::Client",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 19,
+          "column": 1
+        },
+        "evidence": "reqwest::IntoUrl",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 19,
+          "column": 1
+        },
+        "evidence": "reqwest::StatusCode",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 19,
+          "column": 1
+        },
+        "evidence": "reqwest::Url",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 19,
+          "column": 1
+        },
+        "evidence": "reqwest::header::AUTHORIZATION",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 19,
+          "column": 1
+        },
+        "evidence": "reqwest::header::CONTENT_TYPE",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 19,
+          "column": 1
+        },
+        "evidence": "reqwest::header::LOCATION",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 19,
+          "column": 1
+        },
+        "evidence": "reqwest::header::WWW_AUTHENTICATE",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 135,
+          "column": 23
+        },
+        "evidence": "reqwest::redirect::Policy::none",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 159,
+          "column": 22
+        },
+        "evidence": "reqwest::redirect::Policy::custom",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 190,
+          "column": 27
+        },
+        "evidence": "reqwest::Request::try_from",
+        "origin": "import"
+      },
+      {
+        "capability": "system_time",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 489,
+          "column": 25
+        },
+        "evidence": "std::time::SystemTime::now",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 4188,
+          "column": 36
+        },
+        "evidence": "reqwest::Method::GET",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 4195,
+          "column": 22
+        },
+        "evidence": "reqwest::Method::POST",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 4574,
+          "column": 5
+        },
+        "evidence": "reqwest::StatusCode",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 4712,
+          "column": 24
+        },
+        "evidence": "tokio::net::TcpListener::bind",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 4745,
+          "column": 24
+        },
+        "evidence": "std::net::TcpListener::bind",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10198,
+          "column": 35
+        },
+        "evidence": "reqwest::header::HeaderMap::new",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10202,
+          "column": 17
+        },
+        "evidence": "reqwest::Client::builder",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 265,
+          "column": 36
+        },
+        "evidence": "http://localhost",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 4672,
+          "column": 30
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 4712,
+          "column": 54
+        },
+        "evidence": "127.0.0.1:0",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 4713,
+          "column": 32
+        },
+        "evidence": "http://{}/redirect",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 4745,
+          "column": 52
+        },
+        "evidence": "127.0.0.1:0",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 4746,
+          "column": 27
+        },
+        "evidence": "http://{}/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 4782,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 4809,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 4883,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 4936,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 4944,
+          "column": 45
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 4947,
+          "column": 18
+        },
+        "evidence": "https://mcp.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 4954,
+          "column": 26
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 4960,
+          "column": 26
+        },
+        "evidence": "https://mcp.example.com/.well-known/oauth-protected-resource",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 4966,
+          "column": 26
+        },
+        "evidence": "https://auth.example.com/.well-known/oauth-authorization-server",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5024,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5051,
+          "column": 46
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5074,
+          "column": 19
+        },
+        "evidence": "https://mcp.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5100,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5119,
+          "column": 22
+        },
+        "evidence": "https://auth.example.com/tenant1",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5120,
+          "column": 17
+        },
+        "evidence": "https://auth.example.com/tenant1/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5122,
+          "column": 21
+        },
+        "evidence": "https://mcp.example.com/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5123,
+          "column": 21
+        },
+        "evidence": "https://mcp.example.com/.well-known/oauth-protected-resource",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5124,
+          "column": 21
+        },
+        "evidence": "https://auth.example.com/.well-known/oauth-authorization-server/tenant1",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5151,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5165,
+          "column": 22
+        },
+        "evidence": "https://auth.example.com/tenant1/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5166,
+          "column": 22
+        },
+        "evidence": "https://auth.example.com/.well-known/oauth-authorization-server/tenant1",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5199,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5223,
+          "column": 24
+        },
+        "evidence": "https://auth.example.com/tenant1/.well-known/openid-configuration",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5226,
+          "column": 26
+        },
+        "evidence": "https://auth.example.com/tenant1",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5227,
+          "column": 37
+        },
+        "evidence": "https://auth.example.com/tenant1/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5228,
+          "column": 29
+        },
+        "evidence": "https://auth.example.com/tenant1/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5231,
+          "column": 49
+        },
+        "evidence": "https://mcp.example.com/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5243,
+          "column": 13
+        },
+        "evidence": "https://auth.example.com/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5244,
+          "column": 13
+        },
+        "evidence": "https://auth.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5247,
+          "column": 13
+        },
+        "evidence": "https://auth.example.com/tenant1/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5248,
+          "column": 13
+        },
+        "evidence": "https://auth.example.com/tenant1",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5255,
+          "column": 24
+        },
+        "evidence": "https://auth.example.com/.well-known/openid-configuration/tenant1",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5258,
+          "column": 26
+        },
+        "evidence": "https://auth.example.com/tenant1",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5259,
+          "column": 37
+        },
+        "evidence": "https://auth.example.com/tenant1/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5260,
+          "column": 29
+        },
+        "evidence": "https://auth.example.com/tenant1/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5263,
+          "column": 49
+        },
+        "evidence": "https://mcp.example.com/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5275,
+          "column": 24
+        },
+        "evidence": "https://auth.example.com/.well-known/openid-configuration/tenant1",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5279,
+          "column": 37
+        },
+        "evidence": "https://auth.example.com/tenant1/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5280,
+          "column": 29
+        },
+        "evidence": "https://auth.example.com/tenant1/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5284,
+          "column": 53
+        },
+        "evidence": "https://mcp.example.com/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5297,
+          "column": 24
+        },
+        "evidence": "https://auth.example.com/.well-known/openid-configuration/tenant1",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5301,
+          "column": 37
+        },
+        "evidence": "https://auth.example.com/tenant1/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5302,
+          "column": 29
+        },
+        "evidence": "https://auth.example.com/tenant1/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5305,
+          "column": 49
+        },
+        "evidence": "https://mcp.example.com/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5354,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5372,
+          "column": 17
+        },
+        "evidence": "https://auth.example.com/tenant1/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5374,
+          "column": 21
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5375,
+          "column": 21
+        },
+        "evidence": "https://mcp.example.com/custom/metadata/location.json",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5376,
+          "column": 21
+        },
+        "evidence": "https://auth.example.com/.well-known/oauth-authorization-server/tenant1",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5377,
+          "column": 21
+        },
+        "evidence": "https://auth.example.com/.well-known/openid-configuration/tenant1",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5378,
+          "column": 21
+        },
+        "evidence": "https://auth.example.com/tenant1/.well-known/openid-configuration",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5405,
+          "column": 13
+        },
+        "evidence": "https://legacy.example.com/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5427,
+          "column": 17
+        },
+        "evidence": "https://legacy.example.com/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5428,
+          "column": 17
+        },
+        "evidence": "https://legacy.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5429,
+          "column": 22
+        },
+        "evidence": "https://legacy.example.com/register",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5431,
+          "column": 21
+        },
+        "evidence": "https://legacy.example.com/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5432,
+          "column": 21
+        },
+        "evidence": "https://legacy.example.com/.well-known/oauth-protected-resource",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5433,
+          "column": 21
+        },
+        "evidence": "https://legacy.example.com/.well-known/oauth-authorization-server",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5434,
+          "column": 21
+        },
+        "evidence": "https://legacy.example.com/.well-known/openid-configuration",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5469,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5484,
+          "column": 17
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5509,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5531,
+          "column": 17
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5534,
+          "column": 22
+        },
+        "evidence": "https://mcp.example.com/custom/prm.json",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5559,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5580,
+          "column": 17
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5582,
+          "column": 21
+        },
+        "evidence": "https://prm.example.net/.well-known/oauth-protected-resource/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5608,
+          "column": 13
+        },
+        "evidence": "https://mcp.corp/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5629,
+          "column": 22
+        },
+        "evidence": "https://10.0.0.9/.well-known/oauth-protected-resource/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5643,
+          "column": 13
+        },
+        "evidence": "https://legacy.example.com/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5679,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5694,
+          "column": 17
+        },
+        "evidence": "https://mcp.example.com/oauth/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5726,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5741,
+          "column": 17
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5746,
+          "column": 32
+        },
+        "evidence": "https://mcp.example.com/.well-known/oauth-protected-resource",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5776,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5791,
+          "column": 17
+        },
+        "evidence": "https://mcp.example.com/oauth/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5828,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5843,
+          "column": 17
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5850,
+          "column": 32
+        },
+        "evidence": "https://mcp.example.com/mcp/.well-known/oauth-protected-resource",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5869,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5932,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5947,
+          "column": 17
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5952,
+          "column": 32
+        },
+        "evidence": "https://mcp.example.com/mcp/.well-known/oauth-protected-resource",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 5994,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6009,
+          "column": 17
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6014,
+          "column": 32
+        },
+        "evidence": "https://mcp.example.com/mcp/.well-known/oauth-protected-resource",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6046,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6062,
+          "column": 32
+        },
+        "evidence": "https://mcp.example.com/.well-known/oauth-protected-resource",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6098,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6114,
+          "column": 17
+        },
+        "evidence": "https://mcp.example.com/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6115,
+          "column": 17
+        },
+        "evidence": "https://mcp.example.com/.well-known/oauth-protected-resource",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6116,
+          "column": 17
+        },
+        "evidence": "https://auth.example.com/.well-known/oauth-authorization-server",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6117,
+          "column": 17
+        },
+        "evidence": "https://auth.example.com/.well-known/openid-configuration",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6145,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6175,
+          "column": 17
+        },
+        "evidence": "https://mcp.example.com/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6176,
+          "column": 17
+        },
+        "evidence": "https://mcp.example.com/.well-known/oauth-protected-resource",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6177,
+          "column": 17
+        },
+        "evidence": "https://auth.example.com/.well-known/oauth-authorization-server",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6178,
+          "column": 17
+        },
+        "evidence": "https://auth.example.com/.well-known/openid-configuration",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6179,
+          "column": 17
+        },
+        "evidence": "https://sso.example.com/.well-known/oauth-authorization-server",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6180,
+          "column": 17
+        },
+        "evidence": "https://sso.example.com/.well-known/openid-configuration",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6202,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6255,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6270,
+          "column": 17
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6281,
+          "column": 17
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6282,
+          "column": 17
+        },
+        "evidence": "https://mcp.example.com/.well-known/oauth-protected-resource/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6283,
+          "column": 17
+        },
+        "evidence": "https://mcp.example.com/prm",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6284,
+          "column": 17
+        },
+        "evidence": "https://mcp.example.com/mcp/.well-known/oauth-protected-resource",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6285,
+          "column": 17
+        },
+        "evidence": "https://auth.example.com/.well-known/oauth-authorization-server",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6357,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6363,
+          "column": 49
+        },
+        "evidence": "http://localhost:8080/callback",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6388,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp?oauth=initialize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6394,
+          "column": 49
+        },
+        "evidence": "http://localhost:8080/callback",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6402,
+          "column": 18
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6406,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp?oauth=initialize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6414,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6421,
+          "column": 49
+        },
+        "evidence": "http://localhost:8080/callback",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6464,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6470,
+          "column": 53
+        },
+        "evidence": "http://localhost:8080/callback",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6496,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6502,
+          "column": 49
+        },
+        "evidence": "http://localhost:8080/callback",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6510,
+          "column": 46
+        },
+        "evidence": "https://mcp.example.com/metadata",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6517,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6523,
+          "column": 49
+        },
+        "evidence": "http://localhost:8080/callback",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6557,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6563,
+          "column": 49
+        },
+        "evidence": "http://localhost:8080/callback",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6630,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6636,
+          "column": 49
+        },
+        "evidence": "http://localhost:8080/callback",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6638,
+          "column": 39
+        },
+        "evidence": "https://client.example.com/client-metadata.json",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6658,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6664,
+          "column": 49
+        },
+        "evidence": "http://localhost:8080/callback",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6665,
+          "column": 39
+        },
+        "evidence": "https://client.example.com/client-metadata.json",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6681,
+          "column": 13
+        },
+        "evidence": "https://client.example.com/client-metadata.json",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6699,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6705,
+          "column": 49
+        },
+        "evidence": "http://localhost:8080/callback",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6706,
+          "column": 39
+        },
+        "evidence": "https://client.example.com/client-metadata.json",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6734,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6740,
+          "column": 49
+        },
+        "evidence": "http://localhost:8080/callback",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6763,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6769,
+          "column": 49
+        },
+        "evidence": "http://localhost:8080/callback",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6789,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6795,
+          "column": 49
+        },
+        "evidence": "http://localhost:8080/callback",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6796,
+          "column": 39
+        },
+        "evidence": "http://client.example.com/client-metadata.json",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6816,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6822,
+          "column": 49
+        },
+        "evidence": "http://localhost:8080/callback",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6859,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6866,
+          "column": 40
+        },
+        "evidence": "https://mcp.example.com/start",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6882,
+          "column": 21
+        },
+        "evidence": "https://mcp.example.com/start",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6883,
+          "column": 21
+        },
+        "evidence": "https://mcp.example.com/redirected",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6892,
+          "column": 13
+        },
+        "evidence": "http://169.254.169.254/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6895,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6902,
+          "column": 40
+        },
+        "evidence": "https://mcp.example.com/start",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6926,
+          "column": 13
+        },
+        "evidence": "http://[::1]:8080/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6927,
+          "column": 13
+        },
+        "evidence": "http://[::ffff:127.0.0.1]:8080/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6928,
+          "column": 13
+        },
+        "evidence": "http://[fe80::1]/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6931,
+          "column": 26
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6935,
+          "column": 25
+        },
+        "evidence": "http://[::1]:3000/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6935,
+          "column": 50
+        },
+        "evidence": "http://[::1]:8080/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6942,
+          "column": 29
+        },
+        "evidence": "https://mcp.corp/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6948,
+          "column": 26
+        },
+        "evidence": "https://10.0.0.9/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6949,
+          "column": 25
+        },
+        "evidence": "https://10.0.0.9/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6950,
+          "column": 26
+        },
+        "evidence": "https://169.254.169.254/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6951,
+          "column": 26
+        },
+        "evidence": "https://127.0.0.1/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 6987,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7005,
+          "column": 17
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7007,
+          "column": 21
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7008,
+          "column": 21
+        },
+        "evidence": "https://mcp.example.com/.well-known/oauth-protected-resource",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7009,
+          "column": 21
+        },
+        "evidence": "https://auth.example.com/.well-known/oauth-authorization-server",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7039,
+          "column": 28
+        },
+        "evidence": "https://metadata.example.com/prm",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7040,
+          "column": 24
+        },
+        "evidence": "https://auth.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7117,
+          "column": 13
+        },
+        "evidence": "http://localhost/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7135,
+          "column": 22
+        },
+        "evidence": "http://127.0.0.1:8080/tenant1",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7137,
+          "column": 21
+        },
+        "evidence": "http://localhost/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7138,
+          "column": 21
+        },
+        "evidence": "http://localhost/custom-metadata.json",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7139,
+          "column": 21
+        },
+        "evidence": "http://127.0.0.1:8080/.well-known/oauth-authorization-server/tenant1",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7166,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7219,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7248,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7254,
+          "column": 24
+        },
+        "evidence": "https://mcp.example.com/.well-known/oauth-protected-resource",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7285,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7291,
+          "column": 24
+        },
+        "evidence": "https://mcp.example.com/.well-known/oauth-protected-resource",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7292,
+          "column": 24
+        },
+        "evidence": "https://mcp.example.com/mcp#fragment",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7323,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7324,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7327,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7328,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7331,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7332,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7335,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/mcp/tools",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7336,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7339,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/mcp?query=param",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7340,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/mcp?query=param",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7343,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/mcp?oauth=initialize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7344,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7347,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7348,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/mcp?query=value1",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7351,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/mcp?query=value1",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7352,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/mcp?query=value2",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7355,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/mcp/tools?oauth=initialize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7356,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/mcp?query=value1",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7360,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7361,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/mcp/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7364,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/mcp-tools",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7365,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7368,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7369,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/mcp-tools",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7372,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7373,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/mcp/tools",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7376,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7377,
+          "column": 25
+        },
+        "evidence": "https://real.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7380,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/mcp-tools?oauth=initialize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7381,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/mcp?query=value1",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7384,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/mcp?oauth=initialize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7385,
+          "column": 25
+        },
+        "evidence": "https://real.example.com/mcp?oauth=initialize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7419,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7425,
+          "column": 37
+        },
+        "evidence": "https://auth.example.com/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7426,
+          "column": 29
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7427,
+          "column": 41
+        },
+        "evidence": "https://auth.example.com/register",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7434,
+          "column": 17
+        },
+        "evidence": "http://localhost/callback",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7466,
+          "column": 17
+        },
+        "evidence": "https://auth.example.com/register",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7467,
+          "column": 17
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7468,
+          "column": 17
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7488,
+          "column": 30
+        },
+        "evidence": "https://example.com/client-metadata.json",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7489,
+          "column": 30
+        },
+        "evidence": "https://example.com/metadata?version=1",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7490,
+          "column": 31
+        },
+        "evidence": "https://example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7491,
+          "column": 31
+        },
+        "evidence": "https://example.com/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7492,
+          "column": 31
+        },
+        "evidence": "https://",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7493,
+          "column": 31
+        },
+        "evidence": "http://example.com/metadata",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7550,
+          "column": 35
+        },
+        "evidence": "https://auth.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7555,
+          "column": 13
+        },
+        "evidence": "https://auth.example.com/.well-known/oauth-authorization-server",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7559,
+          "column": 13
+        },
+        "evidence": "https://auth.example.com/.well-known/openid-configuration",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7562,
+          "column": 35
+        },
+        "evidence": "https://auth.example.com/tenant1",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7567,
+          "column": 13
+        },
+        "evidence": "https://auth.example.com/.well-known/oauth-authorization-server/tenant1",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7571,
+          "column": 13
+        },
+        "evidence": "https://auth.example.com/.well-known/openid-configuration/tenant1",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7575,
+          "column": 13
+        },
+        "evidence": "https://auth.example.com/tenant1/.well-known/openid-configuration",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7579,
+          "column": 13
+        },
+        "evidence": "https://auth.example.com/.well-known/oauth-authorization-server",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7582,
+          "column": 35
+        },
+        "evidence": "https://auth.example.com/v1/mcp/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7587,
+          "column": 13
+        },
+        "evidence": "https://auth.example.com/.well-known/oauth-authorization-server/v1/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7591,
+          "column": 13
+        },
+        "evidence": "https://auth.example.com/.well-known/openid-configuration/v1/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7595,
+          "column": 13
+        },
+        "evidence": "https://auth.example.com/v1/mcp/.well-known/openid-configuration",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7599,
+          "column": 13
+        },
+        "evidence": "https://auth.example.com/.well-known/oauth-authorization-server",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7602,
+          "column": 35
+        },
+        "evidence": "https://auth.example.com/tenant1/subtenant",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7607,
+          "column": 13
+        },
+        "evidence": "https://auth.example.com/.well-known/oauth-authorization-server/tenant1/subtenant",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7611,
+          "column": 13
+        },
+        "evidence": "https://auth.example.com/.well-known/openid-configuration/tenant1/subtenant",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7615,
+          "column": 13
+        },
+        "evidence": "https://auth.example.com/tenant1/subtenant/.well-known/openid-configuration",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7619,
+          "column": 13
+        },
+        "evidence": "https://auth.example.com/.well-known/oauth-authorization-server",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7625,
+          "column": 35
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7629,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/.well-known/oauth-authorization-server",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7683,
+          "column": 31
+        },
+        "evidence": "https://example.com/api",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7687,
+          "column": 13
+        },
+        "evidence": "https://example.com/.well-known/oauth-protected-resource/api",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7694,
+          "column": 31
+        },
+        "evidence": "https://example.com/api",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7698,
+          "column": 13
+        },
+        "evidence": "https://example.com/.well-known/oauth-protected-resource/api",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7705,
+          "column": 31
+        },
+        "evidence": "https://example.com/api",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7709,
+          "column": 13
+        },
+        "evidence": "https://prm.example.net/.well-known/oauth-protected-resource/api",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7720,
+          "column": 31
+        },
+        "evidence": "https://example.com/api",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7732,
+          "column": 31
+        },
+        "evidence": "https://10.0.0.1/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7737,
+          "column": 13
+        },
+        "evidence": "https://10.0.0.1/custom/prm.json",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7749,
+          "column": 31
+        },
+        "evidence": "https://mcp.corp/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7762,
+          "column": 31
+        },
+        "evidence": "https://example.com/api",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7807,
+          "column": 31
+        },
+        "evidence": "http://localhost:8080/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7811,
+          "column": 13
+        },
+        "evidence": "http://127.0.0.1:9000/.well-known/oauth-protected-resource",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7818,
+          "column": 31
+        },
+        "evidence": "https://example.com/api",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7827,
+          "column": 31
+        },
+        "evidence": "https://example.com/api",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7832,
+          "column": 13
+        },
+        "evidence": "https://example.com/.well-known/oauth-protected-resource",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7842,
+          "column": 31
+        },
+        "evidence": "https://example.com/api",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7858,
+          "column": 31
+        },
+        "evidence": "https://example.com/api",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7863,
+          "column": 13
+        },
+        "evidence": "https://example.com/.well-known/oauth-protected-resource",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7871,
+          "column": 31
+        },
+        "evidence": "https://example.com/api",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7883,
+          "column": 31
+        },
+        "evidence": "https://example.com/api",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7896,
+          "column": 31
+        },
+        "evidence": "https://example.com/api",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7936,
+          "column": 18
+        },
+        "evidence": "https://auth.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 7945,
+          "column": 18
+        },
+        "evidence": "https://auth.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8148,
+          "column": 53
+        },
+        "evidence": "http://localhost",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8157,
+          "column": 49
+        },
+        "evidence": "http://localhost",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8159,
+          "column": 37
+        },
+        "evidence": "http://localhost/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8160,
+          "column": 29
+        },
+        "evidence": "http://localhost/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8175,
+          "column": 30
+        },
+        "evidence": "https://old.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8180,
+          "column": 37
+        },
+        "evidence": "https://new.example.com/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8181,
+          "column": 29
+        },
+        "evidence": "https://new.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8182,
+          "column": 26
+        },
+        "evidence": "https://new.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8199,
+          "column": 27
+        },
+        "evidence": "http://localhost/callback",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8212,
+          "column": 37
+        },
+        "evidence": "http://localhost/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8213,
+          "column": 29
+        },
+        "evidence": "http://localhost/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8243,
+          "column": 37
+        },
+        "evidence": "http://localhost/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8244,
+          "column": 29
+        },
+        "evidence": "http://localhost/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8264,
+          "column": 37
+        },
+        "evidence": "http://localhost/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8265,
+          "column": 29
+        },
+        "evidence": "http://localhost/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8286,
+          "column": 37
+        },
+        "evidence": "http://localhost/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8287,
+          "column": 29
+        },
+        "evidence": "http://localhost/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8327,
+          "column": 53
+        },
+        "evidence": "https://example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8331,
+          "column": 37
+        },
+        "evidence": "https://auth.example.com/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8332,
+          "column": 29
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8342,
+          "column": 37
+        },
+        "evidence": "https://auth.example.com/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8343,
+          "column": 29
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8352,
+          "column": 53
+        },
+        "evidence": "https://example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8364,
+          "column": 53
+        },
+        "evidence": "https://example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8373,
+          "column": 53
+        },
+        "evidence": "https://example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8382,
+          "column": 49
+        },
+        "evidence": "https://example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8392,
+          "column": 24
+        },
+        "evidence": "https://mcp.example.com/api",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8393,
+          "column": 29
+        },
+        "evidence": "https://auth.example.com/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8398,
+          "column": 29
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8450,
+          "column": 24
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8451,
+          "column": 29
+        },
+        "evidence": "https://auth.example.com/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8456,
+          "column": 29
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8467,
+          "column": 59
+        },
+        "evidence": "https://mcp.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8475,
+          "column": 18
+        },
+        "evidence": "https://mcp.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8481,
+          "column": 24
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8482,
+          "column": 29
+        },
+        "evidence": "https://auth.example.com/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8487,
+          "column": 29
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8509,
+          "column": 13
+        },
+        "evidence": "http://localhost/callback?code=abc&state=csrf&iss=https%3A%2F%2Fauth.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8515,
+          "column": 53
+        },
+        "evidence": "https://auth.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8521,
+          "column": 13
+        },
+        "evidence": "http://localhost/callback?state=csrf&iss=https%3A%2F%2Fauth.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8529,
+          "column": 13
+        },
+        "evidence": "http://localhost/callback?code=abc&iss=https%3A%2F%2Fauth.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8649,
+          "column": 37
+        },
+        "evidence": "https://auth.example.com/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8650,
+          "column": 29
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8651,
+          "column": 26
+        },
+        "evidence": "https://auth.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8672,
+          "column": 18
+        },
+        "evidence": "https://auth.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8692,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8698,
+          "column": 37
+        },
+        "evidence": "https://auth.example.com/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8699,
+          "column": 29
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8700,
+          "column": 26
+        },
+        "evidence": "https://auth.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8710,
+          "column": 18
+        },
+        "evidence": "https://auth.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8733,
+          "column": 22
+        },
+        "evidence": "https://auth.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8823,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8849,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8897,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 8967,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9010,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9020,
+          "column": 46
+        },
+        "evidence": "https://mcp.example.com/metadata",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9028,
+          "column": 37
+        },
+        "evidence": "http://localhost/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9029,
+          "column": 29
+        },
+        "evidence": "http://localhost/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9047,
+          "column": 37
+        },
+        "evidence": "http://localhost/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9048,
+          "column": 29
+        },
+        "evidence": "http://localhost/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9065,
+          "column": 37
+        },
+        "evidence": "http://localhost/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9066,
+          "column": 29
+        },
+        "evidence": "http://localhost/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9079,
+          "column": 37
+        },
+        "evidence": "http://localhost/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9080,
+          "column": 29
+        },
+        "evidence": "http://localhost/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9096,
+          "column": 37
+        },
+        "evidence": "http://localhost/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9097,
+          "column": 29
+        },
+        "evidence": "http://localhost/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9112,
+          "column": 37
+        },
+        "evidence": "http://localhost/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9113,
+          "column": 29
+        },
+        "evidence": "http://localhost/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9226,
+          "column": 37
+        },
+        "evidence": "http://localhost/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9227,
+          "column": 29
+        },
+        "evidence": "http://localhost/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9241,
+          "column": 37
+        },
+        "evidence": "http://localhost/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9242,
+          "column": 29
+        },
+        "evidence": "http://localhost/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9259,
+          "column": 37
+        },
+        "evidence": "http://localhost/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9260,
+          "column": 29
+        },
+        "evidence": "http://localhost/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9288,
+          "column": 49
+        },
+        "evidence": "http://localhost",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9301,
+          "column": 53
+        },
+        "evidence": "http://localhost",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9343,
+          "column": 49
+        },
+        "evidence": "http://localhost",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9350,
+          "column": 49
+        },
+        "evidence": "http://localhost",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9387,
+          "column": 49
+        },
+        "evidence": "http://localhost",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9602,
+          "column": 54
+        },
+        "evidence": "127.0.0.1:0",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9607,
+          "column": 45
+        },
+        "evidence": "http://{addr}/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9608,
+          "column": 37
+        },
+        "evidence": "http://{addr}/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9650,
+          "column": 49
+        },
+        "evidence": "http://localhost",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9673,
+          "column": 33
+        },
+        "evidence": "http://localhost/callback",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9688,
+          "column": 33
+        },
+        "evidence": "http://localhost/callback",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9705,
+          "column": 33
+        },
+        "evidence": "http://localhost/callback",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9720,
+          "column": 33
+        },
+        "evidence": "http://localhost/callback",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9735,
+          "column": 65
+        },
+        "evidence": "http://127.0.0.1:8080/callback",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9741,
+          "column": 65
+        },
+        "evidence": "https://app.example.com/callback",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9752,
+          "column": 37
+        },
+        "evidence": "https://auth.example.com/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9753,
+          "column": 29
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9754,
+          "column": 26
+        },
+        "evidence": "https://auth.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9760,
+          "column": 30
+        },
+        "evidence": "https://auth.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9767,
+          "column": 37
+        },
+        "evidence": "https://auth.example.com/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9768,
+          "column": 29
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9769,
+          "column": 26
+        },
+        "evidence": "https://auth.example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9775,
+          "column": 18
+        },
+        "evidence": "https://legacy.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9779,
+          "column": 30
+        },
+        "evidence": "https://legacy.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9786,
+          "column": 37
+        },
+        "evidence": "https://auth.example.com/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9787,
+          "column": 29
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9807,
+          "column": 35
+        },
+        "evidence": "http://localhost:8000/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9808,
+          "column": 41
+        },
+        "evidence": "http://127.0.0.1:9000/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9819,
+          "column": 35
+        },
+        "evidence": "http://localhost:8000/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9820,
+          "column": 41
+        },
+        "evidence": "http://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9892,
+          "column": 49
+        },
+        "evidence": "http://localhost",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9912,
+          "column": 37
+        },
+        "evidence": "http://localhost/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9913,
+          "column": 29
+        },
+        "evidence": "http://localhost/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9946,
+          "column": 37
+        },
+        "evidence": "http://localhost/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9947,
+          "column": 29
+        },
+        "evidence": "http://localhost/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9978,
+          "column": 37
+        },
+        "evidence": "http://localhost/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 9979,
+          "column": 29
+        },
+        "evidence": "http://localhost/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10004,
+          "column": 28
+        },
+        "evidence": "https://example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10008,
+          "column": 44
+        },
+        "evidence": "https://example.com",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10051,
+          "column": 54
+        },
+        "evidence": "127.0.0.1:0",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10056,
+          "column": 45
+        },
+        "evidence": "http://{addr}/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10057,
+          "column": 37
+        },
+        "evidence": "http://{addr}/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10188,
+          "column": 54
+        },
+        "evidence": "127.0.0.1:0",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10193,
+          "column": 45
+        },
+        "evidence": "http://{addr}/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10194,
+          "column": 37
+        },
+        "evidence": "http://{addr}/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10257,
+          "column": 54
+        },
+        "evidence": "127.0.0.1:0",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10262,
+          "column": 45
+        },
+        "evidence": "http://{addr}/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10263,
+          "column": 37
+        },
+        "evidence": "http://{addr}/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10341,
+          "column": 54
+        },
+        "evidence": "127.0.0.1:0",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10346,
+          "column": 45
+        },
+        "evidence": "http://{addr}/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10347,
+          "column": 37
+        },
+        "evidence": "http://{addr}/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10404,
+          "column": 54
+        },
+        "evidence": "127.0.0.1:0",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10408,
+          "column": 18
+        },
+        "evidence": "http://{}",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10482,
+          "column": 18
+        },
+        "evidence": "http://localhost/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10836,
+          "column": 54
+        },
+        "evidence": "127.0.0.1:0",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10839,
+          "column": 32
+        },
+        "evidence": "http://{}",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 11019,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 11025,
+          "column": 37
+        },
+        "evidence": "https://auth.example.com/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 11026,
+          "column": 29
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "system_time",
+        "location": {
+          "file": "./src/transport/auth/enterprise.rs",
+          "line": 38,
+          "column": 1
+        },
+        "evidence": "std::time::SystemTime",
+        "origin": "import"
+      },
+      {
+        "capability": "system_time",
+        "location": {
+          "file": "./src/transport/auth/enterprise_tests.rs",
+          "line": 1,
+          "column": 1
+        },
+        "evidence": "std::time::SystemTime",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/enterprise_tests.rs",
+          "line": 20,
+          "column": 19
+        },
+        "evidence": "https://idp.example?private-query",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/enterprise_tests.rs",
+          "line": 21,
+          "column": 18
+        },
+        "evidence": "https://as.example?private-query",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/enterprise_tests.rs",
+          "line": 22,
+          "column": 24
+        },
+        "evidence": "https://mcp.example?private-query",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/enterprise_tests.rs",
+          "line": 23,
+          "column": 25
+        },
+        "evidence": "https://idp.example/token?private-query",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/enterprise_tests.rs",
+          "line": 24,
+          "column": 24
+        },
+        "evidence": "https://as.example/token?private-query",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/enterprise_tests.rs",
+          "line": 344,
+          "column": 27
+        },
+        "evidence": "https://other.example",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/enterprise_tests.rs",
+          "line": 347,
+          "column": 21
+        },
+        "evidence": "https://other.example",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/enterprise_tests.rs",
+          "line": 417,
+          "column": 13
+        },
+        "evidence": "http://idp.example/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/enterprise_tests.rs",
+          "line": 418,
+          "column": 13
+        },
+        "evidence": "https://user:pass@idp.example/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/enterprise_tests.rs",
+          "line": 419,
+          "column": 13
+        },
+        "evidence": "https://idp.example/token#fragment",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/enterprise_tests.rs",
+          "line": 593,
+          "column": 28
+        },
+        "evidence": "https://mcp.example",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 13,
+          "column": 1
+        },
+        "evidence": "std::net::IpAddr",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 13,
+          "column": 1
+        },
+        "evidence": "std::net::SocketAddr",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 13,
+          "column": 1
+        },
+        "evidence": "std::net::ToSocketAddrs",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 18,
+          "column": 1
+        },
+        "evidence": "reqwest::dns::Addrs",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 18,
+          "column": 1
+        },
+        "evidence": "reqwest::dns::Name",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 18,
+          "column": 1
+        },
+        "evidence": "reqwest::dns::Resolve",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 18,
+          "column": 1
+        },
+        "evidence": "reqwest::dns::Resolving",
+        "origin": "import"
+      },
+      {
+        "capability": "env_access",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 105,
+          "column": 35
+        },
+        "evidence": "std::env::var",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 526,
+          "column": 24
+        },
+        "evidence": "tokio::net::TcpListener::bind",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 136,
+          "column": 25
+        },
+        "evidence": "http://{proxy}",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 297,
+          "column": 26
+        },
+        "evidence": "2606:4700::1111",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 309,
+          "column": 26
+        },
+        "evidence": "64:ff9b::a9fe:a9fe",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 310,
+          "column": 26
+        },
+        "evidence": "2002:a9fe:a9fe::",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 312,
+          "column": 26
+        },
+        "evidence": "2002:7f00:1::",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 313,
+          "column": 26
+        },
+        "evidence": "64:ff9b::a00:9",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 314,
+          "column": 26
+        },
+        "evidence": "64:ff9b::5db8:d822",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 315,
+          "column": 26
+        },
+        "evidence": "2001:0:4136:e378::1",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 316,
+          "column": 26
+        },
+        "evidence": "64:ff9b:1::a9fe:a9fe",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 328,
+          "column": 33
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 353,
+          "column": 33
+        },
+        "evidence": "https://10.0.0.4/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 370,
+          "column": 33
+        },
+        "evidence": "https://mcp.attacker.test/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 383,
+          "column": 13
+        },
+        "evidence": "http://127.0.0.1:6379/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 384,
+          "column": 13
+        },
+        "evidence": "http://[::1]:6379/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 385,
+          "column": 13
+        },
+        "evidence": "http://10.0.0.1/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 386,
+          "column": 13
+        },
+        "evidence": "http://169.254.169.254/latest/meta-data/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 389,
+          "column": 25
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 394,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 395,
+          "column": 13
+        },
+        "evidence": "https://93.184.216.35/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 398,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 399,
+          "column": 13
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 402,
+          "column": 13
+        },
+        "evidence": "http://127.0.0.1:3000/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 403,
+          "column": 13
+        },
+        "evidence": "http://127.0.0.2:8080/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 406,
+          "column": 13
+        },
+        "evidence": "http://0.0.0.0:3000/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 407,
+          "column": 13
+        },
+        "evidence": "http://0.0.0.0:3000/register",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 410,
+          "column": 13
+        },
+        "evidence": "http://0.0.0.0:3000/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 411,
+          "column": 13
+        },
+        "evidence": "http://169.254.169.254/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 422,
+          "column": 31
+        },
+        "evidence": "https://mcp.corp/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 423,
+          "column": 33
+        },
+        "evidence": "http://localhost:3000/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 430,
+          "column": 48
+        },
+        "evidence": "http://169.254.169.254/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 441,
+          "column": 33
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 442,
+          "column": 13
+        },
+        "evidence": "http://user:pass@Proxy.Corp:3128",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 458,
+          "column": 32
+        },
+        "evidence": "http://127.0.0.1:8080/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 459,
+          "column": 30
+        },
+        "evidence": "http://localhost:8080/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 473,
+          "column": 33
+        },
+        "evidence": "https://MCP.attacker.test./mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 489,
+          "column": 33
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 506,
+          "column": 33
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 526,
+          "column": 54
+        },
+        "evidence": "127.0.0.1:0",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 535,
+          "column": 54
+        },
+        "evidence": "127.0.0.1:0",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 537,
+          "column": 32
+        },
+        "evidence": "http://{RESOURCE_HOST}:{}/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 581,
+          "column": 33
+        },
+        "evidence": "http://{RESOURCE_HOST}:{}/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 605,
+          "column": 21
+        },
+        "evidence": "http://127.0.0.1:{}/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 614,
+          "column": 21
+        },
+        "evidence": "http://{INTERNAL_HOST}:{}/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 623,
+          "column": 21
+        },
+        "evidence": "http://{INTERNAL_HOST}:{}/",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 634,
+          "column": 44
+        },
+        "evidence": "http://{RESOURCE_HOST}/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 672,
+          "column": 25
+        },
+        "evidence": "http://127.0.0.1:{}/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 684,
+          "column": 30
+        },
+        "evidence": "http://127.0.0.1:{}/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 689,
+          "column": 54
+        },
+        "evidence": "127.0.0.1:0",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 696,
+          "column": 25
+        },
+        "evidence": "http://{RESOURCE_HOST}:{}/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "process_exec",
+        "location": {
+          "file": "./src/transport/child_process.rs",
+          "line": 1,
+          "column": 1
+        },
+        "evidence": "std::process::Stdio",
+        "origin": "import"
+      },
+      {
+        "capability": "process_exec",
+        "location": {
+          "file": "./src/transport/child_process.rs",
+          "line": 5,
+          "column": 1
+        },
+        "evidence": "tokio::process::ChildStderr",
+        "origin": "import"
+      },
+      {
+        "capability": "process_exec",
+        "location": {
+          "file": "./src/transport/child_process.rs",
+          "line": 5,
+          "column": 1
+        },
+        "evidence": "tokio::process::ChildStdin",
+        "origin": "import"
+      },
+      {
+        "capability": "process_exec",
+        "location": {
+          "file": "./src/transport/child_process.rs",
+          "line": 5,
+          "column": 1
+        },
+        "evidence": "tokio::process::ChildStdout",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/transport/child_process.rs",
+          "line": 115,
+          "column": 28
+        },
+        "evidence": "libc::SIGTERM",
+        "origin": "import"
+      },
+      {
+        "capability": "process_exec",
+        "location": {
+          "file": "./src/transport/child_process.rs",
+          "line": 247,
+          "column": 8
+        },
+        "evidence": "tokio::process::Command::new",
+        "origin": "import"
+      },
+      {
+        "capability": "process_exec",
+        "location": {
+          "file": "./src/transport/child_process.rs",
+          "line": 275,
+          "column": 5
+        },
+        "evidence": "tokio::process::Command",
+        "origin": "import"
+      },
+      {
+        "capability": "process_exec",
+        "location": {
+          "file": "./src/transport/child_process.rs",
+          "line": 319,
+          "column": 13
+        },
+        "evidence": "std::process::id",
+        "origin": "import"
+      },
+      {
+        "capability": "system_time",
+        "location": {
+          "file": "./src/transport/child_process.rs",
+          "line": 320,
+          "column": 13
+        },
+        "evidence": "std::time::SystemTime::now",
+        "origin": "import"
+      },
+      {
+        "capability": "system_time",
+        "location": {
+          "file": "./src/transport/child_process.rs",
+          "line": 334,
+          "column": 23
+        },
+        "evidence": "std::time::Instant::now",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/transport/child_process.rs",
+          "line": 345,
+          "column": 17
+        },
+        "evidence": "std::fs::remove_file",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/auth/streamable_http_client.rs",
+          "line": 464,
+          "column": 38
+        },
+        "evidence": "reqwest::Client::new",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/auth/streamable_http_client.rs",
+          "line": 274,
+          "column": 51
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/auth/streamable_http_client.rs",
+          "line": 339,
+          "column": 38
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/auth/streamable_http_client.rs",
+          "line": 363,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/auth/streamable_http_client.rs",
+          "line": 369,
+          "column": 37
+        },
+        "evidence": "https://auth.example.com/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/auth/streamable_http_client.rs",
+          "line": 370,
+          "column": 29
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/auth/streamable_http_client.rs",
+          "line": 405,
+          "column": 17
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/auth/streamable_http_client.rs",
+          "line": 454,
+          "column": 53
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/auth/streamable_http_client.rs",
+          "line": 458,
+          "column": 37
+        },
+        "evidence": "https://auth.example.com/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/auth/streamable_http_client.rs",
+          "line": 459,
+          "column": 29
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/auth/streamable_http_client.rs",
+          "line": 507,
+          "column": 13
+        },
+        "evidence": "https://mcp.example.com/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/auth/streamable_http_client.rs",
+          "line": 513,
+          "column": 37
+        },
+        "evidence": "https://auth.example.com/authorize",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/auth/streamable_http_client.rs",
+          "line": 514,
+          "column": 29
+        },
+        "evidence": "https://auth.example.com/token",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 8,
+          "column": 1
+        },
+        "evidence": "reqwest::header::ACCEPT",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 53,
+          "column": 21
+        },
+        "evidence": "reqwest::header::CONTENT_TYPE",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 55,
+          "column": 5
+        },
+        "evidence": "reqwest::Response::from",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 141,
+          "column": 33
+        },
+        "evidence": "reqwest::StatusCode::METHOD_NOT_ALLOWED",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 144,
+          "column": 33
+        },
+        "evidence": "reqwest::StatusCode::NOT_FOUND",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 147,
+          "column": 33
+        },
+        "evidence": "reqwest::StatusCode::UNAUTHORIZED",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 162,
+          "column": 33
+        },
+        "evidence": "reqwest::StatusCode::FORBIDDEN",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 322,
+          "column": 13
+        },
+        "evidence": "reqwest::StatusCode::ACCEPTED",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 322,
+          "column": 45
+        },
+        "evidence": "reqwest::StatusCode::NO_CONTENT",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 344,
+          "column": 42
+        },
+        "evidence": "reqwest::StatusCode::TOO_MANY_REQUESTS",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 585,
+          "column": 9
+        },
+        "evidence": "reqwest::Client::builder",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 608,
+          "column": 5
+        },
+        "evidence": "reqwest::redirect::Policy::custom",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 611,
+          "column": 13
+        },
+        "evidence": "reqwest::StatusCode::TEMPORARY_REDIRECT",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 611,
+          "column": 55
+        },
+        "evidence": "reqwest::StatusCode::PERMANENT_REDIRECT",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 662,
+          "column": 24
+        },
+        "evidence": "tokio::net::TcpListener::bind",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 662,
+          "column": 55
+        },
+        "evidence": "std::net::Ipv4Addr::LOCALHOST",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 721,
+          "column": 24
+        },
+        "evidence": "reqwest::Client::new",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 877,
+          "column": 9
+        },
+        "evidence": "std::net::SocketAddr",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 929,
+          "column": 9
+        },
+        "evidence": "std::net::SocketAddr",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 1076,
+          "column": 9
+        },
+        "evidence": "std::net::SocketAddr",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 1204,
+          "column": 9
+        },
+        "evidence": "std::net::SocketAddr",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 663,
+          "column": 27
+        },
+        "evidence": "http://{}/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 908,
+          "column": 42
+        },
+        "evidence": "http://{addr}/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 1006,
+          "column": 35
+        },
+        "evidence": "http://{redirected_addr}/capture",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 1030,
+          "column": 42
+        },
+        "evidence": "http://{redirect_addr}/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 1121,
+          "column": 32
+        },
+        "evidence": "http://{addr}/v2/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 1172,
+          "column": 42
+        },
+        "evidence": "http://{addr}/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 1243,
+          "column": 42
+        },
+        "evidence": "http://{addr}/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 1278,
+          "column": 42
+        },
+        "evidence": "http://{addr}/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/unix_socket.rs",
+          "line": 7,
+          "column": 1
+        },
+        "evidence": "hyper::body::Incoming",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/unix_socket.rs",
+          "line": 10,
+          "column": 1
+        },
+        "evidence": "tokio::net::UnixStream",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/unix_socket.rs",
+          "line": 142,
+          "column": 30
+        },
+        "evidence": "hyper::client::conn::http1::handshake",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/unix_socket.rs",
+          "line": 658,
+          "column": 40
+        },
+        "evidence": "http://localhost/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/unix_socket.rs",
+          "line": 664,
+          "column": 39
+        },
+        "evidence": "http://localhost/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/unix_socket.rs",
+          "line": 670,
+          "column": 62
+        },
+        "evidence": "http://mcp-server.internal/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/unix_socket.rs",
+          "line": 677,
+          "column": 62
+        },
+        "evidence": "http://mcp-server.internal:8080/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/unix_socket.rs",
+          "line": 709,
+          "column": 46
+        },
+        "evidence": "http://localhost/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/transport/io.rs",
+          "line": 95,
+          "column": 23
+        },
+        "evidence": "std::fs::OpenOptions::new",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/transport/io.rs",
+          "line": 97,
+          "column": 26
+        },
+        "evidence": "libc::O_NONBLOCK",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/io.rs",
+          "line": 107,
+          "column": 16
+        },
+        "evidence": "tokio::net::unix::pipe::Receiver::from_owned_fd",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/io.rs",
+          "line": 108,
+          "column": 17
+        },
+        "evidence": "tokio::net::unix::pipe::Sender::from_owned_fd",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/transport/io.rs",
+          "line": 124,
+          "column": 14
+        },
+        "evidence": "std::fs::File::from",
+        "origin": "import"
+      },
+      {
+        "capability": "process_exec",
+        "location": {
+          "file": "./src/transport/io.rs",
+          "line": 237,
+          "column": 9
+        },
+        "evidence": "std::process::Command",
+        "origin": "import"
+      },
+      {
+        "capability": "process_exec",
+        "location": {
+          "file": "./src/transport/io.rs",
+          "line": 237,
+          "column": 9
+        },
+        "evidence": "std::process::Stdio",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/transport/io.rs",
+          "line": 252,
+          "column": 18
+        },
+        "evidence": "libc::fcntl",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/transport/io.rs",
+          "line": 252,
+          "column": 34
+        },
+        "evidence": "libc::F_GETFL",
+        "origin": "import"
+      },
+      {
+        "capability": "process_exec",
+        "location": {
+          "file": "./src/transport/io.rs",
+          "line": 288,
+          "column": 77
+        },
+        "evidence": "std::process::id",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/transport/io.rs",
+          "line": 289,
+          "column": 17
+        },
+        "evidence": "std::fs::remove_file",
+        "origin": "import"
+      },
+      {
+        "capability": "process_exec",
+        "location": {
+          "file": "./src/transport/io.rs",
+          "line": 291,
+          "column": 13
+        },
+        "evidence": "std::process::Command::new",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/transport/io.rs",
+          "line": 365,
+          "column": 46
+        },
+        "evidence": "std::fs::File::open",
+        "origin": "import"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/transport/io.rs",
+          "line": 252,
+          "column": 9
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/streamable_http_client.rs",
+          "line": 2581,
+          "column": 28
+        },
+        "evidence": "http://scripted/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/streamable_http_client.rs",
+          "line": 2628,
+          "column": 27
+        },
+        "evidence": "http://localhost/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/streamable_http_client.rs",
+          "line": 2733,
+          "column": 27
+        },
+        "evidence": "http://localhost/mcp",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/streamable_http_server/tower.rs",
+          "line": 1263,
+          "column": 34
+        },
+        "evidence": "https://client.example:*",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/streamable_http_server/tower.rs",
+          "line": 1271,
+          "column": 34
+        },
+        "evidence": "http://[::1]:*",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/streamable_http_server/tower.rs",
+          "line": 1279,
+          "column": 34
+        },
+        "evidence": "https://client.example",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/streamable_http_server/tower.rs",
+          "line": 1287,
+          "column": 34
+        },
+        "evidence": "https://client.example:8443",
+        "origin": "string_literal"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/streamable_http_server/tower.rs",
+          "line": 1294,
+          "column": 41
+        },
+        "evidence": "https://client.example:443:*",
+        "origin": "string_literal"
+      }
+    ]
+  }
+}

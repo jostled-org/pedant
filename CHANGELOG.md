@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.31.2](https://github.com/jostled-org/pedant/compare/pedant-v0.31.1...pedant-v0.31.2) - 2026-12-05
+
+### Other
+
+- update Cargo.lock dependencies
+
 ## [0.31.1](https://github.com/jostled-org/pedant/compare/pedant-v0.31.0...pedant-v0.31.1) - 2026-10-24
 
 ### Other

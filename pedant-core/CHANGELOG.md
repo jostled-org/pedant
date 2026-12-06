@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.2](https://github.com/jostled-org/pedant/compare/pedant-core-v0.25.1...pedant-core-v0.25.2) - 2026-12-05
+
+### Other
+
+- *(deps)* update workspace dependencies
+
 ## [0.25.1](https://github.com/jostled-org/pedant/compare/pedant-core-v0.25.0...pedant-core-v0.25.1) - 2026-10-24
 
 ### Fixed

@@ -21,7 +21,7 @@ type AnalyzeFn = fn(
     &str,
     &CheckConfig,
     Option<&SemanticContext>,
-) -> Result<(AnalysisResult, FileShape), pedant_core::ParseError>;
+) -> Result<(AnalysisResult, FileShape), pedant_core::AnalyzeError>;
 
 struct RustAnalysisPlan<'a> {
     analyze_fn: AnalyzeFn,
@@ -85,9 +85,6 @@ fn analyze_rust_file(
     acc: &mut AnalysisAccumulator,
     stderr: &mut impl Write,
 ) {
-    let Some(cfg) = ctx.base_config.resolve_for_path(file_path, ctx.file_config) else {
-        return;
-    };
     let plan = match classify_rust_analysis(file_path, ctx.semantic) {
         Ok(classification) => classification,
         Err(error) => {
@@ -96,18 +93,22 @@ fn analyze_rust_file(
             return;
         }
     };
-    analyze_single_file(
-        file_path,
-        plan.analyze_fn,
-        &cfg,
-        plan.semantic,
-        reborrow_sources(&mut sources),
-        acc,
-        stderr,
-    );
+    // A path an override disables is skipped, but the build script beside it
+    // answers to its own path's config, so discovery still runs.
+    if let Some(cfg) = ctx.config_for_path(file_path) {
+        analyze_single_file(
+            file_path,
+            plan.analyze_fn,
+            &cfg,
+            plan.semantic,
+            reborrow_sources(&mut sources),
+            acc,
+            stderr,
+        );
+    }
     if let Err(error) = discover_and_analyze_build_script(
         cli_files,
-        &cfg,
+        ctx,
         &plan,
         sources,
         seen_build_roots,
@@ -203,9 +204,14 @@ fn paths_match(left: &Path, right: &Path) -> bool {
     }
 }
 
+/// Analyze the build script of the crate `plan` belongs to, once per crate and
+/// only when the command line does not name it already.
+///
+/// The build script is judged by the config of its own path, exactly as when
+/// it is named, never by the config of the file that led here.
 fn discover_and_analyze_build_script(
     cli_files: &[String],
-    config: &CheckConfig,
+    ctx: &AnalysisContext<'_>,
     plan: &RustAnalysisPlan<'_>,
     sources: Option<&mut BTreeMap<Box<str>, String>>,
     seen_roots: &mut BTreeSet<Box<Path>>,
@@ -230,10 +236,13 @@ fn discover_and_analyze_build_script(
     {
         return Ok(());
     }
+    let Some(config) = ctx.config_for_path(&build_path_label) else {
+        return Ok(());
+    };
     analyze_single_file(
         &build_path_label,
         analyze_build_script_with_shape,
-        config,
+        &config,
         None,
         sources,
         acc,

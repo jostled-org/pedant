@@ -4,7 +4,7 @@
   "crate_name": "perf-event-open-sys",
   "crate_version": "4.0.0",
   "analysis_tier": "syntactic",
-  "timestamp": 1792804176,
+  "timestamp": 1796592882,
   "analysis_completeness": {
     "analyzed_files": 4,
     "skipped_files": 0
@@ -5477,6 +5477,16 @@
           "file": "./src/functions.rs",
           "line": 101,
           "column": 16
+        },
+        "evidence": "libc::ioctl",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/functions.rs",
+          "line": 104,
+          "column": 9
         },
         "evidence": "libc::ioctl",
         "origin": "import"

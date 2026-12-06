@@ -62,13 +62,6 @@ pub struct SemanticContext(());
 #[cfg(not(feature = "semantic"))]
 pub struct SemanticFileAnalysis(());
 
-/// Known primitive types that implement `Copy`.
-#[cfg(feature = "semantic")]
-const COPY_PRIMITIVES: &[&str] = &[
-    "bool", "char", "f32", "f64", "i8", "i16", "i32", "i64", "i128", "isize", "u8", "u16", "u32",
-    "u64", "u128", "usize",
-];
-
 #[cfg(feature = "semantic")]
 impl SemanticContext {
     /// Attempt to load a rust-analyzer database from the Cargo workspace at `workspace_root`.
@@ -226,13 +219,6 @@ impl SemanticContext {
     pub fn resolve_type(&self, file: &str, line: usize, col: usize) -> Option<Box<str>> {
         let analysis = self.analyze_file(file)?;
         analysis.resolve_type(line, col).map(Box::from)
-    }
-
-    /// Static lookup: `true` when `type_name` is a known `Copy` primitive.
-    ///
-    /// Does not query the database. For resolved types, use enriched IR fields.
-    pub fn is_copy(type_name: &str) -> bool {
-        COPY_PRIMITIVES.contains(&type_name)
     }
 }
 

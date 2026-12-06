@@ -81,7 +81,11 @@ pub(crate) fn select(
         Ok(project) => project,
         Err(error) => {
             let stated = project_capacity(&error);
-            return Selection::refused(SliceFailure::stated(IssueStage::Authority, stated, error));
+            let edited = matches!(error, RustProjectError::ManifestReplaced { .. });
+            return Selection::refused(
+                SliceFailure::stated(IssueStage::Authority, stated, error)
+                    .edited_during_build(edited),
+            );
         }
     };
 
@@ -262,6 +266,7 @@ pub(crate) fn source_capacity(error: &RustSourceFault) -> Option<CodeIntelligenc
             Some(wide_capacity(CapacityCollection::SyntaxDepth, *ceiling))
         }
         RustSourceFault::Unreadable(_)
+        | RustSourceFault::Replaced { .. }
         | RustSourceFault::OutOfRoot { .. }
         | RustSourceFault::InvalidUtf8 { .. }
         | RustSourceFault::Unparsed { .. }
@@ -284,7 +289,9 @@ fn project_capacity(error: &RustProjectError) -> Option<CodeIntelligenceError> {
         | RustProjectError::OutOfRoot { .. }
         | RustProjectError::NonUtf8Path { .. }
         | RustProjectError::ManifestRead { .. }
+        | RustProjectError::ManifestReplaced { .. }
         | RustProjectError::ManifestParse { .. }
+        | RustProjectError::InvalidManifestValue { .. }
         | RustProjectError::MissingPackageVersion { .. }
         | RustProjectError::MissingWorkspacePackageVersion { .. }
         | RustProjectError::InvalidPackageVersion { .. }

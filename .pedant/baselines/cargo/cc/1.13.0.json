@@ -4,7 +4,7 @@
   "crate_name": "cc",
   "crate_version": "1.13.0",
   "analysis_tier": "syntactic",
-  "timestamp": 1796506461,
+  "timestamp": 1796592856,
   "analysis_completeness": {
     "analyzed_files": 23,
     "skipped_files": 0
@@ -267,6 +267,16 @@
         "location": {
           "file": "./src/parallel/job_token.rs",
           "line": 280,
+          "column": 33
+        },
+        "evidence": "libc::fcntl",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/parallel/job_token.rs",
+          "line": 280,
           "column": 49
         },
         "evidence": "libc::F_SETFL",
@@ -280,6 +290,16 @@
           "column": 72
         },
         "evidence": "libc::O_NONBLOCK",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/parallel/job_token.rs",
+          "line": 281,
+          "column": 33
+        },
+        "evidence": "libc::fcntl",
         "origin": "import"
       },
       {
@@ -566,6 +586,16 @@
         "capability": "ffi",
         "location": {
           "file": "./src/parallel/reactor/unix.rs",
+          "line": 226,
+          "column": 21
+        },
+        "evidence": "libc::kevent",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/parallel/reactor/unix.rs",
           "line": 250,
           "column": 17
         },
@@ -730,6 +760,16 @@
           "column": 54
         },
         "evidence": "libc::F_GETFL",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/parallel/stderr.rs",
+          "line": 31,
+          "column": 17
+        },
+        "evidence": "libc::fcntl",
         "origin": "import"
       },
       {

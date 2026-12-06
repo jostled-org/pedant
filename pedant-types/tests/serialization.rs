@@ -87,6 +87,10 @@ mod legacy_decode_cases;
 #[path = "serialization_support/source_provider_cases.rs"]
 mod source_provider_cases;
 
+/// The one confined open: a handle proved to be the file the root holds.
+#[path = "serialization_support/confined_open_cases.rs"]
+mod confined_open_cases;
+
 // --- Resolution contract: Invariants 1-4 and the Rust language spelling ---
 
 /// Two builders both issue local index zero, so a handle passed to the wrong

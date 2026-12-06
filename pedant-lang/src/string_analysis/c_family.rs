@@ -1,19 +1,14 @@
 //! C-family and Go string literal scanners.
 
-use super::quoted::{extract_string_body, skip_to_eol};
+use super::literal::{Escapes, Lines, Literal, LiteralForm, record_literal};
+use super::quoted::skip_to_eol;
 
-fn skip_block_comment(
-    bytes: &[u8],
-    start: usize,
-    line: &mut usize,
-    line_start: &mut usize,
-) -> usize {
+fn skip_block_comment(bytes: &[u8], start: usize, lines: &mut Lines) -> usize {
     let mut position = start;
     while position + 1 < bytes.len() {
         match bytes[position] {
             b'\n' => {
-                *line += 1;
-                *line_start = position + 1;
+                lines.newline_at(position);
                 position += 1;
             }
             b'*' if bytes[position + 1] == b'/' => return position + 2,
@@ -21,87 +16,6 @@ fn skip_block_comment(
         }
     }
     bytes.len()
-}
-
-fn skip_interpolation(
-    bytes: &[u8],
-    start: usize,
-    line: &mut usize,
-    line_start: &mut usize,
-) -> usize {
-    let mut cursor = start;
-    let mut depth = 1u32;
-    while cursor < bytes.len() && depth > 0 {
-        match bytes[cursor] {
-            b'{' => depth += 1,
-            b'}' => depth -= 1,
-            b'\n' => {
-                *line += 1;
-                *line_start = cursor + 1;
-            }
-            _ => {}
-        }
-        cursor += 1;
-    }
-    cursor
-}
-
-fn extract_template_literal(
-    bytes: &[u8],
-    start: usize,
-    line: &mut usize,
-    line_start: &mut usize,
-) -> (Option<Box<str>>, usize) {
-    let mut cursor = start;
-    let mut literal = String::new();
-    while cursor < bytes.len() {
-        match bytes[cursor] {
-            b'`' if literal.is_empty() => return (None, cursor + 1),
-            b'`' => return (Some(literal.into_boxed_str()), cursor + 1),
-            b'\\' if cursor + 1 < bytes.len() => cursor += 2,
-            b'$' if cursor + 1 < bytes.len() && bytes[cursor + 1] == b'{' => {
-                cursor = skip_interpolation(bytes, cursor + 2, line, line_start);
-            }
-            b'\n' => {
-                *line += 1;
-                *line_start = cursor + 1;
-                literal.push('\n');
-                cursor += 1;
-            }
-            _ => {
-                literal.push(bytes[cursor] as char);
-                cursor += 1;
-            }
-        }
-    }
-    (None, cursor)
-}
-
-fn extract_raw_string(
-    bytes: &[u8],
-    start: usize,
-    line: &mut usize,
-    line_start: &mut usize,
-) -> (Option<Box<str>>, usize) {
-    let mut cursor = start;
-    let mut literal = String::new();
-    while cursor < bytes.len() {
-        match bytes[cursor] {
-            b'`' if literal.is_empty() => return (None, cursor + 1),
-            b'`' => return (Some(literal.into_boxed_str()), cursor + 1),
-            b'\n' => {
-                *line += 1;
-                *line_start = cursor + 1;
-                literal.push('\n');
-                cursor += 1;
-            }
-            _ => {
-                literal.push(bytes[cursor] as char);
-                cursor += 1;
-            }
-        }
-    }
-    (None, cursor)
 }
 
 fn skip_rune_literal(bytes: &[u8], start: usize) -> usize {
@@ -117,97 +31,82 @@ fn skip_rune_literal(bytes: &[u8], start: usize) -> usize {
     position
 }
 
-fn try_skip_comment(
-    bytes: &[u8],
-    position: usize,
-    line: &mut usize,
-    line_start: &mut usize,
-) -> Option<usize> {
+fn try_skip_comment(bytes: &[u8], position: usize, lines: &mut Lines) -> Option<usize> {
     match bytes.get(position + 1)? {
         b'/' => Some(skip_to_eol(bytes, position)),
-        b'*' => Some(skip_block_comment(bytes, position + 2, line, line_start)),
+        b'*' => Some(skip_block_comment(bytes, position + 2, lines)),
         _ => None,
     }
 }
 
-pub(crate) fn scan_js_string_literals(source: &str) -> Box<[(Box<str>, usize, usize)]> {
-    scan_c_family_literals(source, BacktickStyle::JavaScript, false)
-}
-
-pub(crate) fn scan_go_string_literals(source: &str) -> Box<[(Box<str>, usize, usize)]> {
-    scan_c_family_literals(source, BacktickStyle::Go, true)
-}
-
-#[derive(Clone, Copy)]
-enum BacktickStyle {
-    JavaScript,
-    Go,
-}
-
-fn scan_c_family_literals(
-    source: &str,
-    backtick_style: BacktickStyle,
+/// The literal rules one C-family language adds to the shared quoted forms.
+struct CFamilyDialect {
+    /// The form a backtick opens.
+    backtick: LiteralForm,
+    /// Whether `'` opens a rune literal rather than a string.
     skips_runes: bool,
-) -> Box<[(Box<str>, usize, usize)]> {
+}
+
+/// JavaScript: a backtick opens a template that escapes, interpolates, and
+/// spans lines.
+const JAVASCRIPT: CFamilyDialect = CFamilyDialect {
+    backtick: LiteralForm {
+        quote: b'`',
+        width: 1,
+        escapes: Escapes::All,
+        interpolates: true,
+        spans_lines: true,
+    },
+    skips_runes: false,
+};
+
+/// Go: a backtick opens a raw string that spans lines and escapes nothing, and
+/// `'` opens a rune.
+const GO: CFamilyDialect = CFamilyDialect {
+    backtick: LiteralForm {
+        quote: b'`',
+        width: 1,
+        escapes: Escapes::None,
+        interpolates: false,
+        spans_lines: true,
+    },
+    skips_runes: true,
+};
+
+pub(crate) fn scan_js_string_literals(source: &str) -> Box<[Literal]> {
+    scan_c_family_literals(source, &JAVASCRIPT)
+}
+
+pub(crate) fn scan_go_string_literals(source: &str) -> Box<[Literal]> {
+    scan_c_family_literals(source, &GO)
+}
+
+fn scan_c_family_literals(source: &str, dialect: &CFamilyDialect) -> Box<[Literal]> {
     let mut results = Vec::new();
     let bytes = source.as_bytes();
     let mut position = 0;
-    let mut line = 1usize;
-    let mut line_start = 0usize;
+    let mut lines = Lines::new();
 
     while position < bytes.len() {
         match bytes[position] {
             b'\n' => {
-                line += 1;
-                line_start = position + 1;
+                lines.newline_at(position);
                 position += 1;
             }
             b'/' => {
-                position = try_skip_comment(bytes, position, &mut line, &mut line_start)
-                    .unwrap_or(position + 1);
+                position = try_skip_comment(bytes, position, &mut lines).unwrap_or(position + 1);
             }
-            b'"' => {
-                let column = position - line_start + 1;
-                let (content, end) = extract_string_body(bytes, position);
-                position = end;
-                results.extend(content.map(|value| (value, line, column)));
-            }
-            b'\'' if skips_runes => position = skip_rune_literal(bytes, position),
-            b'\'' => {
-                let column = position - line_start + 1;
-                let (content, end) = extract_string_body(bytes, position);
-                position = end;
-                results.extend(content.map(|value| (value, line, column)));
+            b'\'' if dialect.skips_runes => position = skip_rune_literal(bytes, position),
+            quote @ (b'"' | b'\'') => {
+                let form = LiteralForm::escaped_line(quote);
+                position = record_literal(source, position, form, &mut lines, &mut results);
             }
             b'`' => {
-                let column = position - line_start + 1;
-                let (content, end) = extract_backtick_literal(
-                    bytes,
-                    position,
-                    backtick_style,
-                    &mut line,
-                    &mut line_start,
-                );
-                position = end;
-                results.extend(content.map(|value| (value, line, column)));
+                position =
+                    record_literal(source, position, dialect.backtick, &mut lines, &mut results);
             }
             _ => position += 1,
         }
     }
     results.into_boxed_slice()
-}
-
-fn extract_backtick_literal(
-    bytes: &[u8],
-    position: usize,
-    style: BacktickStyle,
-    line: &mut usize,
-    line_start: &mut usize,
-) -> (Option<Box<str>>, usize) {
-    match style {
-        BacktickStyle::JavaScript => {
-            extract_template_literal(bytes, position + 1, line, line_start)
-        }
-        BacktickStyle::Go => extract_raw_string(bytes, position + 1, line, line_start),
-    }
 }

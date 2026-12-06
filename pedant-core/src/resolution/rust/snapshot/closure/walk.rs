@@ -10,7 +10,8 @@ use super::super::module::{RustModuleId, RustModuleInstance};
 use super::super::store::SourceStore;
 use super::entry::ClosureEntry;
 use super::path::{
-    candidate_paths, child_directory, external_child_directory, file_directory, inline_directories,
+    ModuleCandidate, candidate_paths, child_directory, external_child_directory, file_directory,
+    inline_directories,
 };
 use super::state::{UnitWalk, Walk};
 use crate::resolution::rust::edition::CargoEdition;
@@ -314,11 +315,11 @@ fn external_frame<P: SourceSupply<RustFileInventory, RustSourceFault>>(
     store: &mut SourceStore,
     provider: &mut P,
     context: &ChildContext<'_>,
-    candidate: (&Path, &ClosureSite),
+    candidate: (&ModuleCandidate, &ClosureSite),
     walk: &mut Walk,
 ) -> Result<Option<Frame>, SourceClosureFailure> {
     let (candidate, site) = candidate;
-    let canonical = store.canonical_inside(candidate, site)?;
+    let canonical = store.canonical_inside(&candidate.path, site)?;
     let path = store.intern(provider, &canonical, site, context.frame.edition)?;
     check_instances(walk, context)?;
     let module = walk.push(RustModuleInstance {
@@ -340,7 +341,7 @@ fn external_frame<P: SourceSupply<RustFileInventory, RustSourceFault>>(
                 module,
                 declarations: store.declarations((&*path, 0), site)?,
                 source: path,
-                directory: external_child_directory(&canonical, context, &declared),
+                directory: external_child_directory(&canonical, candidate.declared, &declared),
                 declared_directory: declared,
                 depth: context.depth,
                 edition: context.frame.edition,

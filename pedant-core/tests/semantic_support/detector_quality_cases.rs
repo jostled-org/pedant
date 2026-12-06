@@ -2,7 +2,8 @@
 //! partial error handling, immutable growables, and swallowed `.ok()`.
 use pedant_core::ir::DataFlowKind;
 
-use crate::fixtures::{IssueCategory, assert_function_issue_count, dataflow_file_analysis};
+use crate::fixtures::dataflow_file_analysis;
+use crate::issue_assertions::{IssueCategory, assert_function_issue_count};
 
 // --- Quality: dead store detection ---
 

@@ -108,7 +108,7 @@ mod substrate_behavior {
     #[test]
     fn substrate_entry_points_produce_facts_without_judgment() {
         let syntax = syn::parse_file(SOURCE).expect("the fixture source should parse");
-        let ir = extract("substrate_fixture.rs", &syntax, None);
+        let ir = extract("substrate_fixture.rs", &syntax);
 
         let functions: Vec<&str> = ir.functions.iter().map(|fact| &*fact.name).collect();
         assert_eq!(

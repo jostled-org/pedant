@@ -264,7 +264,8 @@ pub struct TypeRefFact {
     pub involves_dyn: bool,
     /// Matches `Vec<Box<dyn ...>>` pattern.
     pub is_vec_box_dyn: bool,
-    /// `HashMap`/`HashSet` without explicit hasher parameter.
+    /// `HashMap`/`HashSet` that hashes with the std `RandomState`, whether
+    /// it leaves the hasher out or writes it.
     pub is_default_hasher: bool,
     /// Index into `FileIr::functions`; links to enclosing function.
     pub containing_fn: Option<usize>,

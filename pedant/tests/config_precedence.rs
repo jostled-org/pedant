@@ -4,7 +4,14 @@
 
 use std::fs;
 
-mod common;
+#[path = "package_support/process_guard.rs"]
+mod process_guard;
+
+#[path = "package_support/pedant_run.rs"]
+mod pedant_run;
+
+#[path = "config_precedence_support/authority.rs"]
+mod authority;
 
 /// Three nested `match` arms: depth 3. Trips `max-depth` at limit 2, clean at 3.
 const NESTED: &str = concat!(
@@ -40,8 +47,9 @@ fn workspace(max_depth: u8) -> tempfile::TempDir {
 #[test]
 fn file_max_depth_is_honored_without_flag() {
     let dir = workspace(2);
-    let output = common::run_pedant_in(dir.path(), &["check", "src/lib.rs", "-f", "github"], None);
-    let stdout = String::from_utf8_lossy(&output.stdout);
+    let output =
+        pedant_run::run_pedant_in(dir.path(), &["check", "src/lib.rs", "-f", "github"], None);
+    let stdout = output.stdout.to_string();
     assert!(
         stdout.contains("title=max-depth"),
         "file's max_depth=2 must be honored without -d; got:\n{stdout}"
@@ -53,8 +61,9 @@ fn file_max_depth_is_honored_without_flag() {
 #[test]
 fn file_max_depth_relaxes_below_default() {
     let dir = workspace(5);
-    let output = common::run_pedant_in(dir.path(), &["check", "src/lib.rs", "-f", "github"], None);
-    let stdout = String::from_utf8_lossy(&output.stdout);
+    let output =
+        pedant_run::run_pedant_in(dir.path(), &["check", "src/lib.rs", "-f", "github"], None);
+    let stdout = output.stdout.to_string();
     assert!(
         !stdout.contains("title=max-depth"),
         "file's max_depth=5 must relax the limit; got:\n{stdout}"
@@ -65,12 +74,12 @@ fn file_max_depth_relaxes_below_default() {
 #[test]
 fn explicit_flag_overrides_file() {
     let dir = workspace(2);
-    let output = common::run_pedant_in(
+    let output = pedant_run::run_pedant_in(
         dir.path(),
         &["check", "src/lib.rs", "-d", "5", "-f", "github"],
         None,
     );
-    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stdout = output.stdout.to_string();
     assert!(
         !stdout.contains("title=max-depth"),
         "explicit -d 5 must override the file's max_depth=2; got:\n{stdout}"

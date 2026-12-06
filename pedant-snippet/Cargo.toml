@@ -102,9 +102,10 @@ tokio = { version = "1", features = ["rt", "time", "io-std"] }
 # platform-gated backends. It stays on notify 8 for the reason `pedant-mcp`
 # gives: rust-analyzer's VFS still requires notify ^8.
 notify = { version = "8", default-features = false, features = ["macos_kqueue"] }
-# The ignore-aware repository walker. `default-features = false` leaves out the
-# SIMD acceleration feature; the walker reads directory entries and ignore
-# files, which is the whole capability the index needs from it.
+# The repository walker, and the `.gitignore` parser the index's own ignore
+# rules compile each rule file with. `default-features = false` leaves out the
+# SIMD acceleration feature; the walker reads directory entries and the parser
+# reads rule files, which is the whole capability the index needs from it.
 ignore = { version = "0.4", default-features = false }
 # The digest behind every source, index, and state revision. No feature is
 # selected: a revision claim is a fixed-size output this crate formats itself,

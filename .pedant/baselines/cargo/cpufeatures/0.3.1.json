@@ -4,7 +4,7 @@
   "crate_name": "cpufeatures",
   "crate_version": "0.3.1",
   "analysis_tier": "syntactic",
-  "timestamp": 1792725568,
+  "timestamp": 1796592857,
   "analysis_completeness": {
     "analyzed_files": 5,
     "skipped_files": 0

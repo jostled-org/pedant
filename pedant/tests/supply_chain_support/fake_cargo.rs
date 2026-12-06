@@ -41,12 +41,6 @@ pub(crate) fn guarded_run(
     execute(&run)
 }
 
-/// Run the real binary under a guard, with the real Cargo on `PATH`.
-pub(crate) fn run_pedant_in(cwd: &Path, args: &[&str]) -> Completed {
-    execute(&Run::new(cwd, args))
-        .unwrap_or_else(|failure| panic!("the guarded pedant run failed: {failure}"))
-}
-
 /// A `cargo vendor` body that copies a prepared tree into place. It does not
 /// exit, so a caller may append whatever else its case needs Cargo to do.
 pub(crate) fn copying_vendor_body(vendor_source: &Path) -> String {

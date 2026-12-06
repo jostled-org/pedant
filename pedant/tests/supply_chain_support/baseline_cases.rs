@@ -165,7 +165,7 @@ fn verify_failing_on_new_capability(fixture: &VendorFixture) -> Completed {
 ///
 /// A document that recorded no MSRV omits the key rather than writing null,
 /// because that is how the documents already on disk are written.
-fn legacy_partial_baseline(crate_name: &str, rust_version: Option<&str>) -> String {
+pub(crate) fn legacy_partial_baseline(crate_name: &str, rust_version: Option<&str>) -> String {
     let mut document = serde_json::json!({
       "spec_version": "0.1.0",
       "source_hash": "0000000000000000000000000000000000000000000000000000000000000000",

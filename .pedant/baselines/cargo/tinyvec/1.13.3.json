@@ -4,7 +4,7 @@
   "crate_name": "tinyvec",
   "crate_version": "1.13.3",
   "analysis_tier": "syntactic",
-  "timestamp": 1796506514,
+  "timestamp": 1796592909,
   "analysis_completeness": {
     "analyzed_files": 8,
     "skipped_files": 0

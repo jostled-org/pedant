@@ -11,7 +11,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use pedant_types::{
-    Capability, CapabilityFinding, ExecutionContext, FindingOrigin, SourceLocation,
+    Capability, CapabilityFinding, ExecutionContext, FindingOrigin, Language, SourceLocation,
 };
 
 use crate::bash::{
@@ -58,7 +58,8 @@ pub(crate) fn analyze(path: &Path, source: &str) -> Box<[CapabilityFinding]> {
 ///
 /// Looks for `"preinstall"`, `"install"`, or `"postinstall"` keys within a
 /// `"scripts"` object. Uses lightweight text scanning — no JSON parser needed
-/// for this level of detection.
+/// for this level of detection. A hook belongs to a JavaScript package, so its
+/// findings carry `Language::JavaScript`.
 fn analyze_package_json(file: &Arc<str>, source: &str) -> Box<[CapabilityFinding]> {
     let mut findings = Vec::new();
 
@@ -92,7 +93,7 @@ fn analyze_package_json(file: &Arc<str>, source: &str) -> Box<[CapabilityFinding
                     },
                     evidence: Arc::from(NPM_INSTALL_HOOKS[idx]),
                     origin: Some(FindingOrigin::ManifestHook),
-                    language: None,
+                    language: Some(Language::JavaScript),
                     execution_context: Some(ExecutionContext::InstallHook),
                     reachable: None,
                 });
@@ -117,7 +118,7 @@ fn analyze_setup_py(file: &Arc<str>, source: &str) -> Box<[CapabilityFinding]> {
                 },
                 evidence: Arc::from("cmdclass"),
                 origin: Some(FindingOrigin::ManifestHook),
-                language: Some(pedant_types::Language::Python),
+                language: Some(Language::Python),
                 execution_context: Some(ExecutionContext::BuildHook),
                 reachable: None,
             });
@@ -149,7 +150,7 @@ fn analyze_pyproject_toml(file: &Arc<str>, source: &str) -> Box<[CapabilityFindi
                 },
                 evidence: Arc::from("custom build-backend with backend-path"),
                 origin: Some(FindingOrigin::ManifestHook),
-                language: Some(pedant_types::Language::Python),
+                language: Some(Language::Python),
                 execution_context: Some(ExecutionContext::BuildHook),
                 reachable: None,
             });
@@ -175,7 +176,7 @@ fn analyze_go_generate(file: &Arc<str>, source: &str) -> Box<[CapabilityFinding]
                 },
                 evidence: Arc::from(trimmed),
                 origin: Some(FindingOrigin::ManifestHook),
-                language: Some(pedant_types::Language::Go),
+                language: Some(Language::Go),
                 execution_context: Some(ExecutionContext::Generator),
                 reachable: None,
             });

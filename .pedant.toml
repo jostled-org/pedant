@@ -127,5 +127,21 @@ forbid_unsafe = false
 [overrides."test-support/process-guard/src/containment/job_members.rs"]
 forbid_unsafe = false
 
+# A panic payload is `dyn Any + Send` by std's own signature
+# (`PanicHookInfo::payload`, `catch_unwind`), and a downcast needs the trait
+# object, so the helper that reads one cannot take a generic. This exact file
+# is that boundary. Only the most specific override applies, so this entry
+# restates the `tests/**` relaxations; every other Pedant rule stays active.
+[overrides."pedant-snippet/tests/interfaces_support/live/teardown.rs"]
+check_dyn_param = false
+max_depth = 5
+forbid_unsafe = false
+
+[overrides."pedant-snippet/tests/interfaces_support/live/teardown.rs".forbid_calls]
+enabled = false
+
+[overrides."pedant-snippet/tests/interfaces_support/live/teardown.rs".forbid_macros]
+enabled = false
+
 [overrides."target/**"]
 enabled = false

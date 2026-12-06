@@ -36,21 +36,20 @@ fn is_key_material(f: &CapabilityFinding) -> bool {
 }
 
 impl GateInputSummary {
-    /// Build a summary from raw findings and data flow facts.
+    /// Build one summary that reads every finding and flow as one group.
+    ///
+    /// For a single program only. An analysis that spans languages or
+    /// execution contexts goes through [`super::evaluate_capability_gate`],
+    /// which groups it first.
     pub fn from_analysis(findings: &[CapabilityFinding], flows: &[DataFlowFact]) -> Self {
         Self::build(findings, flows)
     }
 
-    /// Build a summary from borrowed finding references and data flow facts.
-    pub fn from_refs(findings: &[&CapabilityFinding], flows: &[DataFlowFact]) -> Self {
-        Self::build(findings.iter().copied(), flows)
-    }
-
     /// One pass over the findings, whichever shape the caller holds them in.
     ///
-    /// Both public constructors reach the summary through here, so neither can
-    /// accumulate a set the other does not.
-    fn build<'f>(
+    /// The public constructor and the grouping owner both reach the summary
+    /// through here, so neither can accumulate a set the other does not.
+    pub(super) fn build<'f>(
         findings: impl IntoIterator<Item = &'f CapabilityFinding>,
         flows: &[DataFlowFact],
     ) -> Self {
@@ -105,9 +104,11 @@ impl GateInputSummary {
     }
 }
 
-/// Run every enabled gate rule against a precomputed summary, returning fired verdicts.
+/// Run every enabled gate rule against one precomputed summary, returning fired verdicts.
 ///
-/// Build the summary via `GateInputSummary::from_analysis` before calling this.
+/// The summary is one group, so this judges a single program. Build it via
+/// `GateInputSummary::from_analysis`. A whole analysis goes through
+/// [`super::evaluate_capability_gate`] instead.
 /// Respects per-rule config overrides.
 pub fn evaluate_gate_rules(summary: &GateInputSummary, config: &GateConfig) -> Box<[GateVerdict]> {
     if !config.enabled {

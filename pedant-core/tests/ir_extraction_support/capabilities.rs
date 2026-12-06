@@ -30,7 +30,7 @@ fn assert_ir_projection_matches_analyze(name: &str, source: &str, config: &Check
     let baseline_caps = baseline.capabilities.capabilities();
 
     let syntax = syn::parse_file(source).unwrap_or_else(|e| panic!("{name} should parse: {e}"));
-    let ir = extract(name, &syntax, None);
+    let ir = extract(name, &syntax);
     let ir_profile = detect_capabilities(&ir, None);
     let ir_caps = ir_profile.capabilities();
 
@@ -68,7 +68,7 @@ fn connect() {
 }
 "#;
     let syntax = syn::parse_file(source).unwrap();
-    let ir = extract("test.rs", &syntax, None);
+    let ir = extract("test.rs", &syntax);
     let analysis = detect_capabilities(&ir, None);
     let caps = analysis.capabilities();
 
@@ -99,7 +99,7 @@ fn uses_unsafe() {
 }
 "#;
     let syntax = syn::parse_file(source).unwrap();
-    let ir = extract("test.rs", &syntax, None);
+    let ir = extract("test.rs", &syntax);
     let analysis = detect_capabilities(&ir, None);
     let caps = analysis.capabilities();
 

@@ -1,7 +1,23 @@
 use std::path::PathBuf;
 
 mod common;
+
+#[path = "package_support/process_guard.rs"]
+mod process_guard;
+
+#[path = "package_support/pedant_run.rs"]
+mod pedant_run;
+
+#[path = "package_support/subcommand.rs"]
+mod subcommand;
+
 include!("integration_support/workspace_discovery.rs");
+
+/// Rust data flows exist only at the semantic tier, so the whole module is
+/// selected with it.
+#[cfg(feature = "semantic")]
+#[path = "integration_support/gate_flows.rs"]
+mod gate_flows;
 
 fn fixtures_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
@@ -46,10 +62,10 @@ fn test_self_analysis_gate_clean() {
         }
     }
     let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
-    let output = common::run_subcommand("gate", &arg_refs, None);
+    let output = subcommand::run_subcommand("gate", &arg_refs, None);
 
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stdout = output.stdout.to_string();
+    let stderr = output.stderr.to_string();
 
     // No deny-level verdicts should fire on pedant's own source.
     // Warn/info verdicts (like key-material-network) are acceptable.
@@ -61,10 +77,10 @@ fn test_self_analysis_gate_clean() {
 
 #[test]
 fn test_let_underscore_result_in_list_checks() {
-    let output = common::run_pedant(&["list-checks"], None);
-    let stdout = String::from_utf8_lossy(&output.stdout);
+    let output = subcommand::run_subcommand("list-checks", &[], None);
+    let stdout = output.stdout.to_string();
 
-    assert!(output.status.success());
+    assert!(output.success());
     assert!(
         stdout.contains("let-underscore-result"),
         "expected --list-checks to include let-underscore-result, got:\n{stdout}"
@@ -73,10 +89,10 @@ fn test_let_underscore_result_in_list_checks() {
 
 #[test]
 fn test_let_underscore_result_explain() {
-    let output = common::run_pedant(&["explain", "let-underscore-result"], None);
-    let stdout = String::from_utf8_lossy(&output.stdout);
+    let output = subcommand::run_subcommand("explain", &["let-underscore-result"], None);
+    let stdout = output.stdout.to_string();
 
-    assert!(output.status.success());
+    assert!(output.success());
     assert!(
         stdout.contains("Result"),
         "expected --explain output to mention Result, got:\n{stdout}"
@@ -101,11 +117,11 @@ fn test_build_script_discovery_failure_returns_error() {
     std::fs::write(root.join("src/lib.rs"), "pub fn analyze_me() {}\n").unwrap();
 
     let lib_path = root.join("src/lib.rs");
-    let output = common::run_subcommand("check", &[lib_path.to_str().unwrap()], None);
-    let stderr = String::from_utf8_lossy(&output.stderr);
+    let output = subcommand::run_subcommand("check", &[lib_path.to_str().unwrap()], None);
+    let stderr = output.stderr.to_string();
 
     assert_eq!(
-        output.status.code(),
+        output.code(),
         Some(2),
         "expected build script discovery failure to return exit 2, stderr:\n{stderr}"
     );
@@ -125,7 +141,7 @@ fn test_large_source_file_warn_tier_does_not_fail_the_run() {
     std::fs::write(&path, source).unwrap();
 
     // 15 lines: above the warn ceiling (10), below the denial ceiling (100).
-    let output = common::run_subcommand(
+    let output = subcommand::run_subcommand(
         "check",
         &[
             "--warn-source-file-lines",
@@ -136,12 +152,12 @@ fn test_large_source_file_warn_tier_does_not_fail_the_run() {
         ],
         None,
     );
-    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stdout = output.stdout.to_string();
 
     assert!(
-        output.status.success(),
+        output.success(),
         "warn-tier finding must not fail the run; exit={:?}",
-        output.status.code()
+        output.code()
     );
     assert!(
         stdout.contains("large-source-file"),
@@ -159,14 +175,14 @@ fn test_large_source_file_deny_tier_fails_the_run() {
     std::fs::write(&path, source).unwrap();
 
     // 15 lines exceeds the denial ceiling of 10.
-    let output = common::run_subcommand(
+    let output = subcommand::run_subcommand(
         "check",
         &["--max-source-file-lines", "10", path.to_str().unwrap()],
         None,
     );
 
     assert_eq!(
-        output.status.code(),
+        output.code(),
         Some(1),
         "denial-tier finding must fail the run"
     );
@@ -181,26 +197,23 @@ fn test_conflicting_module_root_project_check_end_to_end() {
     std::fs::write(root.join("src/widgets/mod.rs"), "pub fn b() {}\n").unwrap();
 
     let sibling = root.join("src/widgets.rs");
-    let output = common::run_subcommand(
+    let output = subcommand::run_subcommand(
         "check",
         &["--no-conflicting-module-root", sibling.to_str().unwrap()],
         None,
     );
-    assert!(
-        output.status.success(),
-        "disabled: no conflict finding expected"
-    );
+    assert!(output.success(), "disabled: no conflict finding expected");
 
     // Enabling the project check via config surfaces the conflict.
     let cfg = root.join(".pedant.toml");
     std::fs::write(&cfg, "check_conflicting_module_root = true\n").unwrap();
-    let output = common::run_subcommand(
+    let output = subcommand::run_subcommand(
         "check",
         &["-c", cfg.to_str().unwrap(), sibling.to_str().unwrap()],
         None,
     );
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    assert_eq!(output.status.code(), Some(1));
+    let stdout = output.stdout.to_string();
+    assert_eq!(output.code(), Some(1));
     assert!(stdout.contains("conflicting-module-root"), "got:\n{stdout}");
 }
 
@@ -210,12 +223,12 @@ fn test_conflicting_module_root_project_check_end_to_end() {
 #[test]
 fn test_cli_python_capabilities() {
     let fixture = fixtures_dir().join("network_subprocess.py");
-    let output = common::run_subcommand("capabilities", &[fixture.to_str().unwrap()], None);
+    let output = subcommand::run_subcommand("capabilities", &[fixture.to_str().unwrap()], None);
 
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stdout = output.stdout.to_string();
+    let stderr = output.stderr.to_string();
     assert!(
-        output.status.success(),
+        output.success(),
         "expected exit 0, stdout:\n{stdout}\nstderr:\n{stderr}"
     );
 
@@ -266,12 +279,12 @@ fn test_cli_python_capabilities() {
 #[test]
 fn test_cli_unknown_extension_skipped() {
     let fixture = fixtures_dir().join("clean.xyz");
-    let output = common::run_subcommand("capabilities", &[fixture.to_str().unwrap()], None);
+    let output = subcommand::run_subcommand("capabilities", &[fixture.to_str().unwrap()], None);
 
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stdout = output.stdout.to_string();
+    let stderr = output.stderr.to_string();
     assert!(
-        output.status.success(),
+        output.success(),
         "expected exit 0, stdout:\n{stdout}\nstderr:\n{stderr}"
     );
 
@@ -287,12 +300,12 @@ fn test_cli_unknown_extension_skipped() {
 #[test]
 fn test_cli_package_json_install_hook() {
     let fixture = fixtures_dir().join("npm_project/package.json");
-    let output = common::run_subcommand("capabilities", &[fixture.to_str().unwrap()], None);
+    let output = subcommand::run_subcommand("capabilities", &[fixture.to_str().unwrap()], None);
 
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stdout = output.stdout.to_string();
+    let stderr = output.stderr.to_string();
     assert!(
-        output.status.success(),
+        output.success(),
         "expected exit 0, stdout:\n{stdout}\nstderr:\n{stderr}"
     );
 
@@ -312,12 +325,12 @@ fn test_cli_package_json_install_hook() {
 #[test]
 fn test_cli_makefile_hook_entrypoint() {
     let fixture = fixtures_dir().join("makefile_project/Makefile");
-    let output = common::run_subcommand("capabilities", &[fixture.to_str().unwrap()], None);
+    let output = subcommand::run_subcommand("capabilities", &[fixture.to_str().unwrap()], None);
 
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stdout = output.stdout.to_string();
+    let stderr = output.stderr.to_string();
     assert!(
-        output.status.success(),
+        output.success(),
         "expected exit 0, stdout:\n{stdout}\nstderr:\n{stderr}"
     );
 
@@ -343,11 +356,11 @@ fn test_cli_go_file_runs_source_and_manifest_analysis() {
     )
     .unwrap();
 
-    let output = common::run_subcommand("capabilities", &[fixture.to_str().unwrap()], None);
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let stderr = String::from_utf8_lossy(&output.stderr);
+    let output = subcommand::run_subcommand("capabilities", &[fixture.to_str().unwrap()], None);
+    let stdout = output.stdout.to_string();
+    let stderr = output.stderr.to_string();
     assert!(
-        output.status.success(),
+        output.success(),
         "expected exit 0, stdout:\n{stdout}\nstderr:\n{stderr}"
     );
 

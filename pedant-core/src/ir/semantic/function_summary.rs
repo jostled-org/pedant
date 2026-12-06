@@ -124,8 +124,9 @@ impl<'a> FunctionAnalysisSummary<'a> {
         self.data.performance.slice(self.flows)
     }
 
-    /// Concurrency findings: lock guards across `.await`, inconsistent
-    /// lock ordering, unobserved spawn calls.
+    /// Concurrency findings: lock guards across `.await` and unobserved
+    /// spawn calls. Inconsistent lock ordering compares functions, so it is
+    /// a file-level fact: read it from `SemanticFileAnalysis::data_flows`.
     pub fn concurrency_issues(&self) -> &[DataFlowFact] {
         self.data.concurrency.slice(self.flows)
     }

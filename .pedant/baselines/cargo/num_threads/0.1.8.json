@@ -1,12 +1,12 @@
 {
   "spec_version": "0.1.0",
-  "source_hash": "c167ead212cdc33a2706757f5815297c3a066cd16d0ea8e470ff5ae0da8d6316",
+  "source_hash": "6d42f67acaa929d9a0264af8b3e701896ff220d2901719c8dbfc5fae6aa9dadc",
   "crate_name": "num_threads",
   "crate_version": "0.1.8",
   "analysis_tier": "syntactic",
-  "timestamp": 1792725589,
+  "timestamp": 1796592880,
   "analysis_completeness": {
-    "analyzed_files": 5,
+    "analyzed_files": 6,
     "skipped_files": 0
   },
   "profile": {

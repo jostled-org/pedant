@@ -18,11 +18,20 @@ use crate::resolution::rust::package::RustPackage;
 use crate::resolution::rust::paths;
 use crate::resolution::rust::project::RustProject;
 use crate::resolution::rust::target::RustTarget;
-use crate::resolution::rust::toml_view;
+use crate::resolution::rust::toml_view::Scope;
 
 use super::dependency::{DeclaredEdge, EdgeContext, declared_edges};
-use super::package::{WorkspaceSource, package_facts};
+use super::package::{PackageFacts, WorkspaceSource, package_facts};
 use super::target::{TargetContext, TargetDraft, discover_targets};
+
+/// Where `[package]` sits in a manifest.
+const PACKAGE_PATH: &[&str] = &["package"];
+
+/// Where `[workspace]` sits in a manifest.
+const WORKSPACE_PATH: &[&str] = &["workspace"];
+
+/// Where `[workspace.package]` sits in a manifest.
+const WORKSPACE_PACKAGE_PATH: &[&str] = &["workspace", "package"];
 
 /// One manifest, the dependency edges it declares, and whether the workspace
 /// declares it as a member.
@@ -45,11 +54,15 @@ struct LoadedManifests {
     workspace_manifest: Arc<str>,
 }
 
-/// Identity and inheritance state shared by every assembly step.
-struct AssemblyContext<'a> {
-    root: &'a Path,
-    authority: ProjectAuthority,
-    workspace: WorkspaceSource<'a>,
+/// One manifest's package, read and with its targets discovered, before the
+/// project can issue identities.
+///
+/// Identities are issued only once every package is discovered, because the
+/// revision they carry covers the target inventory as well as the manifests.
+struct DiscoveredPackage<'a> {
+    entry: &'a ManifestEntry,
+    facts: PackageFacts,
+    targets: Box<[TargetDraft]>,
 }
 
 /// Views under construction, with the lookup tables that bind edges to targets.
@@ -94,11 +107,14 @@ fn collect_manifests(
             reason: Box::from("the project root holds no Cargo.toml"),
         })?;
     let root_document = ManifestDocument::read(root, &root_manifest)?;
-    let workspace = root_document.workspace().cloned();
+    let workspace = root_document.workspace()?.cloned();
     let workspace_manifest = Arc::clone(root_document.relative());
     let members = member_manifests(root, &root_document, limits)?;
+    let workspace_scope = workspace
+        .as_ref()
+        .map(|table| Scope::new(&workspace_manifest, table, WORKSPACE_PATH));
 
-    let root_entry = read_entry(root, root_document, (&members, workspace.as_ref()))?;
+    let root_entry = read_entry(root, root_document, (&members, workspace_scope))?;
     let mut pending: VecDeque<PathBuf> = members.iter().cloned().collect();
     pending.extend(edge_manifests(&root_entry));
     let mut seen = BTreeSet::from([root_manifest]);
@@ -110,7 +126,7 @@ fn collect_manifests(
         }
         check_manifest_limit(entries.len(), limits)?;
         let document = ManifestDocument::read(root, &path)?;
-        let entry = read_entry(root, document, (&members, workspace.as_ref()))?;
+        let entry = read_entry(root, document, (&members, workspace_scope))?;
         pending.extend(edge_manifests(&entry));
         entries.push(entry);
         seen.insert(path);
@@ -128,7 +144,7 @@ fn collect_manifests(
 fn read_entry(
     root: &Path,
     document: ManifestDocument,
-    inheritance: (&BTreeSet<PathBuf>, Option<&toml::Table>),
+    inheritance: (&BTreeSet<PathBuf>, Option<Scope<'_, '_>>),
 ) -> Result<ManifestEntry, RustProjectError> {
     let (members, workspace) = inheritance;
     let context = EdgeContext {
@@ -136,7 +152,7 @@ fn read_entry(
         directory: document.directory(),
         workspace,
     };
-    let edges = declared_edges(&context, document.table())?;
+    let edges = declared_edges(&context, document.scope())?;
     Ok(ManifestEntry {
         member: members.contains(document.path()),
         edges,
@@ -166,18 +182,18 @@ fn member_manifests(
     limits: ResolutionLimits,
 ) -> Result<BTreeSet<PathBuf>, RustProjectError> {
     let mut manifests = BTreeSet::new();
-    if document.package().is_some() {
+    if document.package()?.is_some() {
         manifests.extend(paths::canonical_manifest(root)?);
     }
-    let workspace = match document.workspace() {
-        Some(workspace) => workspace,
+    let workspace = match document.workspace()? {
+        Some(table) => Scope::new(document.relative(), table, WORKSPACE_PATH),
         None => return Ok(manifests),
     };
     let directories = members::member_directories(
         root,
         (
-            &toml_view::strings(workspace, "members"),
-            &toml_view::strings(workspace, "exclude"),
+            &workspace.strings("members")?,
+            &workspace.strings("exclude")?,
         ),
         limits,
     )?;
@@ -192,31 +208,37 @@ fn assemble(
     limits: ResolutionLimits,
     loaded: &LoadedManifests,
 ) -> Result<RustProject, RustProjectError> {
-    let context = AssemblyContext {
-        root,
-        authority: ProjectAuthority::new(
-            root_fingerprint(root)?,
-            manifest_revision(&loaded.entries),
-        ),
-        workspace: WorkspaceSource {
-            package: loaded
-                .workspace
-                .as_ref()
-                .and_then(|workspace| toml_view::table(workspace, "package")),
-            manifest_path: &loaded.workspace_manifest,
-        },
+    let package = match &loaded.workspace {
+        Some(table) => {
+            Scope::new(&loaded.workspace_manifest, table, WORKSPACE_PATH).table("package")?
+        }
+        None => None,
     };
+    let workspace = WorkspaceSource {
+        package: package
+            .map(|table| Scope::new(&loaded.workspace_manifest, table, WORKSPACE_PACKAGE_PATH)),
+        manifest_path: &loaded.workspace_manifest,
+    };
+    let discovered = loaded
+        .entries
+        .iter()
+        .filter_map(|entry| discover_package(root, &workspace, entry).transpose())
+        .collect::<Result<Vec<_>, _>>()?;
+    let authority = ProjectAuthority::new(
+        root_fingerprint(root)?,
+        project_revision(&loaded.entries, &discovered),
+    );
 
     let mut draft = ProjectDraft::default();
-    for entry in loaded.entries.iter() {
-        add_package(&mut draft, &context, entry)?;
+    for package in discovered {
+        add_package(&mut draft, authority, package);
     }
     let dependencies = build_dependencies(loaded, &draft);
 
     Ok(RustProject {
         root: Box::from(root),
         limits,
-        authority: context.authority,
+        authority,
         manifests: loaded
             .entries
             .iter()
@@ -228,29 +250,46 @@ fn assemble(
     })
 }
 
-/// Index one manifest's package and every target it declares or implies.
-fn add_package(
-    draft: &mut ProjectDraft,
-    context: &AssemblyContext<'_>,
-    entry: &ManifestEntry,
-) -> Result<(), RustProjectError> {
-    let table = match entry.document.package() {
-        Some(table) => table,
-        None => return Ok(()),
+/// Read one manifest's package and discover every target it declares or
+/// implies; `None` for a manifest with no `[package]`.
+fn discover_package<'a>(
+    root: &Path,
+    workspace: &WorkspaceSource<'_>,
+    entry: &'a ManifestEntry,
+) -> Result<Option<DiscoveredPackage<'a>>, RustProjectError> {
+    let package = match entry.document.package()? {
+        Some(table) => Scope::new(entry.document.relative(), table, PACKAGE_PATH),
+        None => return Ok(None),
     };
-    let facts = package_facts(table, entry.document.relative(), &context.workspace)?;
-    let id = PackageId::new(context.authority, draft.next_package);
-    draft.next_package = draft.next_package.saturating_add(1);
-
-    let drafts = discover_targets(&TargetContext {
-        root: context.root,
+    let facts = package_facts(package, workspace)?;
+    let targets = discover_targets(&TargetContext {
+        root,
         directory: entry.document.directory(),
-        manifest: entry.document.table(),
-        manifest_path: entry.document.relative(),
-        package: table,
+        manifest: entry.document.scope(),
+        package,
         package_name: &facts.name,
     })?;
-    let library = push_targets(draft, context.authority, id, facts.edition, &drafts);
+    Ok(Some(DiscoveredPackage {
+        entry,
+        facts,
+        targets,
+    }))
+}
+
+/// Index one discovered package and issue its target identities.
+fn add_package(
+    draft: &mut ProjectDraft,
+    authority: ProjectAuthority,
+    discovered: DiscoveredPackage<'_>,
+) {
+    let DiscoveredPackage {
+        entry,
+        facts,
+        targets,
+    } = discovered;
+    let id = PackageId::new(authority, draft.next_package);
+    draft.next_package = draft.next_package.saturating_add(1);
+    let library = push_targets(draft, authority, id, facts.edition, &targets);
 
     draft.packages.push(RustPackage {
         id,
@@ -267,7 +306,6 @@ fn add_package(
     draft
         .manifests
         .insert(entry.document.path().to_path_buf(), id);
-    Ok(())
 }
 
 /// Issue an identity for every target draft, reporting the library target.
@@ -345,13 +383,33 @@ fn relative_directory(manifest_path: &Arc<str>) -> Arc<str> {
     }
 }
 
-/// SHA-256 over the sorted participating manifest paths and their digests.
-fn manifest_revision(entries: &[ManifestEntry]) -> [u8; 32] {
+/// SHA-256 over the sorted participating manifest paths and their digests,
+/// then every discovered target's package manifest, kind, name, and entry.
+///
+/// Target discovery reads the file tree as well as the manifests: adding
+/// `src/bin/aa.rs` changes no manifest but renumbers every later target. An
+/// identity issued before that change must be stale rather than select whatever
+/// target now holds its index.
+fn project_revision(entries: &[ManifestEntry], packages: &[DiscoveredPackage<'_>]) -> [u8; 32] {
     let mut buffer = Vec::new();
     for entry in entries {
         buffer.extend_from_slice(entry.document.relative().as_bytes());
         buffer.push(0);
         buffer.extend_from_slice(entry.document.digest());
+    }
+    let fields = packages.iter().flat_map(|package| {
+        package.targets.iter().flat_map(|target| {
+            [
+                package.entry.document.relative().as_ref(),
+                target.kind.token(),
+                &target.name,
+                &target.entry,
+            ]
+        })
+    });
+    for field in fields {
+        buffer.extend_from_slice(field.as_bytes());
+        buffer.push(0);
     }
     digest_bytes(&buffer)
 }

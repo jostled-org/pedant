@@ -1,12 +1,12 @@
 {
   "spec_version": "0.1.0",
-  "source_hash": "58d4030042dc186fa605b647a905d8531c937eb79c4db1935f672b01e3160c31",
+  "source_hash": "4a39abac9aa8631eb5e56e5f79f012e6edd246a91ec8d5807ddb01c74299e5c8",
   "crate_name": "rustix",
   "crate_version": "1.1.6",
   "analysis_tier": "syntactic",
-  "timestamp": 1796506507,
+  "timestamp": 1796592902,
   "analysis_completeness": {
-    "analyzed_files": 313,
+    "analyzed_files": 317,
     "skipped_files": 0
   },
   "rust_version": "1.65",
@@ -68,6 +68,127 @@
         "execution_context": "build_hook"
       },
       {
+        "capability": "process_exec",
+        "location": {
+          "file": "./build.rs",
+          "line": 251,
+          "column": 9
+        },
+        "evidence": "std::process::Command::new",
+        "origin": "import",
+        "execution_context": "build_hook"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/backend/libc/c.rs",
+          "line": 7,
+          "column": 12
+        },
+        "evidence": "libc",
+        "origin": "import"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/c.rs",
+          "line": 172,
+          "column": 12
+        },
+        "evidence": "unsafe fn",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/c.rs",
+          "line": 192,
+          "column": 12
+        },
+        "evidence": "unsafe fn",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/c.rs",
+          "line": 211,
+          "column": 12
+        },
+        "evidence": "unsafe fn",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/c.rs",
+          "line": 233,
+          "column": 26
+        },
+        "evidence": "unsafe fn",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/c.rs",
+          "line": 264,
+          "column": 26
+        },
+        "evidence": "unsafe fn",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/c.rs",
+          "line": 324,
+          "column": 26
+        },
+        "evidence": "unsafe fn",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/c.rs",
+          "line": 364,
+          "column": 26
+        },
+        "evidence": "unsafe fn",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/c.rs",
+          "line": 414,
+          "column": 26
+        },
+        "evidence": "unsafe fn",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/c.rs",
+          "line": 442,
+          "column": 26
+        },
+        "evidence": "unsafe fn",
+        "origin": "code_site"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/backend/libc/c.rs",
+          "line": 539,
+          "column": 1
+        },
+        "evidence": "extern block",
+        "origin": "code_site"
+      },
+      {
         "capability": "unsafe_code",
         "location": {
           "file": "./src/backend/libc/conv.rs",
@@ -105,6 +226,256 @@
           "column": 9
         },
         "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/event/syscalls.rs",
+          "line": 61,
+          "column": 5
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/event/syscalls.rs",
+          "line": 73,
+          "column": 5
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/event/syscalls.rs",
+          "line": 84,
+          "column": 5
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/event/syscalls.rs",
+          "line": 91,
+          "column": 5
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/event/syscalls.rs",
+          "line": 95,
+          "column": 12
+        },
+        "evidence": "unsafe fn",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/event/syscalls.rs",
+          "line": 174,
+          "column": 23
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/event/syscalls.rs",
+          "line": 191,
+          "column": 34
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/event/syscalls.rs",
+          "line": 210,
+          "column": 19
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/event/syscalls.rs",
+          "line": 216,
+          "column": 12
+        },
+        "evidence": "unsafe fn",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/event/syscalls.rs",
+          "line": 289,
+          "column": 12
+        },
+        "evidence": "unsafe fn",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/event/syscalls.rs",
+          "line": 340,
+          "column": 5
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/event/syscalls.rs",
+          "line": 344,
+          "column": 12
+        },
+        "evidence": "unsafe fn",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/event/syscalls.rs",
+          "line": 361,
+          "column": 12
+        },
+        "evidence": "unsafe fn",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/event/syscalls.rs",
+          "line": 395,
+          "column": 5
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/event/syscalls.rs",
+          "line": 404,
+          "column": 14
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/event/syscalls.rs",
+          "line": 408,
+          "column": 12
+        },
+        "evidence": "unsafe fn",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/event/syscalls.rs",
+          "line": 458,
+          "column": 5
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/event/syscalls.rs",
+          "line": 477,
+          "column": 5
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/event/syscalls.rs",
+          "line": 482,
+          "column": 13
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/event/syscalls.rs",
+          "line": 491,
+          "column": 5
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/event/syscalls.rs",
+          "line": 504,
+          "column": 5
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/event/syscalls.rs",
+          "line": 522,
+          "column": 5
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/event/syscalls.rs",
+          "line": 536,
+          "column": 5
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/event/syscalls.rs",
+          "line": 548,
+          "column": 12
+        },
+        "evidence": "unsafe fn",
+        "origin": "code_site"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/backend/libc/event/syscalls.rs",
+          "line": 260,
+          "column": 9
+        },
+        "evidence": "extern block",
         "origin": "code_site"
       },
       {
@@ -1595,6 +1966,216 @@
           "column": 5
         },
         "evidence": "extern block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/io/syscalls.rs",
+          "line": 28,
+          "column": 12
+        },
+        "evidence": "unsafe fn",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/io/syscalls.rs",
+          "line": 37,
+          "column": 5
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/io/syscalls.rs",
+          "line": 46,
+          "column": 12
+        },
+        "evidence": "unsafe fn",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/io/syscalls.rs",
+          "line": 71,
+          "column": 5
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/io/syscalls.rs",
+          "line": 76,
+          "column": 5
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/io/syscalls.rs",
+          "line": 87,
+          "column": 5
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/io/syscalls.rs",
+          "line": 117,
+          "column": 5
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/io/syscalls.rs",
+          "line": 144,
+          "column": 5
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/io/syscalls.rs",
+          "line": 163,
+          "column": 5
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/io/syscalls.rs",
+          "line": 183,
+          "column": 5
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/io/syscalls.rs",
+          "line": 210,
+          "column": 12
+        },
+        "evidence": "unsafe fn",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/io/syscalls.rs",
+          "line": 215,
+          "column": 12
+        },
+        "evidence": "unsafe fn",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/io/syscalls.rs",
+          "line": 220,
+          "column": 12
+        },
+        "evidence": "unsafe fn",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/io/syscalls.rs",
+          "line": 229,
+          "column": 12
+        },
+        "evidence": "unsafe fn",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/io/syscalls.rs",
+          "line": 238,
+          "column": 17
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/io/syscalls.rs",
+          "line": 243,
+          "column": 5
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/io/syscalls.rs",
+          "line": 248,
+          "column": 5
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/io/syscalls.rs",
+          "line": 253,
+          "column": 5
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/io/syscalls.rs",
+          "line": 258,
+          "column": 5
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/io/syscalls.rs",
+          "line": 264,
+          "column": 5
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/libc/io/syscalls.rs",
+          "line": 282,
+          "column": 5
+        },
+        "evidence": "unsafe block",
         "origin": "code_site"
       },
       {
@@ -8950,6 +9531,106 @@
       {
         "capability": "unsafe_code",
         "location": {
+          "file": "./src/backend/linux_raw/param/auxv.rs",
+          "line": 100,
+          "column": 5
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/linux_raw/param/auxv.rs",
+          "line": 215,
+          "column": 15
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/linux_raw/param/auxv.rs",
+          "line": 251,
+          "column": 15
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/linux_raw/param/auxv.rs",
+          "line": 300,
+          "column": 9
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/linux_raw/param/auxv.rs",
+          "line": 315,
+          "column": 9
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/linux_raw/param/auxv.rs",
+          "line": 353,
+          "column": 5
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/linux_raw/param/auxv.rs",
+          "line": 366,
+          "column": 1
+        },
+        "evidence": "unsafe fn",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/linux_raw/param/auxv.rs",
+          "line": 478,
+          "column": 1
+        },
+        "evidence": "unsafe fn",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/linux_raw/param/auxv.rs",
+          "line": 548,
+          "column": 9
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/backend/linux_raw/param/auxv.rs",
+          "line": 578,
+          "column": 14
+        },
+        "evidence": "unsafe block",
+        "origin": "code_site"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
           "file": "./src/backend/linux_raw/param/init.rs",
           "line": 57,
           "column": 5
@@ -11248,6 +11929,36 @@
         "origin": "import"
       },
       {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/buffer.rs",
+          "line": 378,
+          "column": 25
+        },
+        "evidence": "std::fs::File::open",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/buffer.rs",
+          "line": 404,
+          "column": 25
+        },
+        "evidence": "std::fs::File::open",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/buffer.rs",
+          "line": 436,
+          "column": 25
+        },
+        "evidence": "std::fs::File::open",
+        "origin": "import"
+      },
+      {
         "capability": "unsafe_code",
         "location": {
           "file": "./src/buffer.rs",
@@ -12501,7 +13212,47 @@
         "capability": "ffi",
         "location": {
           "file": "./src/kernel_sigset.rs",
+          "line": 168,
+          "column": 49
+        },
+        "evidence": "libc::SIGRTMIN",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/kernel_sigset.rs",
           "line": 169,
+          "column": 49
+        },
+        "evidence": "libc::SIGRTMAX",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/kernel_sigset.rs",
+          "line": 213,
+          "column": 49
+        },
+        "evidence": "libc::SIGRTMIN",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/kernel_sigset.rs",
+          "line": 214,
+          "column": 49
+        },
+        "evidence": "libc::SIGRTMIN",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/kernel_sigset.rs",
+          "line": 215,
           "column": 49
         },
         "evidence": "libc::SIGRTMAX",
@@ -12531,6 +13282,16 @@
         "capability": "ffi",
         "location": {
           "file": "./src/kernel_sigset.rs",
+          "line": 281,
+          "column": 21
+        },
+        "evidence": "libc::memcmp",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/kernel_sigset.rs",
           "line": 289,
           "column": 30
         },
@@ -12541,10 +13302,40 @@
         "capability": "ffi",
         "location": {
           "file": "./src/kernel_sigset.rs",
+          "line": 293,
+          "column": 21
+        },
+        "evidence": "libc::memcmp",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/kernel_sigset.rs",
+          "line": 304,
+          "column": 21
+        },
+        "evidence": "libc::memcmp",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/kernel_sigset.rs",
           "line": 312,
           "column": 30
         },
         "evidence": "libc::sigdelset",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/kernel_sigset.rs",
+          "line": 316,
+          "column": 21
+        },
+        "evidence": "libc::memcmp",
         "origin": "import"
       },
       {
@@ -13202,6 +13993,26 @@
         "location": {
           "file": "./src/net/netdevice.rs",
           "line": 148,
+          "column": 30
+        },
+        "evidence": "std::fs::read_to_string",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/net/netdevice.rs",
+          "line": 168,
+          "column": 30
+        },
+        "evidence": "std::fs::read_to_string",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/net/netdevice.rs",
+          "line": 194,
           "column": 30
         },
         "evidence": "std::fs::read_to_string",
@@ -14571,8 +15382,28 @@
         "capability": "ffi",
         "location": {
           "file": "./src/runtime_448b8ad740e2a26f.rs",
+          "line": 805,
+          "column": 17
+        },
+        "evidence": "libc::SIGRTMIN",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/runtime_448b8ad740e2a26f.rs",
           "line": 811,
           "column": 36
+        },
+        "evidence": "libc::SIGRTMAX",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/runtime_448b8ad740e2a26f.rs",
+          "line": 812,
+          "column": 17
         },
         "evidence": "libc::SIGRTMAX",
         "origin": "import"
@@ -14591,8 +15422,88 @@
         "capability": "ffi",
         "location": {
           "file": "./src/runtime_448b8ad740e2a26f.rs",
+          "line": 826,
+          "column": 54
+        },
+        "evidence": "libc::siginfo_t",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/runtime_448b8ad740e2a26f.rs",
+          "line": 833,
+          "column": 33
+        },
+        "evidence": "libc::siginfo_t",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/runtime_448b8ad740e2a26f.rs",
+          "line": 837,
+          "column": 33
+        },
+        "evidence": "libc::siginfo_t",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/runtime_448b8ad740e2a26f.rs",
+          "line": 841,
+          "column": 33
+        },
+        "evidence": "libc::siginfo_t",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/runtime_448b8ad740e2a26f.rs",
           "line": 845,
           "column": 51
+        },
+        "evidence": "libc::stack_t",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/runtime_448b8ad740e2a26f.rs",
+          "line": 846,
+          "column": 52
+        },
+        "evidence": "libc::stack_t",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/runtime_448b8ad740e2a26f.rs",
+          "line": 849,
+          "column": 33
+        },
+        "evidence": "libc::stack_t",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/runtime_448b8ad740e2a26f.rs",
+          "line": 853,
+          "column": 33
+        },
+        "evidence": "libc::stack_t",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/runtime_448b8ad740e2a26f.rs",
+          "line": 857,
+          "column": 33
         },
         "evidence": "libc::stack_t",
         "origin": "import"
@@ -14833,6 +15744,26 @@
           "file": "./src/signal.rs",
           "line": 516,
           "column": 42
+        },
+        "evidence": "libc::SIGHUP",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/signal.rs",
+          "line": 518,
+          "column": 51
+        },
+        "evidence": "libc::SIGHUP",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/signal.rs",
+          "line": 520,
+          "column": 68
         },
         "evidence": "libc::SIGHUP",
         "origin": "import"
@@ -15985,6 +16916,16 @@
           "column": 5
         },
         "evidence": "libc::dlsym",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/weak.rs",
+          "line": 144,
+          "column": 17
+        },
+        "evidence": "libc::RTLD_DEFAULT",
         "origin": "import"
       },
       {

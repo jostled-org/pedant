@@ -1,11 +1,12 @@
-//! What the Python scanner reports, at the regex tier.
+//! What the Python scanner reports. Most cases hold at the regex tier; the
+//! cases that say so run in every configuration and hold in both tiers.
 
 use std::path::Path;
 
 use pedant_lang::analyze_file;
 use pedant_types::{Capability, Language};
 
-use crate::language_probe::{has_py_cap, py_caps};
+use crate::language_probe::{findings_for, has_py_cap, py_caps};
 
 // 2.T2
 #[test]
@@ -112,6 +113,54 @@ fn python_pem_in_string_detected() {
         ),
         "PEM block in string should detect Crypto capability"
     );
+}
+
+/// An import pattern names a whole module: a module whose name only begins
+/// with the pattern is another module and carries none of its capability.
+///
+/// This case runs in every configuration, so the structured tier and the text
+/// tier must give the same answer for the same file. Each line exercises one
+/// path: a plain import, a `from` import, and a call through an alias.
+#[test]
+fn python_import_matches_whole_module_names_in_every_tier() {
+    let source = concat!(
+        "import subprocessor\n",
+        "from hashlibrary import digest\n",
+        "import subprocessor as sp\n",
+        "sp.start()\n",
+    );
+    let findings = findings_for(source, "test.py", Language::Python);
+    assert!(
+        findings.is_empty(),
+        "modules that only share a pattern's prefix must report nothing, got: {findings:?}"
+    );
+}
+
+/// Every import form names its modules whole, in both tiers: the module
+/// itself, a submodule, an alias, a second module after a comma, and a `from`
+/// import each carry the module's capability.
+///
+/// `socketserver` is a network module in its own right: under whole-name
+/// matching it needs its own table row, not a `socket` prefix.
+#[test]
+fn python_import_forms_carry_their_module_capability_in_every_tier() {
+    for source in [
+        "import socket\n",
+        "import urllib.request\n",
+        "import socket as s\n",
+        "import os, socket\n",
+        "from socket import create_connection\n",
+        "from urllib.parse import urlparse\n",
+        "import socketserver\n",
+        "import\tsocket\n",
+        "from\tsocket import create_connection\n",
+    ] {
+        assert_eq!(
+            &*py_caps(source),
+            &[Capability::Network],
+            "{source:?} must report exactly Network"
+        );
+    }
 }
 
 // Verify language is set on findings

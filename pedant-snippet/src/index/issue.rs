@@ -91,6 +91,7 @@ impl IssueScope {
             | Refusal::SourceEncoding { path, .. }
             | Refusal::UnknownFile { path }
             | Refusal::SourceRead { path, .. }
+            | Refusal::SourceReplaced { path }
             | Refusal::Parser { path, .. }
             | Refusal::LanguageUnavailable { path }
             | Refusal::BrokenSpan { path }
@@ -214,7 +215,9 @@ impl IssueStage {
                 collection,
                 ..
             } => Self::of_collection(*collection),
-            Refusal::SourceRead { .. } | Refusal::SourceEncoding { .. } => Self::Source,
+            Refusal::SourceRead { .. }
+            | Refusal::SourceReplaced { .. }
+            | Refusal::SourceEncoding { .. } => Self::Source,
             // Every refusal a query states, and none a build records. The
             // stage they answer is the one a build would have been in when it
             // read the record the query could not answer from.
@@ -353,6 +356,7 @@ impl IssueCode {
             // is one thing that could not be read, which is what the code says.
             Refusal::InvalidRoot { .. }
             | Refusal::SourceRead { .. }
+            | Refusal::SourceReplaced { .. }
             | Refusal::UnknownFile { .. }
             | Refusal::UnknownStructure
             | Refusal::UnknownProject

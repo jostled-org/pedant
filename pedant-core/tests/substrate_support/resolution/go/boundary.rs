@@ -8,8 +8,10 @@
 //! any manifest count.
 
 use pedant_core::resolution::ResolutionProbe;
-use pedant_core::resolution::go::{GoProject, GoResolutionLimits};
-use pedant_types::Capability;
+use pedant_core::resolution::go::{
+    GoFileInventory, GoProject, GoResolutionLimits, GoSourceFault, GoSourceProvider,
+};
+use pedant_types::{Capability, SourcePath, SourceProvider};
 
 use crate::declaration_scan::capability_findings;
 use crate::resolution::fixture::{build_repository, repository_root};
@@ -158,6 +160,53 @@ enum Admission {
     Owner(&'static str),
     /// The boundary excludes it.
     Refused,
+}
+
+/// A tree with one Go source, for the provider's absence row.
+const ONE_SOURCE: &[crate::resolution::fixture::FixtureFile] = &[
+    ("repo/go.mod", "module example.com/root\n"),
+    ("repo/app.go", "package app\n"),
+];
+
+/// A request the root does not hold is refused by the confinement check, and
+/// nothing is opened for it.
+///
+/// The check and the open are two calls, so a link created at the absent path
+/// between them would be followed wherever it points. Refusing absence before
+/// the open leaves that branch nothing to open: only a path the check confined
+/// reaches the read. The present source is the control, so the empty stream is
+/// not an unobserved provider.
+#[test]
+fn go_provider_refuses_an_absent_source_before_opening_anything() {
+    let tree = build_repository(ONE_SOURCE, false);
+    let mut provider =
+        GoSourceProvider::new(&repository_root(&tree), GoResolutionLimits::default())
+            .expect("the fixture root is a directory");
+    let probe = ResolutionProbe::install();
+
+    let absent = SourcePath::new("absent.go").expect("the request is normalized");
+    let refused = SourceProvider::<GoFileInventory>::source(&mut provider, absent)
+        .expect_err("the root holds no such source");
+    assert!(
+        matches!(&refused, GoSourceFault::Unreadable(error) if error.kind() == std::io::ErrorKind::NotFound),
+        "absence is the read's own not-found refusal, got {refused:?}"
+    );
+    assert!(
+        probe.source_reads().is_empty(),
+        "an absent request is refused before any read: {:?}",
+        probe.source_reads()
+    );
+
+    let present = SourcePath::new("app.go").expect("the request is normalized");
+    SourceProvider::<GoFileInventory>::source(&mut provider, present)
+        .expect("the confined source is read");
+    assert_eq!(
+        &*probe.source_reads(),
+        [Box::<str>::from("app.go")],
+        "only the confined source reaches the read"
+    );
+    drop(probe);
+    drop(tree);
 }
 
 fn admission(label: &str, capability: Capability) -> Admission {

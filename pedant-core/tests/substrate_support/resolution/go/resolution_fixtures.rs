@@ -135,8 +135,8 @@ pub const CALL_SHAPES: &[FixtureFile] = &[
 /// declares a receiver of it by writing the package-qualified form. Both packages
 /// answer the same method name, so a resolver that dropped the qualifier would
 /// publish a resolved call into the wrong package rather than a gap: the crossing
-/// row names `x/store#production::Label`, and the bare lookup beside it names
-/// `x#production::Label`.
+/// row names `x/store#production#x::Label`, and the bare lookup beside it names
+/// `x#production#x::Label`.
 ///
 /// `Fetch` carries the same crossing one hop further: it *returns* `store.Node`,
 /// and `Crossed` binds a receiver from calling it. A declared result names its
@@ -155,7 +155,7 @@ pub const CALL_SHAPES: &[FixtureFile] = &[
 ///
 /// `zembed.go` embeds across the crossing and beside a decoy. `ForeignBase`
 /// embeds `store.Shared` while the same file declares its own `Shared` with the
-/// same `Promote`, so the promoted call answers `x/store#production::Promote`
+/// same `Promote`, so the promoted call answers `x/store#production#x::Promote`
 /// and a resolver that dropped the embedded qualifier — or resolved the
 /// embedded name in the embedding package — answers the decoy instead. `Boxed`
 /// embeds `*Base`: the star is written outside the embedded type, and promotion

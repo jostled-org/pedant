@@ -166,7 +166,16 @@ impl ConfigArgs {
     /// Merge CLI flags with the file config, with CLI taking precedence.
     pub fn to_check_config(&self, file_config: Option<&ConfigFile>) -> CheckConfig {
         let mut base = crate::command::check_config_from(file_config);
+        self.apply_to(&mut base);
+        base
+    }
 
+    /// Lay every CLI flag over `base`, whichever config source produced it.
+    ///
+    /// The flags are the caller's explicit word for this run, so they beat
+    /// the file's base and its per-path overrides alike. A `--no-X` flag beats
+    /// the threshold flag that would otherwise enable the same check.
+    pub fn apply_to(&self, base: &mut CheckConfig) {
         if let Some(max_depth) = self.max_depth {
             base.max_depth = max_depth;
         }
@@ -211,7 +220,6 @@ impl ConfigArgs {
         base.check_feature_boundary = base.check_feature_boundary && !self.no_feature_boundary;
         base.check_scattered_inherent_impl =
             base.check_scattered_inherent_impl && !self.no_scattered_inherent_impl;
-        base
     }
 }
 

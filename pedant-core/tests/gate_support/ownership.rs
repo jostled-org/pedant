@@ -20,6 +20,7 @@ const GATE_TREE: &str = "src/gate";
 const GATE_MODULES: &[&str] = &[
     "capability.rs",
     "catalog.rs",
+    "grouping.rs",
     "mod.rs",
     "module_boundary.rs",
     "verdict.rs",

@@ -17,6 +17,7 @@ fn code_intelligence_initial_failures_classify_fatal_and_degraded() {
     automatic_sibling_failure_remains_degraded();
     degraded_project();
     degraded_sources();
+    degraded_rule_sources();
 }
 
 /// A workspace root selected automatically does not erase the fact that the
@@ -244,5 +245,36 @@ fn degraded_sources() {
         clean.revision(),
         state.revision(),
         "and the issues alone move the state identity"
+    );
+}
+
+/// A rule source the walk cannot read is recorded against its own file, and
+/// every rule it still states applies.
+///
+/// A `.gitignore` line that is no glob is refused and the file's next line
+/// still excludes `tool.sh`, as git applies the lines it can. A `.git` file
+/// that names no git directory is refused too, and it still marks a nested
+/// repository, so the root's `.gitignore` stops there.
+fn degraded_rule_sources() {
+    let repository = Repository::of(&[
+        (".gitignore", "[z-a]\n*.sh\n"),
+        ("tool.sh", "echo tool\n"),
+        ("kept.py", "def kept():\n    return 1\n"),
+        ("linked/.git", "not a pointer\n"),
+        ("linked/inner.sh", "echo inner\n"),
+    ]);
+    let state = indexed(&repository);
+    assert_eq!(
+        &*issue_rows(&state),
+        [
+            "file:.gitignore|discovery|source_unreadable|false",
+            "file:linked/.git|discovery|source_unreadable|false",
+        ],
+        "each unreadable rule source is an issue against its own file"
+    );
+    assert_eq!(
+        &*paths(&state),
+        ["kept.py", "linked/inner.sh"],
+        "and the rules that could be read still decide the corpus"
     );
 }

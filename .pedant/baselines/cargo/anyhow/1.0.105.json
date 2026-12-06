@@ -4,7 +4,7 @@
   "crate_name": "anyhow",
   "crate_version": "1.0.105",
   "analysis_tier": "syntactic",
-  "timestamp": 1796506459,
+  "timestamp": 1796592855,
   "analysis_completeness": {
     "analyzed_files": 13,
     "skipped_files": 0

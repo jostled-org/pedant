@@ -12,8 +12,8 @@ use pedant_types::{ReferenceKind, StructureKind, SymbolKind};
 
 use crate::ir::cfg::RustCfgCondition;
 use crate::ir::sites::{
-    DefinitionSite, DefinitionSiteId, IrRange, ModuleDeclarationSite, ModuleScope, ReferenceOrigin,
-    ReferenceSite, StructureSite, StructureSiteId,
+    DeclaredModulePath, DefinitionSite, DefinitionSiteId, IrRange, ModuleDeclarationSite,
+    ModuleScope, ReferenceOrigin, ReferenceSite, StructureSite, StructureSiteId,
 };
 
 /// The finished tables one source's traversal produced.
@@ -56,7 +56,7 @@ pub(super) struct DeclarationEntry {
 /// selects and whether its body is inline are its own.
 pub(super) struct ModuleEntry {
     pub(super) declared: DeclarationEntry,
-    pub(super) declared_paths: Box<[Box<str>]>,
+    pub(super) declared_paths: Box<[DeclaredModulePath]>,
     pub(super) inline: bool,
 }
 

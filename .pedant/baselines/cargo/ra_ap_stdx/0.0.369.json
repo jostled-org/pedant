@@ -4,7 +4,7 @@
   "crate_name": "ra_ap_stdx",
   "crate_version": "0.0.369",
   "analysis_tier": "syntactic",
-  "timestamp": 1796506499,
+  "timestamp": 1796592894,
   "analysis_completeness": {
     "analyzed_files": 14,
     "skipped_files": 0
@@ -176,7 +176,47 @@
         "capability": "ffi",
         "location": {
           "file": "./src/process.rs",
+          "line": 95,
+          "column": 13
+        },
+        "evidence": "libc::fcntl",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/process.rs",
+          "line": 95,
+          "column": 47
+        },
+        "evidence": "libc::F_SETFL",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/process.rs",
+          "line": 95,
+          "column": 62
+        },
+        "evidence": "libc::O_NONBLOCK",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/process.rs",
           "line": 105,
+          "column": 25
+        },
+        "evidence": "libc::POLLIN",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/process.rs",
+          "line": 107,
           "column": 25
         },
         "evidence": "libc::POLLIN",
@@ -686,10 +726,70 @@
         "capability": "ffi",
         "location": {
           "file": "./src/thread/intent.rs",
+          "line": 236,
+          "column": 35
+        },
+        "evidence": "libc::__error",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/thread/intent.rs",
+          "line": 241,
+          "column": 13
+        },
+        "evidence": "libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/thread/intent.rs",
+          "line": 242,
+          "column": 13
+        },
+        "evidence": "libc::qos_class_t::QOS_CLASS_USER_INITIATED",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/thread/intent.rs",
           "line": 243,
           "column": 13
         },
         "evidence": "libc::qos_class_t::QOS_CLASS_DEFAULT",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/thread/intent.rs",
+          "line": 244,
+          "column": 13
+        },
+        "evidence": "libc::qos_class_t::QOS_CLASS_UTILITY",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/thread/intent.rs",
+          "line": 245,
+          "column": 13
+        },
+        "evidence": "libc::qos_class_t::QOS_CLASS_BACKGROUND",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/thread/intent.rs",
+          "line": 247,
+          "column": 13
+        },
+        "evidence": "libc::qos_class_t::QOS_CLASS_UNSPECIFIED",
         "origin": "import"
       },
       {

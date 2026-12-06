@@ -4,7 +4,7 @@
   "crate_name": "ra_ap_project_model",
   "crate_version": "0.0.369",
   "analysis_tier": "syntactic",
-  "timestamp": 1796506499,
+  "timestamp": 1796592894,
   "analysis_completeness": {
     "analyzed_files": 14,
     "skipped_files": 0
@@ -68,6 +68,16 @@
           "file": "./src/env.rs",
           "line": 88,
           "column": 34
+        },
+        "evidence": "std::env::var",
+        "origin": "import"
+      },
+      {
+        "capability": "env_access",
+        "location": {
+          "file": "./src/env.rs",
+          "line": 103,
+          "column": 38
         },
         "evidence": "std::env::var",
         "origin": "import"

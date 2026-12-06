@@ -7,8 +7,8 @@ use pedant_core::ir::DataFlowKind;
 use pedant_core::lint::analyze;
 
 use crate::fixtures::{
-    count_by_kind, dataflow_lib_path, dataflow_source, dataflow_workspace_root, fixture_lib_path,
-    fixture_workspace_root,
+    count_by_kind, dataflow_file_analysis, dataflow_lib_path, dataflow_line, dataflow_source,
+    dataflow_workspace_root, fixture_lib_path, fixture_workspace_root,
 };
 
 // --- Cache: multiple queries reuse cached file state (T2) ---
@@ -29,11 +29,14 @@ fn test_semantic_multiple_queries_reuse_cached_file_state() {
     let count_after_first = ctx.file_setup_count();
 
     // Second query: is_line_reachable should reuse cached state
-    let _reachable = analysis.is_line_reachable(20);
+    let _reachable = analysis.is_line_reachable(dataflow_line("pub fn reachable_network() {"));
     let count_after_second = ctx.file_setup_count();
 
     // Third query: check_reachability_batch should reuse cached state
-    let _batch = analysis.check_reachability_batch(&[20, 25]);
+    let _batch = analysis.check_reachability_batch(&[
+        dataflow_line("pub fn reachable_network() {"),
+        dataflow_line("fn unreachable_private() {"),
+    ]);
     let count_after_third = ctx.file_setup_count();
 
     assert!(
@@ -113,10 +116,11 @@ fn test_enrich_all_data_flows_and_individual_queries_agree() {
 /// result look larger than the individual one for a reason that is not a defect.
 fn per_function_facts(analysis: &SemanticFileAnalysis) -> Vec<ir::DataFlowFact> {
     let mut facts: Vec<ir::DataFlowFact> = Vec::new();
-    for summary in DATAFLOW_FUNCTIONS
-        .iter()
-        .filter_map(|it| analysis.function(it))
-    {
+    for summary in DATAFLOW_FUNCTIONS.iter().map(|path| {
+        analysis
+            .function(path)
+            .unwrap_or_else(|| panic!("the analysis should hold exactly one `{path}`"))
+    }) {
         facts.extend_from_slice(summary.taint_flows());
         facts.extend_from_slice(summary.quality_issues());
         facts.extend_from_slice(summary.performance_issues());
@@ -199,6 +203,28 @@ const DATAFLOW_FUNCTIONS: &[&str] = &[
     "observed_thread_spawn",
     "custom_spawn_impl",
     "custom_spawn",
+    "same_method_different_receivers",
+    "same_method_same_receiver",
+    "await_before_lock",
+    // Two methods that share one name are two functions, each asked for by
+    // its own path.
+    "ForwardLocker::acquire",
+    "ReverseLocker::acquire",
+    "VisibleApi::shared_name",
+    "HiddenImpl::shared_name",
+    "exec_from_network",
+    "stateful_method_twice",
+    "lock_between_awaits",
+    "wire::frame_len",
+    // The two `#[cfg]` alternatives of `platform_label` share one path, which
+    // names neither, so neither is asked for here; both report no fact.
+    "<Quiet as Greeter>::greet",
+    "greet_any",
+    "greet_quietly",
+    "configure_stream",
+    "leak_env_after_accent",
+    "outer_with_nested",
+    "outer_with_nested::nested_never_called",
 ];
 
 /// T1: Multiple queries on the same file through analyze_file reuse the cached analysis.
@@ -287,7 +313,9 @@ fn test_batch_reachability_answers_match_existing_public_behavior() {
         .analyze_file(&file)
         .expect("should produce file analysis");
 
-    let lines = [20, 25, 1, 999];
+    let reachable_line = dataflow_line("pub fn reachable_network() {");
+    let unreachable_line = dataflow_line("fn unreachable_private() {");
+    let lines = [reachable_line, unreachable_line, 1, 999];
     let batch = analysis.check_reachability_batch(&lines);
 
     for (i, &line) in lines.iter().enumerate() {
@@ -298,10 +326,14 @@ fn test_batch_reachability_answers_match_existing_public_behavior() {
         );
     }
 
-    // Line 20 (pub fn reachable_network) should be reachable
-    assert!(batch[0], "line 20 should be reachable");
-    // Line 25 (private unreachable_private) should not
-    assert!(!batch[1], "line 25 should not be reachable");
+    assert!(
+        batch[0],
+        "line {reachable_line} (pub fn reachable_network) should be reachable"
+    );
+    assert!(
+        !batch[1],
+        "line {unreachable_line} (private fn unreachable_private) should not be reachable"
+    );
 }
 
 /// 3.T4: data_flows() includes taint, quality, perf, and concurrency findings
@@ -351,5 +383,41 @@ fn test_taint_quality_perf_and_concurrency_flows_share_one_file_analysis() {
     assert!(
         count_after <= count_before + 1,
         "all domain findings should require at most one file setup"
+    );
+}
+
+/// A function is asked for by its path within the file: a method by its
+/// type's, a trait method by `<Type as Trait>`, a module's function by the
+/// module's. A bare name that two definitions share names neither.
+#[test]
+fn test_function_is_asked_for_by_its_path() {
+    let analysis = dataflow_file_analysis();
+
+    for path in [
+        "ForwardLocker::acquire",
+        "ReverseLocker::acquire",
+        "wire::frame_len",
+        "<Quiet as Greeter>::greet",
+    ] {
+        assert!(
+            analysis.function(path).is_some(),
+            "`{path}` should name one function"
+        );
+    }
+    for bare in ["acquire", "frame_len", "greet"] {
+        assert!(
+            analysis.function(bare).is_none(),
+            "the bare name `{bare}` is not the path of any function"
+        );
+    }
+}
+
+/// A path that two `#[cfg]` alternatives share names neither of them.
+#[test]
+fn test_function_path_shared_by_cfg_alternatives_names_none() {
+    let analysis = dataflow_file_analysis();
+    assert!(
+        analysis.function("platform_label").is_none(),
+        "`platform_label` names two definitions, so it names none"
     );
 }

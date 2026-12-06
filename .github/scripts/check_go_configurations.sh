@@ -202,13 +202,13 @@ check_root syntax-default-off 0 \
 # probe, which is what the observed predicates need.
 # ---------------------------------------------------------------------------
 
-check_root core-go-only 25 \
+check_root core-go-only 31 \
     -p pedant-core --no-default-features --features go-resolution --test substrate
-check_root core-go-and-probe 29 \
+check_root core-go-and-probe 36 \
     -p pedant-core --no-default-features --features go-resolution,resolution-test-support --test substrate
 check_root graph-go-only 13 \
     -p pedant-graph --no-default-features --features go --test graph
-check_root syntax-go-only 4 \
+check_root syntax-go-only 5 \
     -p pedant-syntax --no-default-features --features ts-go --test enclosing_unit
 check_root lang-go-only 13 \
     -p pedant-lang --no-default-features --features ts-go --test capability
@@ -229,7 +229,7 @@ check_root graph-all-features 13 \
 # Unified: features resolved together, including one deliberate mismatch.
 # ---------------------------------------------------------------------------
 
-check_root core-unified 29 \
+check_root core-unified 36 \
     -p pedant-core --features go-resolution,resolution-test-support --test substrate
 check_root graph-core-go-without-adapter 2 \
     -p pedant-graph --no-default-features --features pedant-core/go-resolution --test graph

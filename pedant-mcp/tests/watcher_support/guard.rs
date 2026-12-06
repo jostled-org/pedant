@@ -86,6 +86,44 @@ impl<W> WatcherGuard<W> {
         }
     }
 
+    /// Poison the index lock the way a panicking callback does: a thread
+    /// panics while it holds the write guard.
+    pub(crate) fn poison_index(&self) -> Result<(), Box<str>> {
+        let held = Arc::clone(&self.index);
+        let outcome = thread::spawn(move || {
+            let guard = held.write();
+            panic!(
+                "a panic while the index is held for writing: {}",
+                guard.is_ok()
+            );
+        })
+        .join();
+        match (outcome.is_err(), self.index.is_poisoned()) {
+            (true, true) => Ok(()),
+            (panicked, poisoned) => Err(format!(
+                "the lock was not poisoned: panicked {panicked}, poisoned {poisoned}"
+            )
+            .into()),
+        }
+    }
+
+    /// Wait until something clears the poisoned flag on the index lock.
+    ///
+    /// Reads nothing through the lock: a read here would see the poison and
+    /// fail rather than wait for the watcher to recover it.
+    pub(crate) fn wait_for_recovery(&self, description: &str) -> Result<(), Box<str>> {
+        let deadline = Instant::now() + TEARDOWN_TIMEOUT;
+        loop {
+            match (self.index.is_poisoned(), Instant::now() < deadline) {
+                (false, _) => return Ok(()),
+                (true, true) => thread::sleep(POLL_INTERVAL),
+                (true, false) => {
+                    return Err(format!("the index lock stayed poisoned: {description}").into());
+                }
+            }
+        }
+    }
+
     /// Stop watching, prove no watcher thread retains the index, then release
     /// the workspace. Returns an error instead of panicking so the caller can
     /// assert after teardown finishes.

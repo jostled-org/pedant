@@ -4,51 +4,113 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use crate::resolution::path_normalization::lexically_inside;
+
 use super::super::error::{ClosureSite, SourceClosureFailure, SourceClosureFailureKind};
 use super::super::failure::failure;
 use super::super::store::SourceStore;
 use super::walk::ChildContext;
 
-/// Every directory an inline module's own `mod` items resolve from.
-pub(super) fn inline_directories(context: &ChildContext<'_>) -> Box<[PathBuf]> {
-    match &*context.declaration.declared_paths {
-        [] => Box::from([context
-            .frame
-            .directory
-            .join(module_file_name(&context.declaration.name))]),
-        [first, rest @ ..] => declared_directories(context, (&**first, rest)),
+/// One source a `mod` item may select, and whether a `#[path]` override
+/// names it. The two resolve their own children from different directories.
+pub(super) struct ModuleCandidate {
+    pub(super) path: PathBuf,
+    pub(super) declared: bool,
+}
+
+impl ModuleCandidate {
+    fn declared(path: PathBuf) -> Self {
+        Self {
+            path,
+            declared: true,
+        }
+    }
+
+    fn standard(path: PathBuf) -> Self {
+        Self {
+            path,
+            declared: false,
+        }
     }
 }
 
-/// The declared directories this package actually ships, or the first
-/// declared one when it ships none.
-fn declared_directories(
-    context: &ChildContext<'_>,
-    declared: (&str, &[Arc<str>]),
-) -> Box<[PathBuf]> {
-    let (first, rest) = declared;
-    let shipped: Box<[PathBuf]> = std::iter::once(first)
-        .chain(rest.iter().map(|path| &**path))
-        .map(|path| context.frame.declared_directory.join(path))
-        .filter(|directory| directory.is_dir())
-        .collect();
+/// Every directory an inline module's own `mod` items resolve from.
+///
+/// When a `cfg_attr` applies every override, a build where no predicate
+/// holds uses the standard directory, so it joins the declared ones.
+pub(super) fn inline_directories(context: &ChildContext<'_>) -> Box<[PathBuf]> {
+    let declaration = context.declaration;
+    let standard = context
+        .frame
+        .directory
+        .join(module_file_name(&declaration.name));
+    match (
+        &*declaration.declared_paths,
+        declaration.paths_are_conditional,
+    ) {
+        ([], _) => Box::from([standard]),
+        ([first, ..], false) => {
+            let fallback = context.frame.declared_directory.join(&**first);
+            shipped_or(declared_directories(context), fallback)
+        }
+        (_, true) => {
+            let shipped = declared_directories(context).chain(std::iter::once(standard.clone()));
+            shipped_or(shipped, standard)
+        }
+    }
+}
+
+/// The directory each override names.
+fn declared_directories<'a>(context: &'a ChildContext<'_>) -> impl Iterator<Item = PathBuf> + 'a {
+    context
+        .declaration
+        .declared_paths
+        .iter()
+        .map(|path| context.frame.declared_directory.join(&**path))
+}
+
+/// The directories among `directories` this package actually ships, or
+/// `fallback` when it ships none.
+fn shipped_or(directories: impl Iterator<Item = PathBuf>, fallback: PathBuf) -> Box<[PathBuf]> {
+    let shipped: Box<[PathBuf]> = directories.filter(|directory| directory.is_dir()).collect();
     match shipped.is_empty() {
-        true => Box::from([context.frame.declared_directory.join(first)]),
+        true => Box::from([fallback]),
         false => shipped,
     }
 }
 
+/// Every source a `mod` item may select.
+///
+/// No override: the standard lookup. One bare `#[path]`: that file. Several
+/// overrides, any bare: each one this package ships. Overrides that a
+/// `cfg_attr` applies, every one: each one this package ships, and the
+/// standard file too when it exists, because a build where no predicate holds
+/// takes the standard lookup.
 pub(super) fn candidate_paths(
     store: &SourceStore,
     context: &ChildContext<'_>,
     site: &ClosureSite,
-) -> Result<Box<[PathBuf]>, SourceClosureFailure> {
-    match &*context.declaration.declared_paths {
-        [] => standard_candidate(store, context, site).map(|path| Box::from([path])),
-        [declared] => {
-            declared_candidate(store, context, (site, declared)).map(|path| Box::from([path]))
+) -> Result<Box<[ModuleCandidate]>, SourceClosureFailure> {
+    let declaration = context.declaration;
+    match (
+        &*declaration.declared_paths,
+        declaration.paths_are_conditional,
+    ) {
+        ([], _) => standard_candidate(store, context, site)
+            .map(|path| Box::from([ModuleCandidate::standard(path)])),
+        ([declared], false) => declared_candidate(store, context, (site, declared))
+            .map(|path| Box::from([ModuleCandidate::declared(path)])),
+        (alternatives, false) => {
+            let reachable = reachable_alternatives(store, context, (site, alternatives))?;
+            some_candidate(store, context, (site, alternatives), reachable)
         }
-        alternatives => declared_alternatives(store, context, (site, alternatives)),
+        (alternatives, true) => {
+            let mut reachable = reachable_alternatives(store, context, (site, alternatives))?;
+            reachable.extend(
+                present_standard_candidate(store, context, site)?.map(ModuleCandidate::standard),
+            );
+            some_candidate(store, context, (site, alternatives), reachable)
+        }
     }
 }
 
@@ -65,28 +127,39 @@ fn declared_candidate(
     }
 }
 
-/// Every conditional alternative this package can reach within its root.
-///
-/// The failure names the first declared alternative, and it is read out of the
-/// same slice rather than indexed into it: a caller's match arm currently
-/// guarantees two or more, and nothing in this body says so. An empty list
-/// states no alternative to name, so the refusal names the directory they would
-/// all have been looked up in.
-fn declared_alternatives(
+/// Every declared alternative this package can reach within its root.
+fn reachable_alternatives(
     store: &SourceStore,
     context: &ChildContext<'_>,
     request: (&ClosureSite, &[Arc<str>]),
-) -> Result<Box<[PathBuf]>, SourceClosureFailure> {
+) -> Result<Vec<ModuleCandidate>, SourceClosureFailure> {
     let (site, alternatives) = request;
-    let mut reachable: Vec<PathBuf> = Vec::new();
+    let mut reachable: Vec<ModuleCandidate> = Vec::new();
     for declared in alternatives {
         let candidate = context.frame.declared_directory.join(&**declared);
         if reachable_alternative(store, &candidate, site)? {
-            reachable.push(candidate);
+            reachable.push(ModuleCandidate::declared(candidate));
         }
     }
-    match (reachable.is_empty(), alternatives.first()) {
-        (false, _) => Ok(reachable.into_boxed_slice()),
+    Ok(reachable)
+}
+
+/// The candidates found, or the refusal when there are none.
+///
+/// The failure names the first declared alternative, and it is read out of the
+/// same slice rather than indexed into it: a caller's match arm currently
+/// guarantees one or more, and nothing in this body says so. An empty list
+/// states no alternative to name, so the refusal names the directory they would
+/// all have been looked up in.
+fn some_candidate(
+    store: &SourceStore,
+    context: &ChildContext<'_>,
+    request: (&ClosureSite, &[Arc<str>]),
+    found: Vec<ModuleCandidate>,
+) -> Result<Box<[ModuleCandidate]>, SourceClosureFailure> {
+    let (site, alternatives) = request;
+    match (found.is_empty(), alternatives.first()) {
+        (false, _) => Ok(found.into_boxed_slice()),
         (true, Some(first)) => Err(missing(
             store,
             site,
@@ -107,6 +180,11 @@ fn declared_alternatives(
 /// reports it — dropping it instead would leave the caller reading a set it
 /// takes for complete, with a link that escaped the root silently missing
 /// from it.
+///
+/// An alternative spelled outside the root is absence too. Cargo packages may
+/// retain a workspace-only `cfg_attr` path beside the path their archive ships.
+/// A vendor tree can make that sibling happen to exist, but existence beside
+/// the package does not make it package source.
 fn reachable_alternative(
     store: &SourceStore,
     candidate: &Path,
@@ -121,43 +199,43 @@ fn reachable_alternative(
     }
 }
 
-/// Whether a conditional candidate has a spelling beneath this package root.
-///
-/// Cargo packages may retain a workspace-only `cfg_attr` path beside the path
-/// their archive ships. A vendor tree can make that sibling happen to exist,
-/// but existence beside the package does not make it package source. A path
-/// spelled inside the root is still canonicalized afterwards, so an in-root
-/// symlink cannot use this lexical decision to escape confinement.
-fn lexically_inside(root: &Path, candidate: &Path) -> bool {
-    let relative = match candidate.strip_prefix(root) {
-        Ok(relative) => relative,
-        Err(_) => return false,
-    };
-    relative
-        .components()
-        .try_fold(0_usize, |depth, component| match component {
-            std::path::Component::Normal(_) => Some(depth.saturating_add(1)),
-            std::path::Component::CurDir => Some(depth),
-            std::path::Component::ParentDir => depth.checked_sub(1),
-            std::path::Component::Prefix(_) | std::path::Component::RootDir => None,
-        })
-        .is_some()
-}
-
+/// The standard `name.rs` or `name/mod.rs` file, which must exist.
 fn standard_candidate(
     store: &SourceStore,
     context: &ChildContext<'_>,
     site: &ClosureSite,
 ) -> Result<PathBuf, SourceClosureFailure> {
-    let name = module_file_name(&context.declaration.name);
-    let flat = context.frame.directory.join(format!("{name}.rs"));
-    let nested = context.frame.directory.join(name).join("mod.rs");
+    match present_standard_candidate(store, context, site)? {
+        Some(path) => Ok(path),
+        None => Err(missing(store, site, &standard_flat_path(context))),
+    }
+}
+
+/// The standard `name.rs` or `name/mod.rs` file, when exactly one exists.
+/// Both existing is a refusal, as the compiler refuses it.
+fn present_standard_candidate(
+    store: &SourceStore,
+    context: &ChildContext<'_>,
+    site: &ClosureSite,
+) -> Result<Option<PathBuf>, SourceClosureFailure> {
+    let flat = standard_flat_path(context);
+    let nested = context
+        .frame
+        .directory
+        .join(module_file_name(&context.declaration.name))
+        .join("mod.rs");
     match (flat.is_file(), nested.is_file()) {
         (true, true) => Err(ambiguous(store, site, &flat)),
-        (true, false) => Ok(flat),
-        (false, true) => Ok(nested),
-        (false, false) => Err(missing(store, site, &flat)),
+        (true, false) => Ok(Some(flat)),
+        (false, true) => Ok(Some(nested)),
+        (false, false) => Ok(None),
     }
+}
+
+/// The standard `name.rs` path, which a refusal names.
+fn standard_flat_path(context: &ChildContext<'_>) -> PathBuf {
+    let name = module_file_name(&context.declaration.name);
+    context.frame.directory.join(format!("{name}.rs"))
 }
 
 fn missing(store: &SourceStore, site: &ClosureSite, attempted: &Path) -> SourceClosureFailure {
@@ -202,14 +280,17 @@ fn nested_directory(file: &Path, declared: &Arc<Path>) -> Arc<Path> {
 }
 
 /// The directory an external module's own external children resolve from.
+///
+/// A file a `#[path]` override names resolves its children beside itself; a
+/// standard file resolves them as any non-root module does.
 pub(super) fn external_child_directory(
     file: &Path,
-    context: &ChildContext<'_>,
+    from_declared_path: bool,
     declared: &Arc<Path>,
 ) -> Arc<Path> {
-    match context.declaration.declared_paths.is_empty() {
-        true => child_directory(file, declared, false),
-        false => Arc::clone(declared),
+    match from_declared_path {
+        true => Arc::clone(declared),
+        false => child_directory(file, declared, false),
     }
 }
 

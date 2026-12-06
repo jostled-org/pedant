@@ -35,6 +35,7 @@ const BUDGET_SITES: &[&str] = &[
 const GUARD_ITEMS: &[&str] = &[
     "fixture.rs -> BUDGET",
     "fixture.rs -> Completed",
+    "fixture.rs -> REAP_BUDGET",
     "fixture.rs -> Run",
     "fixture.rs -> execute",
     "output.rs -> Completed",

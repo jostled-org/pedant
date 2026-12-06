@@ -17,7 +17,9 @@ pub mod sites;
 pub(crate) mod type_introspection;
 
 pub use dataflow::*;
-pub use extract::extract;
+#[cfg(feature = "semantic")]
+pub use extract::enrich;
+pub use extract::{SemanticInput, SemanticSourceMismatch, extract};
 pub use facts::*;
 pub use sites::*;
 

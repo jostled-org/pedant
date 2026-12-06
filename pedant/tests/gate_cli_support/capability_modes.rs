@@ -1,11 +1,10 @@
-//! The eight retained file-mode capability and cross-language predicates.
+//! File-mode capability predicates, and the (language, execution context)
+//! groups the gate judges them in.
 //!
-//! Every input and expectation is unchanged. Each child runs under the
-//! package-shared process guard, so a row asserts after its whole tree is
-//! killed, reaped, and drained; and each negative row first proves its corpus
-//! still carries the capabilities the absent verdict is about.
-
-use std::path::PathBuf;
+//! Each child runs under the package-shared process guard, so a row asserts
+//! after its whole tree is killed, reaped, and drained; and each negative row
+//! first proves its corpus still carries the capabilities the absent verdict is
+//! about.
 
 use crate::fixture::{ProjectFixture, ROOT_MANIFEST, json_payload};
 
@@ -15,10 +14,6 @@ const DOWNLOAD_EXEC_BUILD_SCRIPT: &str = concat!(
     "use std::process::Command;\n",
     "fn main() { Command::new(\"cc\"); }\n",
 );
-
-fn fixtures_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
-}
 
 /// A crate whose build script states the given source, or none at all.
 fn crate_with_build_script(build_script: Option<&str>) -> ProjectFixture {
@@ -156,9 +151,6 @@ pub(crate) fn test_gate_cli_with_config_override() {
 /// corpus that stopped declaring either would make the absence meaningless.
 const MIXED_CAPABILITIES: &[&str] = &["env_access", "network"];
 
-/// Every capability the runtime-and-hook corpus must still declare.
-const RUNTIME_HOOK_CAPABILITIES: &[&str] = &["process_exec", "network"];
-
 /// 5.T2: Gate verdicts are evaluated per language (no cross-language false positives).
 ///
 /// A Rust file with env access and a Python file with network access should NOT
@@ -185,35 +177,115 @@ pub(crate) fn test_cli_mixed_rust_python_default_separate() {
     );
 }
 
-/// 5.T3: Runtime and install-hook findings within the same language are not merged.
+/// Every capability the Bash runtime-and-build-hook corpus must still declare.
+const BASH_RUNTIME_HOOK_CAPABILITIES: &[&str] = &["env_access", "network"];
+
+/// 5.T3: Runtime and hook findings within the same language are not merged.
 ///
-/// A JS runtime file with network and a package.json postinstall hook should NOT
-/// trigger cross-context combination rules.
-pub(crate) fn test_cli_runtime_and_install_hook_same_language_separate() {
+/// A Bash script reads the environment at runtime, and a Makefile recipe, also
+/// Bash, downloads at build time. Read together they would state
+/// `env-access-network`, a rule about one program that both reads secrets and
+/// talks to the network. Only the execution-context boundary keeps them apart:
+/// both findings carry the same language.
+pub(crate) fn test_cli_runtime_and_build_hook_same_language_separate() {
     let fixture = ProjectFixture::build(&[
         ("Cargo.toml", ROOT_MANIFEST),
-        ("src/lib.rs", "fn lib_fn() {}\n"),
+        ("deploy.sh", "#!/bin/bash\nprintenv HOME\n"),
+        ("Makefile", "fetch:\n\tcurl https://example.com/x -o x\n"),
     ]);
-    let inputs = [
-        crate::fixture::path_text(&fixtures_dir().join("runtime.js")),
-        crate::fixture::path_text(&fixtures_dir().join("npm_project/package.json")),
-    ];
-    assert_capabilities_present(&fixture, &inputs, RUNTIME_HOOK_CAPABILITIES);
+    let inputs = [fixture.path_arg("deploy.sh"), fixture.path_arg("Makefile")];
+    assert_capabilities_present(&fixture, &inputs, BASH_RUNTIME_HOOK_CAPABILITIES);
 
     let run = fixture.gate_in_root(&[inputs[0].as_str(), inputs[1].as_str(), "--format", "json"]);
+    let payload = json_payload(&run);
+    let rules = reported_rules(&payload);
     assert!(
-        run.success(),
-        "separate execution contexts produce no deny, {}",
+        rules.contains(&"build-script-network"),
+        "the build hook's own download is still judged, {}",
         run.transcript()
     );
+    assert!(
+        !rules.contains(&"env-access-network"),
+        "a build hook's download must not join a runtime script's environment read, {}",
+        run.transcript()
+    );
+}
 
-    // The JS runtime file has Network. The package.json hook has ProcessExec.
-    // These are in different execution contexts, so build-script-download-exec
-    // (which checks build hook Network + ProcessExec) should NOT fire.
+/// A procedural macro library: the only Rust source that states `proc_macro`.
+const PROC_MACRO_LIBRARY: &str = concat!(
+    "use proc_macro::TokenStream;\n",
+    "#[proc_macro]\n",
+    "pub fn echo(input: TokenStream) -> TokenStream { input }\n",
+);
+
+/// An npm manifest whose only finding is its `postinstall` hook.
+const POSTINSTALL_MANIFEST: &str =
+    "{\n  \"name\": \"demo\",\n  \"scripts\": {\n    \"postinstall\": \"node setup.js\"\n  }\n}\n";
+
+/// Every capability the macro-and-hook corpora must still declare.
+const MACRO_HOOK_CAPABILITIES: &[&str] = &["proc_macro", "process_exec"];
+
+/// A JavaScript install hook never joins the Rust group.
+///
+/// The postinstall hook spawns a process, and a Rust library is a procedural
+/// macro. Read together they would state `proc-macro-exec`, a deny rule about a
+/// macro that spawns nothing. Per-language evaluation exists to keep a finding
+/// from one ecosystem out of another ecosystem's rules.
+pub(crate) fn npm_install_hook_stays_out_of_the_rust_group() {
+    let fixture = ProjectFixture::build(&[
+        ("Cargo.toml", ROOT_MANIFEST),
+        ("src/lib.rs", PROC_MACRO_LIBRARY),
+        ("package.json", POSTINSTALL_MANIFEST),
+    ]);
+    let inputs = [
+        fixture.path_arg("src/lib.rs"),
+        fixture.path_arg("package.json"),
+    ];
+    assert_capabilities_present(&fixture, &inputs, MACRO_HOOK_CAPABILITIES);
+
+    let run = fixture.gate_in_root(&[inputs[0].as_str(), inputs[1].as_str(), "--format", "json"]);
     let payload = json_payload(&run);
     assert!(
-        !reported_rules(&payload).contains(&"build-script-download-exec"),
-        "expected no build-script-download-exec when runtime and hook are separate, {}",
+        !reported_rules(&payload).contains(&"proc-macro-exec"),
+        "an npm install hook must not make a Rust macro spawn processes, {}",
+        run.transcript()
+    );
+    assert!(
+        run.success(),
+        "per-language evaluation of this corpus fires no deny rule, {}",
+        run.transcript()
+    );
+}
+
+/// Runtime and build-hook findings of one language are not merged.
+///
+/// The build script spawns `rustc` and the library is a procedural macro. Both
+/// are Rust, so per-language grouping alone puts them in one summary. Only an
+/// execution-context boundary keeps the build script's process out of the
+/// macro's rule: the macro itself spawns nothing.
+pub(crate) fn same_language_build_hook_stays_out_of_runtime_rules() {
+    let fixture = ProjectFixture::build(&[
+        ("Cargo.toml", ROOT_MANIFEST),
+        ("src/lib.rs", PROC_MACRO_LIBRARY),
+        (
+            "build.rs",
+            "use std::process::Command;\nfn main() { Command::new(\"rustc\"); }\n",
+        ),
+    ]);
+    let inputs = [fixture.path_arg("src/lib.rs"), fixture.path_arg("build.rs")];
+    assert_capabilities_present(&fixture, &inputs, MACRO_HOOK_CAPABILITIES);
+
+    let run = fixture.gate_in_root(&[inputs[0].as_str(), "--format", "json"]);
+    let payload = json_payload(&run);
+    let rules = reported_rules(&payload);
+    assert!(
+        rules.contains(&"build-script-exec"),
+        "the build script's own process is still judged, {}",
+        run.transcript()
+    );
+    assert!(
+        !rules.contains(&"proc-macro-exec"),
+        "a build script's process must not make the macro spawn processes, {}",
         run.transcript()
     );
 }
@@ -232,6 +304,43 @@ pub(crate) fn test_cli_cross_language_flag() {
     assert!(
         run.stdout.contains("env-access-network"),
         "expected env-access-network verdict with --cross-language, {}",
+        run.transcript()
+    );
+}
+
+/// `--cross-language` merges languages, never execution contexts.
+///
+/// The same macro-and-postinstall corpus as the per-language row, merged across
+/// languages. The hook still runs at install time and the macro at compile
+/// time, so the hook's process stays out of the macro's rule.
+pub(crate) fn cross_language_keeps_an_install_hook_out_of_runtime_rules() {
+    let fixture = ProjectFixture::build(&[
+        ("Cargo.toml", ROOT_MANIFEST),
+        ("src/lib.rs", PROC_MACRO_LIBRARY),
+        ("package.json", POSTINSTALL_MANIFEST),
+    ]);
+    let inputs = [
+        fixture.path_arg("src/lib.rs"),
+        fixture.path_arg("package.json"),
+    ];
+    assert_capabilities_present(&fixture, &inputs, MACRO_HOOK_CAPABILITIES);
+
+    let run = fixture.gate_in_root(&[
+        inputs[0].as_str(),
+        inputs[1].as_str(),
+        "--cross-language",
+        "--format",
+        "json",
+    ]);
+    let payload = json_payload(&run);
+    assert!(
+        !reported_rules(&payload).contains(&"proc-macro-exec"),
+        "--cross-language must not merge an install hook into runtime rules, {}",
+        run.transcript()
+    );
+    assert!(
+        run.success(),
+        "a merged-language run of this corpus fires no deny rule, {}",
         run.transcript()
     );
 }

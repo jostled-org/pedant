@@ -4,7 +4,7 @@
   "crate_name": "rmcp",
   "crate_version": "3.12.1",
   "analysis_tier": "syntactic",
-  "timestamp": 1796506505,
+  "timestamp": 1796592900,
   "analysis_completeness": {
     "analyzed_files": 70,
     "skipped_files": 0
@@ -135,6 +135,16 @@
         "origin": "import"
       },
       {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/handler/server/skill_catalog.rs",
+          "line": 798,
+          "column": 20
+        },
+        "evidence": "tempfile::tempdir",
+        "origin": "import"
+      },
+      {
         "capability": "file_read",
         "location": {
           "file": "./src/handler/server/skill_catalog.rs",
@@ -142,6 +152,26 @@
           "column": 9
         },
         "evidence": "std::fs",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/handler/server/skill_catalog.rs",
+          "line": 831,
+          "column": 20
+        },
+        "evidence": "tempfile::tempdir",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/handler/server/skill_catalog.rs",
+          "line": 832,
+          "column": 23
+        },
+        "evidence": "tempfile::tempdir",
         "origin": "import"
       },
       {
@@ -168,10 +198,40 @@
         "capability": "file_write",
         "location": {
           "file": "./src/handler/server/skill_catalog.rs",
+          "line": 873,
+          "column": 20
+        },
+        "evidence": "tempfile::tempdir",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/handler/server/skill_catalog.rs",
+          "line": 897,
+          "column": 20
+        },
+        "evidence": "tempfile::tempdir",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/handler/server/skill_catalog.rs",
           "line": 907,
           "column": 9
         },
         "evidence": "std::fs::write",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/handler/server/skill_catalog.rs",
+          "line": 914,
+          "column": 20
+        },
+        "evidence": "tempfile::tempdir",
         "origin": "import"
       },
       {
@@ -182,6 +242,26 @@
           "column": 9
         },
         "evidence": "std::fs",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/handler/server/skill_catalog.rs",
+          "line": 933,
+          "column": 20
+        },
+        "evidence": "tempfile::tempdir",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/handler/server/skill_catalog.rs",
+          "line": 968,
+          "column": 20
+        },
+        "evidence": "tempfile::tempdir",
         "origin": "import"
       },
       {
@@ -618,6 +698,16 @@
         "capability": "network",
         "location": {
           "file": "./src/transport/auth.rs",
+          "line": 172,
+          "column": 35
+        },
+        "evidence": "reqwest::redirect::Policy::none",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
           "line": 190,
           "column": 27
         },
@@ -688,6 +778,36 @@
         "capability": "network",
         "location": {
           "file": "./src/transport/auth.rs",
+          "line": 9602,
+          "column": 24
+        },
+        "evidence": "tokio::net::TcpListener::bind",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10051,
+          "column": 24
+        },
+        "evidence": "tokio::net::TcpListener::bind",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10188,
+          "column": 24
+        },
+        "evidence": "tokio::net::TcpListener::bind",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
           "line": 10198,
           "column": 35
         },
@@ -702,6 +822,76 @@
           "column": 17
         },
         "evidence": "reqwest::Client::builder",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10257,
+          "column": 24
+        },
+        "evidence": "tokio::net::TcpListener::bind",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10267,
+          "column": 35
+        },
+        "evidence": "reqwest::header::HeaderMap::new",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10271,
+          "column": 17
+        },
+        "evidence": "reqwest::Client::builder",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10341,
+          "column": 24
+        },
+        "evidence": "tokio::net::TcpListener::bind",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10352,
+          "column": 26
+        },
+        "evidence": "reqwest::Client::builder",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10404,
+          "column": 24
+        },
+        "evidence": "tokio::net::TcpListener::bind",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth.rs",
+          "line": 10836,
+          "column": 24
+        },
+        "evidence": "tokio::net::TcpListener::bind",
         "origin": "import"
       },
       {
@@ -5048,6 +5238,26 @@
         "capability": "network",
         "location": {
           "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 535,
+          "column": 24
+        },
+        "evidence": "tokio::net::TcpListener::bind",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
+          "line": 689,
+          "column": 24
+        },
+        "evidence": "tokio::net::TcpListener::bind",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/auth/metadata_resolver.rs",
           "line": 136,
           "column": 25
         },
@@ -5658,6 +5868,16 @@
         "capability": "network",
         "location": {
           "file": "./src/transport/common/auth/streamable_http_client.rs",
+          "line": 541,
+          "column": 25
+        },
+        "evidence": "reqwest::Client::new",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/auth/streamable_http_client.rs",
           "line": 274,
           "column": 51
         },
@@ -5848,6 +6068,46 @@
         "capability": "network",
         "location": {
           "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 182,
+          "column": 38
+        },
+        "evidence": "reqwest::header::CONTENT_TYPE",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 216,
+          "column": 33
+        },
+        "evidence": "reqwest::StatusCode::METHOD_NOT_ALLOWED",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 288,
+          "column": 33
+        },
+        "evidence": "reqwest::StatusCode::UNAUTHORIZED",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 303,
+          "column": 33
+        },
+        "evidence": "reqwest::StatusCode::FORBIDDEN",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
           "line": 322,
           "column": 13
         },
@@ -5868,10 +6128,60 @@
         "capability": "network",
         "location": {
           "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 326,
+          "column": 22
+        },
+        "evidence": "reqwest::StatusCode::NOT_FOUND",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 331,
+          "column": 18
+        },
+        "evidence": "reqwest::header::CONTENT_TYPE",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
           "line": 344,
           "column": 42
         },
         "evidence": "reqwest::StatusCode::TOO_MANY_REQUESTS",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 374,
+          "column": 22
+        },
+        "evidence": "reqwest::header::CONTENT_TYPE",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 381,
+          "column": 17
+        },
+        "evidence": "reqwest::StatusCode::UNAUTHORIZED",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 381,
+          "column": 53
+        },
+        "evidence": "reqwest::StatusCode::FORBIDDEN",
         "origin": "import"
       },
       {
@@ -5948,10 +6258,40 @@
         "capability": "network",
         "location": {
           "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 773,
+          "column": 24
+        },
+        "evidence": "reqwest::Client::new",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
           "line": 877,
           "column": 9
         },
         "evidence": "std::net::SocketAddr",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 886,
+          "column": 24
+        },
+        "evidence": "tokio::net::TcpListener::bind",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 904,
+          "column": 22
+        },
+        "evidence": "reqwest::Client::new",
         "origin": "import"
       },
       {
@@ -5968,6 +6308,26 @@
         "capability": "network",
         "location": {
           "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 988,
+          "column": 13
+        },
+        "evidence": "tokio::net::TcpListener::bind",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 1002,
+          "column": 13
+        },
+        "evidence": "tokio::net::TcpListener::bind",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
           "line": 1076,
           "column": 9
         },
@@ -5978,10 +6338,30 @@
         "capability": "network",
         "location": {
           "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 1119,
+          "column": 24
+        },
+        "evidence": "tokio::net::TcpListener::bind",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
           "line": 1204,
           "column": 9
         },
         "evidence": "std::net::SocketAddr",
+        "origin": "import"
+      },
+      {
+        "capability": "network",
+        "location": {
+          "file": "./src/transport/common/reqwest/streamable_http_client.rs",
+          "line": 1219,
+          "column": 24
+        },
+        "evidence": "tokio::net::TcpListener::bind",
         "origin": "import"
       },
       {
@@ -6262,6 +6642,76 @@
           "column": 13
         },
         "evidence": "std::process::Command::new",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/transport/io.rs",
+          "line": 299,
+          "column": 24
+        },
+        "evidence": "std::fs::OpenOptions::new",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/transport/io.rs",
+          "line": 304,
+          "column": 55
+        },
+        "evidence": "libc::O_NONBLOCK",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/transport/io.rs",
+          "line": 310,
+          "column": 55
+        },
+        "evidence": "libc::O_NONBLOCK",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/transport/io.rs",
+          "line": 311,
+          "column": 55
+        },
+        "evidence": "libc::O_NONBLOCK",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/transport/io.rs",
+          "line": 315,
+          "column": 17
+        },
+        "evidence": "std::fs::remove_file",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/transport/io.rs",
+          "line": 333,
+          "column": 33
+        },
+        "evidence": "libc::O_NONBLOCK",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/transport/io.rs",
+          "line": 334,
+          "column": 34
+        },
+        "evidence": "libc::O_NONBLOCK",
         "origin": "import"
       },
       {

@@ -197,7 +197,7 @@ fn assert_the_detector_separates_the_two_sentinels() {
 fn detected_capabilities(name: &str, source: &str) -> BTreeSet<Capability> {
     let syntax =
         syn::parse_file(source).unwrap_or_else(|error| panic!("{name} should parse: {error}"));
-    let ir = extract(name, &syntax, None);
+    let ir = extract(name, &syntax);
     detect_capabilities(&ir, None)
         .profile
         .findings

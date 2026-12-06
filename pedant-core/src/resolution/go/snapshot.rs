@@ -5,6 +5,7 @@
 //! graph can restate. The snapshot restates its modules rather than borrowing
 //! them, so it outlives the project it came from.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -18,6 +19,7 @@ use super::identity::{index_of, position};
 use super::inventory::GoFileInventory;
 use super::limits::GoResolutionLimits;
 use super::packages::{PackageSite, UnitDraft};
+use super::paths;
 use super::project::GoProject;
 use super::requirement::GoRequirementResolution;
 use super::snapshot_error::GoSnapshotError;
@@ -37,6 +39,7 @@ pub struct GoResolutionSnapshot {
     units: Box<[GoResolutionUnit]>,
     edges: Box<[GoSnapshotEdge]>,
     sources: Box<[GoSource]>,
+    boundaries: Box<[Arc<str>]>,
     fingerprint: GoSnapshotFingerprint,
 }
 
@@ -93,6 +96,23 @@ impl GoResolutionSnapshot {
         line_index::find(&self.sources, path)
     }
 
+    /// Every directory a module walk stopped at because it holds its own
+    /// `go.mod`, repository-relative and sorted.
+    ///
+    /// The walk decides where each module ends when it snapshots, not when the
+    /// project was loaded, so this is the answer a caller that listed the
+    /// repository's manifests earlier compares with its own. A nested module a
+    /// replacement admitted is here too: the walk of the module above it stops
+    /// there exactly as it stops at an independent one.
+    ///
+    /// Outside the fingerprint. A boundary changes the snapshot's claims only
+    /// through the units and sources it keeps out of a module, and those are
+    /// covered; a `go.mod` in a directory that holds no Go source changes no
+    /// resolution or graph claim.
+    pub fn module_boundaries(&self) -> &[Arc<str>] {
+        &self.boundaries
+    }
+
     /// The opaque identity computed when this snapshot was completed.
     ///
     /// Two snapshots taken over the same repository state share it; a
@@ -115,19 +135,24 @@ pub(super) fn build<P: SourceSupply<GoFileInventory, GoSourceFault>>(
     let mut store = GoSourceStore::new(root, limits);
     let mut budget = EntryBudget::new(limits);
     let mut table = UnitTable::new(limits);
+    let mut boundaries: BTreeSet<Arc<str>> = BTreeSet::new();
     for (index, module) in project.modules().enumerate() {
         let site = PackageSite {
             root,
             module: position(index),
             module_path: &module.path,
         };
-        let directories = package_directories(root, &root.join(module.directory()), &mut budget)?;
-        table.retain_module(&mut store, provider, &site, &directories)?;
+        let walked = package_directories(root, &root.join(module.directory()), &mut budget)?;
+        table.retain_module(&mut store, provider, &site, &walked.directories)?;
+        for boundary in &walked.boundaries {
+            boundaries.insert(paths::relative_shared(root, boundary)?);
+        }
     }
     Ok(complete(
         project,
         sealed_units(table.finish()),
         store.finish(),
+        boundaries.into_iter().collect(),
     ))
 }
 
@@ -144,6 +169,7 @@ fn complete(
     project: &GoProject,
     units: Box<[GoResolutionUnit]>,
     sources: Box<[GoSource]>,
+    boundaries: Box<[Arc<str>]>,
 ) -> GoResolutionSnapshot {
     let root = Box::from(project.root());
     let modules = snapshot_modules(project);
@@ -156,6 +182,7 @@ fn complete(
         units,
         edges,
         sources,
+        boundaries,
         fingerprint,
     }
 }
@@ -176,6 +203,7 @@ fn sealed_units(drafts: Vec<UnitDraft>) -> Box<[GoResolutionUnit]> {
         .map(|(index, draft)| GoResolutionUnit {
             id: GoSnapshotUnitId::new(position(index)),
             module: GoSnapshotModuleId::new(draft.module),
+            module_path: draft.module_path,
             context: draft.context,
             import_path: draft.import_path,
             package_name: draft.package_name,

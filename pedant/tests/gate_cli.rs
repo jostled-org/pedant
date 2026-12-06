@@ -85,13 +85,38 @@ fn test_cli_mixed_rust_python_default_separate() {
 }
 
 #[test]
-fn test_cli_runtime_and_install_hook_same_language_separate() {
-    capability_modes::test_cli_runtime_and_install_hook_same_language_separate();
+fn test_cli_runtime_and_build_hook_same_language_separate() {
+    capability_modes::test_cli_runtime_and_build_hook_same_language_separate();
 }
 
 #[test]
 fn test_cli_cross_language_flag() {
     capability_modes::test_cli_cross_language_flag();
+}
+
+/// Per-language evaluation keeps an npm install hook out of the Rust group.
+#[test]
+fn per_language_gate_keeps_an_npm_install_hook_out_of_rust_rules() {
+    capability_modes::npm_install_hook_stays_out_of_the_rust_group();
+}
+
+/// Within one language, a build hook's capabilities stay out of the rules
+/// that judge runtime code.
+#[test]
+fn per_language_gate_keeps_a_same_language_build_hook_out_of_runtime_rules() {
+    capability_modes::same_language_build_hook_stays_out_of_runtime_rules();
+}
+
+/// `--cross-language` merges languages and keeps execution contexts apart.
+#[test]
+fn cross_language_gate_keeps_an_install_hook_out_of_runtime_rules() {
+    capability_modes::cross_language_keeps_an_install_hook_out_of_runtime_rules();
+}
+
+/// Every child this package's tests start runs under the shared process guard.
+#[test]
+fn package_children_spawn_only_through_the_shared_guard() {
+    boundaries::package_children_spawn_only_through_the_shared_guard();
 }
 
 /// The gate accepts exactly one input mode, and the legacy modes construct no

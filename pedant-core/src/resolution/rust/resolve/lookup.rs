@@ -1,10 +1,11 @@
 //! Rust path resolution over the snapshot's definition index.
 //!
-//! A path starts at the crate root, at the module it is written in, at that
-//! module's parent, or at a dependency unit's root, and then walks module
-//! members, imported names, glob-imported members, and associated items. No
-//! feature or platform universe is chosen here: a conditional definition stays
-//! in the corpus and its certainty is decided when the record is written.
+//! A path starts at the crate root, at the module it is written in, at an
+//! ancestor a leading `self`/`super` run climbs to, or at a dependency unit's
+//! root, and then walks module members, imported names, glob-imported members,
+//! and associated items. No feature or platform universe is chosen here: a
+//! conditional definition stays in the corpus and its certainty is decided
+//! when the record is written.
 
 use super::bindings::Bindings;
 use super::corpus::Corpus;
@@ -46,12 +47,16 @@ pub(super) fn resolve_path(
     let Some((first, rest)) = segments.split_first() else {
         return Outcome::Unsupported;
     };
-    let mut current = match start(corpus, bindings, from, first) {
+    let (start, rest) = match first.as_ref() {
+        "self" | "super" => climb(corpus, from, segments),
+        _ => (start(corpus, bindings, from, first), rest),
+    };
+    let mut current = match start {
         Start::Targets(targets) => targets,
         Start::Refused(outcome) => return outcome,
     };
     for segment in rest {
-        current = descend(corpus, bindings, &current, segment);
+        current = step(corpus, bindings, current, segment);
         if current.is_empty() {
             return Outcome::Missing;
         }
@@ -76,10 +81,54 @@ pub(super) fn members(
 fn start(corpus: &Corpus<'_>, bindings: &Bindings, from: usize, first: &str) -> Start {
     match first {
         "crate" => at_root(corpus, corpus.unit_of(from)),
-        "self" => Start::Targets(Box::from([Target::Module(from)])),
-        "super" => at_module(corpus.parent_of(from)),
         "$crate" => Start::Refused(Outcome::External),
         name => named_start(corpus, bindings, from, name),
+    }
+}
+
+/// The module a path's leading `self` or `super` run selects, and the segments
+/// after that run.
+///
+/// Rust admits `super` at every position of the leading run, after a first
+/// `self` or `super` (`super::super::x`, `self::super::x`), and each one
+/// climbs one module. A run that climbs past the crate root leaves the corpus,
+/// as one `super` written at the root does.
+fn climb<'a>(
+    corpus: &Corpus<'_>,
+    from: usize,
+    segments: &'a [Box<str>],
+) -> (Start, &'a [Box<str>]) {
+    let climbs = segments
+        .iter()
+        .skip(1)
+        .take_while(|segment| segment.as_ref() == "super")
+        .count();
+    let first = match segments.first().map(AsRef::as_ref) {
+        Some("self") => Some(from),
+        _ => corpus.parent_of(from),
+    };
+    let node = (0..climbs).fold(first, |node, _| {
+        node.and_then(|found| corpus.parent_of(found))
+    });
+    let rest = match segments.split_at_checked(climbs.saturating_add(1)) {
+        Some((_, rest)) => rest,
+        None => &[],
+    };
+    (at_module(node), rest)
+}
+
+/// Select what one later segment names under the targets selected so far.
+///
+/// A later `self` is the prefix itself: `use a::{self}` imports `a`.
+fn step(
+    corpus: &Corpus<'_>,
+    bindings: &Bindings,
+    current: Box<[Target]>,
+    segment: &str,
+) -> Box<[Target]> {
+    match segment {
+        "self" => current,
+        name => descend(corpus, bindings, &current, name),
     }
 }
 

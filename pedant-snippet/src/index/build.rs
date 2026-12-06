@@ -20,10 +20,10 @@ use std::sync::Arc;
 use pedant_types::Language;
 
 use super::authority::ProjectAuthority;
+#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+use super::authority_record::{BuildRecords, record_authorities};
 use super::discovery;
 use super::error::CodeIntelligenceError;
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
-use super::issue::IssueCode;
 use super::issue::{IndexIssue, IssueScope, IssueStage};
 use super::limits::CodeIntelligenceLimits;
 #[cfg(feature = "test-support")]
@@ -31,8 +31,6 @@ use super::observe::WorkPhase;
 use super::path::{CanonicalRoot, normalize};
 use super::profile;
 use super::project::ProjectSlice;
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
-use super::read;
 use super::reuse::GraphReuse;
 use super::seal::{self, AdmittedAuthority};
 use super::state::CodeIntelligenceState;
@@ -137,21 +135,6 @@ fn stated(explicit: &[ProjectAuthority], candidate: &ProjectAuthority) -> bool {
         .any(|held| held.path() == candidate.path() && held.language() == candidate.language())
 }
 
-/// What one build is writing down as it selects projects.
-///
-/// One value rather than a pair, so the two collections travel to
-/// [`record_authorities`] under their own names. Held inside this profile
-/// rather than in the signature above: the profile that links no graph producer
-/// writes nothing down, and a context it is handed and never reads is a context
-/// its compiler stops checking.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
-struct BuildRecords<'records> {
-    /// What the build could not do.
-    issues: &'records mut Vec<IndexIssue>,
-    /// Every authority file this build read and hashed.
-    admitted: &'records mut Vec<AdmittedAuthority>,
-}
-
 /// Load every selected authority that an earlier one has not already claimed.
 ///
 /// Every parameter is named. The two authority slices are the same type and the
@@ -183,7 +166,12 @@ fn selected_projects(
             continue;
         }
         let path: Arc<str> = Arc::from(authority.path());
-        let mut selection = select_one(store, root, authority, &path, (reuse, &mut budget));
+        let mut selection = select_one(
+            store,
+            root,
+            (authority, &path),
+            (reuse, &mut budget, selected),
+        );
         edited_refusal(&selection, &path)?;
         if let Some(error) = fatal_capacity(&mut selection, authority, explicit) {
             return Err(error);
@@ -199,7 +187,7 @@ fn selected_projects(
                 Arc::from(&*failure.reason),
             ));
         }
-        record_authorities(root, &selection, &path, limits, &mut claimed, &mut records);
+        record_authorities(root, &selection, &path, limits, &mut claimed, &mut records)?;
         slices.extend(selection.slices);
     }
     super::slice::sealed(slices, limits)
@@ -337,102 +325,30 @@ fn required_authority<'authority>(
 fn select_one(
     store: &mut RepositorySourceStore,
     root: &CanonicalRoot,
-    authority: &ProjectAuthority,
-    path: &Arc<str>,
-    reuse: (&mut GraphReuse, &mut super::graph_budget::GraphBudget),
+    selecting: (&ProjectAuthority, &Arc<str>),
+    work: (
+        &mut GraphReuse,
+        &mut super::graph_budget::GraphBudget,
+        &[ProjectAuthority],
+    ),
 ) -> super::slice::Selection {
-    // Read out of the pair inside the arm that wants it rather than into two
-    // names above the match. Go takes the budget alone, so a build that links
-    // the Go producer and not the Rust one would bind a graph store its one
-    // loader never asks for.
+    let (authority, path) = selecting;
+    // Read out of the triple inside the arm that wants it rather than into
+    // names above the match. Go takes the budget and the selected authorities,
+    // which its module boundaries are compared with; Rust takes the graph store
+    // and the budget. A build that links one producer would otherwise bind
+    // what only the other one asks for.
     match authority.language() {
         #[cfg(feature = "graph-rust")]
-        Language::Rust => super::rust_slices::select(store, root, path, reuse),
+        Language::Rust => super::rust_slices::select(store, root, path, (work.0, work.1)),
         #[cfg(feature = "graph-go")]
-        Language::Go => super::go_slices::select(store, root, path, reuse.1),
+        Language::Go => super::go_slices::select(store, root, path, (work.1, work.2)),
         _ => super::slice::Selection {
             slices: Vec::new(),
             claimed: Box::new([]),
             parsed: Box::new([]),
             failures: Vec::new(),
         },
-    }
-}
-
-/// Check and record every authority one selection accounts for, each one once.
-///
-/// A claimed package manifest and the authority that selected the project are
-/// the same path whenever the authority sits at its own package's root, which
-/// is the ordinary case for a root `Cargo.toml` or `go.mod`. The claim set
-/// answers whether this build already recorded a path, so one selected
-/// authority costs one check rather than two — and states one issue rather than
-/// two when it cannot be read at all.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
-fn record_authorities(
-    root: &CanonicalRoot,
-    selection: &super::slice::Selection,
-    authority: &Arc<str>,
-    limits: CodeIntelligenceLimits,
-    claimed: &mut BTreeSet<Arc<str>>,
-    records: &mut BuildRecords<'_>,
-) {
-    for path in selection.claimed.iter().chain([authority]) {
-        if claimed.insert(Arc::clone(path)) {
-            let parsed = selection
-                .parsed
-                .iter()
-                .find(|manifest| manifest.path == *path)
-                .map(|manifest| &manifest.digest);
-            record_authority(root, path, parsed, limits, records);
-        }
-    }
-}
-
-/// Check one selected authority file and retain the digest of the bytes the
-/// index was built from.
-///
-/// The manifests are part of the index's identity: a workspace member added to
-/// a `[workspace]` list changes which sources the project reaches without
-/// changing one byte of any source that was already admitted.
-///
-/// The read here checks the file: that it resolves inside the root and fits
-/// the byte ceiling. Its bytes are the identity only of a manifest no loader
-/// parsed. A manifest the loader parsed is identified by the digest of the
-/// bytes it parsed, because this read comes later and can see an edit made in
-/// between — and a revision of the edited bytes over slices of the original
-/// ones names a tree that never existed. A live index that then refuses the
-/// next rebuild keeps that revision as its last good one.
-///
-/// The stage is pinned and the code is the refusal's own. `resolve` and
-/// `bounded` state four different things — an escaping link, a malformed path,
-/// a manifest past the byte ceiling, and a read that failed — and the one
-/// classification table already separates them. Recording all four as
-/// `authority_unreadable` left an operator filtering on `capacity_refused`
-/// unable to see a manifest that blew a ceiling.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
-fn record_authority(
-    root: &CanonicalRoot,
-    path: &Arc<str>,
-    parsed: Option<&[u8; 32]>,
-    limits: CodeIntelligenceLimits,
-    records: &mut BuildRecords<'_>,
-) {
-    let read = root.resolve(path).and_then(|canonical| {
-        read::bounded(&canonical, path, limits.repository.max_source_file_bytes)
-    });
-    match read {
-        Ok(bytes) => records.admitted.push(AdmittedAuthority {
-            path: Arc::clone(path),
-            digest: parsed.copied().unwrap_or_else(|| read::digest(&bytes)),
-        }),
-        Err(error) => records.issues.push(IndexIssue::recorded(
-            IssueScope::Project {
-                authority: Arc::clone(path),
-            },
-            IssueStage::Authority,
-            IssueCode::of(&error),
-            Arc::from(error.to_string()),
-        )),
     }
 }
 

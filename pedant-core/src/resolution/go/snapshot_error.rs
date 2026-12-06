@@ -56,8 +56,11 @@ pub enum GoSnapshotError {
     /// Absence is not this: a directory holding no source and a replacement
     /// target holding no manifest are both reported by the stage that asked.
     /// This is a path the filesystem refused to answer for — a denied
-    /// permission, a symlink loop, an over-long name — which must not read as
-    /// a file the repository never held.
+    /// permission, a symlink loop, a link to nothing, an over-long name — which
+    /// must not read as a file the repository never held. The package walk
+    /// reports it only for an entry the snapshot reads: a source name, a
+    /// directory it enters, or a `go.mod`. A broken link of any other name
+    /// reads as nothing, as it does to Go.
     #[error("failed to resolve {path}: {source}")]
     PathRead {
         /// The path that could not be resolved.

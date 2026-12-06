@@ -6,6 +6,7 @@ use super::analysis::{
     build_binding_stmt_refs, build_body_derived_state, build_lock_acquisitions, build_match_exprs,
 };
 use super::file::{ParsedFile, span_from_node};
+use super::identity::{Callee, FnTarget, qualified_path};
 use super::prelude::*;
 
 // ---------------------------------------------------------------------------
@@ -15,18 +16,44 @@ use super::prelude::*;
 /// Per-binding method call index: binding name → sorted (stmt_index, method_name) pairs.
 pub(super) type BindingMethodIndex = BTreeMap<Box<str>, Box<[(usize, Box<str>)]>>;
 
-/// A resolved call site: callee name, argument hash, and source span.
+/// A resolved call site: the function it calls, the hash of what it calls it
+/// with, and its source span.
 pub(in crate::ir::semantic) struct CallSite {
+    /// The function the call resolves to.
+    pub(in crate::ir::semantic) target: ra_ap_hir::Function,
+    /// The callee's name, for messages.
     pub(in crate::ir::semantic) callee: Box<str>,
-    pub(in crate::ir::semantic) args_hash: u64,
+    /// Hash of the call's inputs: the receiver expression of a method call,
+    /// then the argument list.
+    pub(in crate::ir::semantic) inputs_hash: u64,
+    /// `true` when the callee takes `&mut self` or `self` by value, so a
+    /// second call cannot reuse the first call's result.
+    pub(in crate::ir::semantic) changes_receiver: bool,
     pub(in crate::ir::semantic) span: IrSpan,
 }
 
-/// A lock acquisition: guard binding name, lock receiver name, source span.
+/// A lock acquisition: the statement that takes it, guard binding name, lock
+/// receiver name, source span.
 pub(in crate::ir::semantic) struct LockAcquisition {
+    /// Index of the `let` statement that binds the guard.
+    pub(in crate::ir::semantic) stmt_index: usize,
     pub(in crate::ir::semantic) guard_name: Box<str>,
     pub(in crate::ir::semantic) receiver_name: Box<str>,
     pub(in crate::ir::semantic) span: IrSpan,
+}
+
+/// One function definition in a file: the path that names it, the lines it
+/// spans, and whether it is an entry point.
+pub(in crate::ir::semantic) struct FnEntry {
+    /// The definition's path within the file, such as `Type::method`,
+    /// `module::function`, or `<Type as Trait>::method`.
+    pub(in crate::ir::semantic) path: Box<str>,
+    /// 1-based first line.
+    pub(in crate::ir::semantic) start_line: usize,
+    /// 1-based last line.
+    pub(in crate::ir::semantic) end_line: usize,
+    /// `true` when `pub`, `main`, or `#[test]`.
+    pub(in crate::ir::semantic) is_entry_point: bool,
 }
 
 /// Precomputed per-function analysis context.
@@ -92,15 +119,11 @@ pub(in crate::ir::semantic) struct FnContext<'a, 'db> {
     /// Ordered lock acquisitions for lock-across-await and lock-ordering.
     pub(in crate::ir::semantic) lock_acquisitions: Box<[LockAcquisition]>,
 
-    // --- Function entry metadata ---
-    /// Function name.
-    pub(in crate::ir::semantic) fn_name: Box<str>,
-    /// 1-based start line.
-    pub(in crate::ir::semantic) start_line: usize,
-    /// 1-based end line.
-    pub(in crate::ir::semantic) end_line: usize,
-    /// `true` when `pub`, `main`, or `#[test]`.
-    pub(in crate::ir::semantic) is_entry_point: bool,
+    // --- Function identity ---
+    /// The definition's path, lines, and entry-point status.
+    pub(in crate::ir::semantic) entry: FnEntry,
+    /// What a call must resolve to for it to reach this definition.
+    pub(in crate::ir::semantic) target: FnTarget,
 }
 
 impl<'a, 'db> FnContext<'a, 'db> {
@@ -138,18 +161,25 @@ impl<'a, 'db> FnContext<'a, 'db> {
         let binding_method_calls = build_binding_method_calls(&stmts);
         let binding_method_in_tail = build_binding_method_in_tail(tail_expr.as_ref());
 
-        // Function entry metadata.
-        let fn_name = Box::from(name_node.text());
+        // Function identity.
+        let name_text = name_node.text();
+        let fn_name: &str = name_text;
         let range = fn_node.syntax().text_range();
         let start_lc = pf.line_index.line_col(range.start());
         let end_lc = pf.line_index.line_col(range.end());
         let is_pub = fn_node.visibility().is_some();
-        let is_main = &*fn_name == "main";
+        let is_main = fn_name == "main";
         let is_test = fn_node.attrs().any(|attr: ast::Attr| {
             attr.path()
-                .map(|p: ast::Path| p.syntax().text() == "test")
-                .unwrap_or(false)
+                .is_some_and(|p: ast::Path| p.syntax().text() == "test")
         });
+        let entry = FnEntry {
+            path: qualified_path(fn_node, fn_name),
+            start_line: (start_lc.line + 1) as usize,
+            end_line: (end_lc.line + 1) as usize,
+            is_entry_point: is_pub || is_main || is_test,
+        };
+        let target = FnTarget::of(&pf.sema, pf.db, fn_node, fn_name);
 
         Some(Self {
             stmts,
@@ -170,10 +200,8 @@ impl<'a, 'db> FnContext<'a, 'db> {
             binding_method_calls,
             binding_method_in_tail,
             lock_acquisitions,
-            fn_name,
-            start_line: (start_lc.line + 1) as usize,
-            end_line: (end_lc.line + 1) as usize,
-            is_entry_point: is_pub || is_main || is_test,
+            entry,
+            target,
         })
     }
 
@@ -229,31 +257,20 @@ impl<'a, 'db> FnContext<'a, 'db> {
         span_from_node(node, self.line_index)
     }
 
-    /// Extend a mutable edge vec with `(caller, callee)` pairs from call sites.
-    ///
-    /// Takes a pre-allocated vec to extend rather than returning a new collection,
-    /// avoiding intermediate allocation.
-    pub(in crate::ir::semantic) fn extend_call_graph(&self, edges: &mut Vec<(Box<str>, Box<str>)>) {
-        let caller: &str = &self.fn_name;
-        edges.extend(
-            self.call_sites
-                .iter()
-                .map(|cs| (Box::from(caller), cs.callee.clone())),
-        );
+    /// The function each resolved call site names, in statement order.
+    pub(in crate::ir::semantic) fn callees(&self) -> impl Iterator<Item = Callee> + '_ {
+        self.call_sites
+            .iter()
+            .map(|site| Callee::of(site.target, &site.callee, self.db))
     }
 
-    /// Consume the context and return function entry metadata and lock acquisitions.
+    /// Consume the context and return the definition's identity and its
+    /// lock acquisitions.
     ///
     /// Flow facts are stored separately via `FlowRange` in the caller.
     pub(in crate::ir::semantic) fn into_entry_data(
         self,
-    ) -> (Box<str>, usize, usize, bool, Box<[LockAcquisition]>) {
-        (
-            self.fn_name,
-            self.start_line,
-            self.end_line,
-            self.is_entry_point,
-            self.lock_acquisitions,
-        )
+    ) -> (FnEntry, FnTarget, Box<[LockAcquisition]>) {
+        (self.entry, self.target, self.lock_acquisitions)
     }
 }

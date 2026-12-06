@@ -18,7 +18,7 @@ use crate::resolution::go::resolution_views::unit_references;
 use crate::resolution::go::views::borrowed;
 
 /// The package unit whose bindings shadow its import.
-const APP: &str = "x#production";
+const APP: &str = "x#production#x";
 
 /// Every reference the shadowing package states.
 ///
@@ -30,19 +30,19 @@ const APP: &str = "x#production";
 /// `Label` is written twice and stated never: the package declares it and the
 /// local in `Rebound` covers the only read of it.
 const APP_REFERENCES: &[&str] = &[
-    "x#production|Import|x/util|shadow.go:2|resolved|x/util#production::util|",
-    "x#production|Type|Counter|shadow.go:8|resolved|x#production::Counter|",
-    "x#production|Type|Counter|shadow.go:8|resolved|x#production::Counter|",
-    "x#production|Type|string|shadow.go:12|-||ExternalDefinition",
-    "x#production|Type|string|shadow.go:12|-||ExternalDefinition",
-    "x#production|Type|string|shadow.go:19|-||ExternalDefinition",
-    "x#production|Call|Name|shadow.go:20|resolved|x/util#production::Name|",
-    "x#production|Type|Helper|shadow.go:25|resolved|x#production::Helper|",
-    "x#production|Type|string|shadow.go:25|-||ExternalDefinition",
-    "x#production|Type|string|shadow.go:29|-||ExternalDefinition",
-    "x#production|Type|Helper|shadow.go:30|resolved|x#production::Helper|",
-    "x#production|Call|Name|shadow.go:31|resolved|x#production::Name|",
-    "x#production|Type|string|shadow.go:34|-||ExternalDefinition",
+    "x#production#x|Import|x/util|shadow.go:2|resolved|x/util#production#x::util|",
+    "x#production#x|Type|Counter|shadow.go:8|resolved|x#production#x::Counter|",
+    "x#production#x|Type|Counter|shadow.go:8|resolved|x#production#x::Counter|",
+    "x#production#x|Type|string|shadow.go:12|-||ExternalDefinition",
+    "x#production#x|Type|string|shadow.go:12|-||ExternalDefinition",
+    "x#production#x|Type|string|shadow.go:19|-||ExternalDefinition",
+    "x#production#x|Call|Name|shadow.go:20|resolved|x/util#production#x::Name|",
+    "x#production#x|Type|Helper|shadow.go:25|resolved|x#production#x::Helper|",
+    "x#production#x|Type|string|shadow.go:25|-||ExternalDefinition",
+    "x#production#x|Type|string|shadow.go:29|-||ExternalDefinition",
+    "x#production#x|Type|Helper|shadow.go:30|resolved|x#production#x::Helper|",
+    "x#production#x|Call|Name|shadow.go:31|resolved|x#production#x::Name|",
+    "x#production#x|Type|string|shadow.go:34|-||ExternalDefinition",
 ];
 
 /// 5.T2 (Invariant 13): a parameter, a receiver, and a local prevent the
@@ -60,7 +60,7 @@ fn go_lexical_shadowing_blocks_package_and_import_claims() {
 
     let claiming = stated
         .iter()
-        .filter(|line| line.contains("x/util#production"))
+        .filter(|line| line.contains("x/util#production#x"))
         .count();
     assert_eq!(
         claiming, 2,
@@ -75,15 +75,15 @@ fn go_lexical_shadowing_blocks_package_and_import_claims() {
     assert_eq!(
         &*named,
         [
-            "x#production|Call|Name|shadow.go:20|resolved|x/util#production::Name|",
-            "x#production|Call|Name|shadow.go:31|resolved|x#production::Name|",
+            "x#production#x|Call|Name|shadow.go:20|resolved|x/util#production#x::Name|",
+            "x#production#x|Call|Name|shadow.go:31|resolved|x#production#x::Name|",
         ],
         "the import answers the uncovered qualifier and the local answers the covered one"
     );
 
     let package_claims: Box<[&str]> = stated
         .iter()
-        .filter(|line| line.contains("x#production::Label"))
+        .filter(|line| line.contains("x#production#x::Label"))
         .map(|line| &**line)
         .collect();
     assert!(

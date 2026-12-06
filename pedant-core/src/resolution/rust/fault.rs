@@ -37,6 +37,15 @@ pub enum RustSourceFault {
         /// Where that request landed, after every link was followed.
         landing: Box<str>,
     },
+    /// Once the source was open, its path named another file than the one
+    /// opened: it was replaced, or a directory on it swapped, during the read.
+    #[error(
+        "{path} was replaced while it was read, so the file opened is not the one the root holds"
+    )]
+    Replaced {
+        /// The requested path whose file changed under the open.
+        path: Box<str>,
+    },
     /// One more source would pass the provider's distinct-file ceiling.
     #[error("the provider already holds its ceiling of {ceiling} source files")]
     SourceFiles {
@@ -94,9 +103,16 @@ impl RustSourceFault {
     /// a source for the first time, and the snapshot store holding a record some
     /// other snapshot already read to its own ceilings. Naming the refusal twice
     /// would let the two report different limits for one comparison.
-    pub(crate) fn of_read(fault: ReadFault, limits: ResolutionLimits) -> Self {
+    pub(crate) fn of_read(fault: ReadFault, relative: &str, limits: ResolutionLimits) -> Self {
         match fault {
             ReadFault::Unreadable(source) => Self::Unreadable(source),
+            ReadFault::Escaped { landing } => Self::OutOfRoot {
+                path: Box::from(relative),
+                landing,
+            },
+            ReadFault::Replaced => Self::Replaced {
+                path: Box::from(relative),
+            },
             ReadFault::SourceBytes => Self::SourceBytes {
                 ceiling: limits.max_source_file_bytes,
             },

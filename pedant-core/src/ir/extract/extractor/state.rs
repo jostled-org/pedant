@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use syn::{FnArg, ReturnType, Signature, Type};
+use syn::{FnArg, ReturnType, Signature};
 
 use crate::ir::cfg::cfg_predicate;
 use crate::ir::facts::{
@@ -11,7 +11,6 @@ use crate::ir::facts::{
 };
 use crate::ir::type_introspection::{
     classify_type_ref, collect_signature_type_names_into, first_pat_ident, for_each_pat_ident,
-    get_type_span_start,
 };
 use crate::pattern::extract_type_text;
 
@@ -60,8 +59,14 @@ pub(in crate::ir::extract) struct IrExtractor {
     /// item/module and popped on exit.
     pub(in crate::ir::extract) cfg_gates: Vec<CfgGate>,
 
-    /// Suppresses Body-context emission inside signature/field type visits.
-    pub(in crate::ir::extract) in_non_body_type: bool,
+    /// The context a type visited now is recorded under: a parameter, return,
+    /// or field type, or a body type. `None` records no type reference, for
+    /// the type a `self` receiver implies.
+    pub(in crate::ir::extract) type_context: Option<TypeRefContext>,
+
+    /// Set while the direct children of a pointer type that already reports
+    /// its trait object are visited, so that `dyn` is not reported twice.
+    pub(in crate::ir::extract) dyn_reported_by_parent: bool,
 
     /// Set while the callee of a call expression is about to be visited, so the
     /// path is recorded once, as a call rather than as a bare mention.
@@ -100,7 +105,8 @@ impl IrExtractor {
             current_impl: None,
             current_trait: None,
             cfg_gates: Vec::new(),
-            in_non_body_type: false,
+            type_context: Some(TypeRefContext::Body),
+            dyn_reported_by_parent: false,
             in_callee: false,
             fn_scope: FnScope::new(),
             receivers: ReceiverScope::default(),
@@ -238,26 +244,6 @@ impl IrExtractor {
         });
     }
 
-    /// Record a type reference, classifying it for the dispatch/hasher checks.
-    pub(in crate::ir::extract) fn push_type_ref(
-        &mut self,
-        ty: &Type,
-        context: TypeRefContext,
-        containing_fn: Option<usize>,
-    ) {
-        let span = span_from(get_type_span_start(ty));
-        let flags = classify_type_ref(ty);
-        self.type_refs.push(TypeRefFact {
-            text: extract_type_text(ty),
-            span,
-            involves_dyn: flags.involves_dyn,
-            is_vec_box_dyn: flags.is_vec_box_dyn,
-            is_default_hasher: flags.is_default_hasher,
-            containing_fn,
-            context,
-        });
-    }
-
     /// Record a control-flow construct at `depth`, stamping it with the
     /// surrounding loop depth, branch context, and function.
     pub(in crate::ir::extract) fn push_control_flow(
@@ -276,20 +262,6 @@ impl IrExtractor {
             else_info,
             containing_fn: self.fn_scope.current(),
         });
-    }
-
-    pub(in crate::ir::extract) fn emit_signature_type_refs(
-        &mut self,
-        sig: &Signature,
-        fn_index: usize,
-    ) {
-        if let ReturnType::Type(_, ty) = &sig.output {
-            self.push_type_ref(ty, TypeRefContext::Return, Some(fn_index));
-        }
-        for input in &sig.inputs {
-            let FnArg::Typed(pt) = input else { continue };
-            self.push_type_ref(&pt.ty, TypeRefContext::Param, Some(fn_index));
-        }
     }
 
     /// The index [`Self::push_fn`] will assign to the next function it records.
@@ -460,7 +432,6 @@ impl IrExtractor {
     ) -> usize {
         let fn_index = self.push_fn(sig, is_associated);
         self.functions[fn_index].body_line_count = block_line_count(body);
-        self.emit_signature_type_refs(sig, fn_index);
 
         let saved = self.fn_scope.enter(fn_index);
         let binding_start = self.bindings.len();
@@ -479,11 +450,14 @@ impl IrExtractor {
             self.functions[fn_index].body_type_edges = self.fn_scope.body_type_edges();
         }
 
-        // Resolve is_refcounted from the scope's classification sets.
-        for binding in &mut self.bindings[binding_start..] {
-            if binding.is_wildcard {
-                continue;
-            }
+        // Resolve is_refcounted from this function's classification sets. A
+        // nested fn's bindings were resolved against its own scope already.
+        let own_bindings = self
+            .bindings
+            .iter_mut()
+            .skip(binding_start)
+            .filter(|binding| !binding.is_wildcard && binding.containing_fn == Some(fn_index));
+        for binding in own_bindings {
             binding.is_refcounted = self.fn_scope.is_refcounted(&binding.name);
         }
 

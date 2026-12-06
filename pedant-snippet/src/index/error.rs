@@ -250,6 +250,18 @@ pub enum CodeIntelligenceError {
         /// The underlying failure.
         reason: Box<str>,
     },
+    /// Once a source was open, its path named another file than the one
+    /// opened: it was replaced, or a directory on it swapped, during the read.
+    /// Only a platform whose confined open checks identity after an open by
+    /// name reports this; the Unix walk never opens by name (see
+    /// [`pedant_types::open_confined`]).
+    #[error(
+        "{path} was replaced while it was read, so the file opened is not the one the root holds"
+    )]
+    SourceReplaced {
+        /// The repository path whose file changed under the open.
+        path: Box<str>,
+    },
     /// A source's bytes are not valid UTF-8.
     #[error("{path} is not valid UTF-8: {reason}")]
     SourceEncoding {

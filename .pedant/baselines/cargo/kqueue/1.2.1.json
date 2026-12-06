@@ -4,7 +4,7 @@
   "crate_name": "kqueue",
   "crate_version": "1.2.1",
   "analysis_tier": "syntactic",
-  "timestamp": 1792725576,
+  "timestamp": 1796592867,
   "analysis_completeness": {
     "analyzed_files": 8,
     "skipped_files": 0
@@ -205,6 +205,16 @@
         "capability": "ffi",
         "location": {
           "file": "./src/watcher.rs",
+          "line": 457,
+          "column": 18
+        },
+        "evidence": "libc::close",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/watcher.rs",
           "line": 470,
           "column": 31
         },
@@ -222,6 +232,26 @@
         "origin": "import"
       },
       {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/watcher.rs",
+          "line": 475,
+          "column": 31
+        },
+        "evidence": "libc::fcntl",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/watcher.rs",
+          "line": 475,
+          "column": 53
+        },
+        "evidence": "libc::F_GETFD",
+        "origin": "import"
+      },
+      {
         "capability": "file_write",
         "location": {
           "file": "./src/watcher.rs",
@@ -229,6 +259,16 @@
           "column": 20
         },
         "evidence": "tempfile::tempfile",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/watcher.rs",
+          "line": 496,
+          "column": 20
+        },
+        "evidence": "tempfile::NamedTempFile::new",
         "origin": "import"
       },
       {
@@ -245,10 +285,210 @@
         "capability": "file_write",
         "location": {
           "file": "./src/watcher.rs",
+          "line": 528,
+          "column": 24
+        },
+        "evidence": "tempfile::tempfile",
+        "origin": "import"
+      },
+      {
+        "capability": "system_time",
+        "location": {
+          "file": "./src/watcher.rs",
+          "line": 536,
+          "column": 23
+        },
+        "evidence": "time::Duration::from_secs",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/watcher.rs",
+          "line": 548,
+          "column": 20
+        },
+        "evidence": "tempfile::NamedTempFile::new",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/watcher.rs",
+          "line": 563,
+          "column": 20
+        },
+        "evidence": "tempfile::NamedTempFile::new",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/watcher.rs",
+          "line": 584,
+          "column": 30
+        },
+        "evidence": "tempfile::tempfile",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/watcher.rs",
+          "line": 585,
+          "column": 31
+        },
+        "evidence": "tempfile::tempfile",
+        "origin": "import"
+      },
+      {
+        "capability": "system_time",
+        "location": {
+          "file": "./src/watcher.rs",
+          "line": 607,
+          "column": 23
+        },
+        "evidence": "time::Duration::from_secs",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/watcher.rs",
+          "line": 623,
+          "column": 24
+        },
+        "evidence": "tempfile::tempfile",
+        "origin": "import"
+      },
+      {
+        "capability": "system_time",
+        "location": {
+          "file": "./src/watcher.rs",
+          "line": 637,
+          "column": 24
+        },
+        "evidence": "time::Duration::from_secs",
+        "origin": "import"
+      },
+      {
+        "capability": "system_time",
+        "location": {
+          "file": "./src/watcher.rs",
+          "line": 640,
+          "column": 24
+        },
+        "evidence": "time::Duration::from_secs",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/watcher.rs",
+          "line": 650,
+          "column": 24
+        },
+        "evidence": "tempfile::NamedTempFile::new",
+        "origin": "import"
+      },
+      {
+        "capability": "system_time",
+        "location": {
+          "file": "./src/watcher.rs",
+          "line": 668,
+          "column": 27
+        },
+        "evidence": "time::Duration::from_secs",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/watcher.rs",
+          "line": 683,
+          "column": 24
+        },
+        "evidence": "tempfile::NamedTempFile::new",
+        "origin": "import"
+      },
+      {
+        "capability": "system_time",
+        "location": {
+          "file": "./src/watcher.rs",
+          "line": 700,
+          "column": 27
+        },
+        "evidence": "time::Duration::from_secs",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/watcher.rs",
+          "line": 751,
+          "column": 23
+        },
+        "evidence": "tempfile::tempfile",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/watcher.rs",
+          "line": 769,
+          "column": 23
+        },
+        "evidence": "tempfile::tempfile",
+        "origin": "import"
+      },
+      {
+        "capability": "system_time",
+        "location": {
+          "file": "./src/watcher.rs",
+          "line": 793,
+          "column": 49
+        },
+        "evidence": "time::Duration::from_secs",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/watcher.rs",
+          "line": 819,
+          "column": 23
+        },
+        "evidence": "tempfile::NamedTempFile::new",
+        "origin": "import"
+      },
+      {
+        "capability": "system_time",
+        "location": {
+          "file": "./src/watcher.rs",
+          "line": 844,
+          "column": 49
+        },
+        "evidence": "time::Duration::from_secs",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/watcher.rs",
           "line": 875,
           "column": 19
         },
         "evidence": "tempfile::tempdir",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/watcher.rs",
+          "line": 896,
+          "column": 24
+        },
+        "evidence": "tempfile::tempfile",
         "origin": "import"
       },
       {
@@ -262,6 +502,26 @@
         "origin": "import"
       },
       {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/watcher.rs",
+          "line": 914,
+          "column": 23
+        },
+        "evidence": "tempfile::NamedTempFile::new",
+        "origin": "import"
+      },
+      {
+        "capability": "system_time",
+        "location": {
+          "file": "./src/watcher.rs",
+          "line": 942,
+          "column": 49
+        },
+        "evidence": "time::Duration::from_secs",
+        "origin": "import"
+      },
+      {
         "capability": "ffi",
         "location": {
           "file": "./src/watcher.rs",
@@ -269,6 +529,36 @@
           "column": 31
         },
         "evidence": "libc::nanosleep",
+        "origin": "import"
+      },
+      {
+        "capability": "system_time",
+        "location": {
+          "file": "./src/watcher.rs",
+          "line": 1004,
+          "column": 49
+        },
+        "evidence": "time::Duration::from_secs",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/watcher.rs",
+          "line": 1029,
+          "column": 23
+        },
+        "evidence": "tempfile::NamedTempFile::new",
+        "origin": "import"
+      },
+      {
+        "capability": "system_time",
+        "location": {
+          "file": "./src/watcher.rs",
+          "line": 1051,
+          "column": 37
+        },
+        "evidence": "time::Duration::from_millis",
         "origin": "import"
       },
       {

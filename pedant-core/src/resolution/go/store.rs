@@ -162,7 +162,7 @@ impl SnapshotRules for GoSnapshotRules {
     }
 
     fn oversized(&self, fault: ReadFault, at: (&(), &str)) -> GoSnapshotError {
-        self.refused(GoSourceFault::of_read(fault, self.limits), at)
+        self.refused(GoSourceFault::of_read(fault, at.1, self.limits), at)
     }
 }
 
@@ -217,6 +217,13 @@ fn refusal(fault: GoSourceFault, at: (&Path, &str)) -> GoSnapshotError {
             path,
             root: paths::path_text(root),
             request: Box::from(relative),
+        },
+        // A source replaced under the open is a read that failed: the bytes
+        // that arrived are not the file the root holds there. The typed cause
+        // travels as the read's own source.
+        GoSourceFault::Replaced { path } => GoSnapshotError::SourceRead {
+            path,
+            source: std::io::Error::other(pedant_types::ConfinedOpenError::Replaced),
         },
         GoSourceFault::NonUtf8Path { path } => GoSnapshotError::NonUtf8Path { path },
         GoSourceFault::PathRead { path, source } => GoSnapshotError::PathRead { path, source },

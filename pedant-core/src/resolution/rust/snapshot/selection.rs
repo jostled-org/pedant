@@ -5,7 +5,10 @@
 //! dependencies as declared and its development dependencies under test
 //! compilation; an example, test, or benchmark root sees both as declared; a
 //! build-script root sees only build dependencies. A dependency library
-//! propagates its normal dependencies only. No source is read here.
+//! propagates its normal dependencies only. A library repeated in one chain is
+//! a dependency cycle, except the root library reached back through its own
+//! development dependencies: Cargo builds the root's test build and that
+//! library as two units. No source is read here.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -239,9 +242,11 @@ impl Selector<'_> {
             Arc::clone(edge.shared_name()),
             edge.target().id(),
         );
-        self.edges.insert(key, predicate.clone());
+        self.record_edge(key, &predicate);
         let identity = identity_of(edge.package(), edge.target());
-        let chain = item.chain.extend(identity.target, &identity.package_name);
+        let chain = item
+            .chain
+            .extend(identity.target, &identity.package_name, edge.kind());
         Pending {
             predicate: conjoin(&item.predicate, &predicate),
             chain,
@@ -249,6 +254,19 @@ impl Selector<'_> {
             origin: edge.site(self.project),
             identity,
         }
+    }
+
+    /// Widen the edge's predicate by one declaration.
+    ///
+    /// Cargo merges one dependency declared in several tables (`[dependencies]`
+    /// and `[target.'cfg(unix)'.dependencies]`) into one edge that is active
+    /// when any declaration is, so a later table never replaces an earlier one.
+    fn record_edge(&mut self, key: EdgeKey, predicate: &Predicate) {
+        let merged = match self.edges.get(&key) {
+            Some(current) => disjoin(current, predicate),
+            None => predicate.clone(),
+        };
+        self.edges.insert(key, merged);
     }
 
     fn finish(self) -> Result<Selection, RustSnapshotError> {

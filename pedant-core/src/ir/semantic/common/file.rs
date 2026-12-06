@@ -13,6 +13,9 @@ pub(in crate::ir::semantic) struct ParsedFile<'a> {
     pub(in crate::ir::semantic) db: &'a RootDatabase,
     pub(in crate::ir::semantic) file_id: ra_ap_ide::FileId,
     pub(in crate::ir::semantic) display_target: DisplayTarget,
+    /// The text the database holds for the file, which every position in the
+    /// analysis counts into.
+    pub(in crate::ir::semantic) text: std::sync::Arc<str>,
 }
 
 /// Parse a file and run a closure with the parsed context.
@@ -35,6 +38,7 @@ pub(in crate::ir::semantic) fn with_parsed_file<T>(
         .next()?;
     let edition = analysis.crate_edition(krate).ok()?;
     let line_index_arc = analysis.file_line_index(file_id).ok()?;
+    let text = std::sync::Arc::from(&*analysis.file_text(file_id).ok()?);
     ra_ap_hir::attach_db(db, || {
         let sema = Semantics::new(db);
         // The crate's own edition, not the newest one: an editioned file id
@@ -51,6 +55,7 @@ pub(in crate::ir::semantic) fn with_parsed_file<T>(
             db,
             file_id,
             display_target: DisplayTarget::from_crate(db, krate),
+            text,
         }))
     })
 }

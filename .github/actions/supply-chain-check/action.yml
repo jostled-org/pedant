@@ -14,7 +14,7 @@ inputs:
 
 outputs:
   status:
-    description: 'Overall result: clean, new-dependency, capability-change, hash-mismatch'
+    description: 'Overall result, the most severe finding present: hash-mismatch, new-capability, new-dependency, analysis-incomplete, or clean when there is none'
     value: ${{ steps.scan.outputs.status }}
   report:
     description: 'Path to the full JSON report'
@@ -49,8 +49,9 @@ runs:
           --baseline-path "$PEDANT_BASELINE_PATH"
           --fail-on "$PEDANT_FAIL_ON"
         )
-        # Only forward the debug flag when set: `--debug-package ""` is not a
-        # valid crate name and would fail the run.
+        # Only forward the debug flag when set. The CLI accepts
+        # `--debug-package ""`, but an empty name matches no crate, so it would
+        # print nothing; omitting the flag says "no debug output" directly.
         if [ -n "$PEDANT_DEBUG_PACKAGE" ]; then
           args+=( --debug-package "$PEDANT_DEBUG_PACKAGE" )
         fi

@@ -4,7 +4,7 @@
   "crate_name": "fixedbitset",
   "crate_version": "0.5.9",
   "analysis_tier": "syntactic",
-  "timestamp": 1796506463,
+  "timestamp": 1796592859,
   "analysis_completeness": {
     "analyzed_files": 9,
     "skipped_files": 0

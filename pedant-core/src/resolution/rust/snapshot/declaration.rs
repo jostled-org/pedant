@@ -21,6 +21,9 @@ pub(super) struct ModuleDeclaration {
     /// a `cfg_attr`. Empty when the standard `name.rs`/`name/mod.rs` lookup
     /// answers instead.
     pub(super) declared_paths: Box<[Arc<str>]>,
+    /// Set when there is at least one override and a `cfg_attr` applies every
+    /// one, so a build where no predicate holds takes the standard lookup.
+    pub(super) paths_are_conditional: bool,
     /// The scope an inline body opens; absent when the item names a source.
     pub(super) inline_scope: Option<u32>,
     /// This item's position in the declaring source's IR declaration table.
@@ -42,8 +45,13 @@ pub(super) fn declarations_by_scope(ir: &FileIr) -> BTreeMap<u32, Arc<[ModuleDec
                 declared_paths: site
                     .declared_paths
                     .iter()
-                    .map(|path| Arc::from(&**path))
+                    .map(|declared| Arc::from(&*declared.path))
                     .collect(),
+                paths_are_conditional: !site.declared_paths.is_empty()
+                    && site
+                        .declared_paths
+                        .iter()
+                        .all(|declared| declared.conditional),
                 inline_scope: site.inline_scope.map(position),
                 index: position(index),
             });

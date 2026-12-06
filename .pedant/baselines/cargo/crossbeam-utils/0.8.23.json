@@ -1,12 +1,12 @@
 {
   "spec_version": "0.1.0",
-  "source_hash": "d13a6d9e0fc8d36091b0ef0f72d59cdbed0deee8132b294e2e1c0c183070b24f",
+  "source_hash": "24942c8ed3f21ec57c6e67e984883ea2002c1c528a5cdf69a111d5c2dc318e8e",
   "crate_name": "crossbeam-utils",
   "crate_version": "0.8.23",
   "analysis_tier": "syntactic",
-  "timestamp": 1792804173,
+  "timestamp": 1796592858,
   "analysis_completeness": {
-    "analyzed_files": 14,
+    "analyzed_files": 15,
     "skipped_files": 0
   },
   "rust_version": "1.60",

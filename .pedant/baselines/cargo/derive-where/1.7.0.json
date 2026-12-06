@@ -4,7 +4,7 @@
   "crate_name": "derive-where",
   "crate_version": "1.7.0",
   "analysis_tier": "syntactic",
-  "timestamp": 1792804173,
+  "timestamp": 1796592858,
   "analysis_completeness": {
     "analyzed_files": 46,
     "skipped_files": 0

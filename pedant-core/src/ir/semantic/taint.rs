@@ -1,8 +1,13 @@
 //! Taint propagation analysis.
 //!
-//! Traces data flow from capability sources (env var reads, filesystem reads)
-//! to capability sinks (network calls, process exec). Reports one
-//! `DataFlowFact` per detected source→sink flow.
+//! Traces data flow from capability sources (env var reads, filesystem reads,
+//! network reads) to capability sinks (network calls, process exec). Reports
+//! one `DataFlowFact` per detected source→sink flow.
+//!
+//! A network read is a binding whose initializer calls into a network module
+//! and whose own type is not network state: `read_to_string(stream)` is data
+//! from the network, while the `TcpStream` that `connect` returns is the
+//! stream itself, so a stream reaching its own methods is not a flow.
 //!
 //! Sink locations are precomputed by `FnContext::build` during the merged
 //! body walk. This module iterates the precomputed sinks rather than
@@ -15,7 +20,10 @@ use ra_ap_syntax::{AstNode, SyntaxKind, SyntaxNode, ast};
 use pedant_types::Capability;
 
 use super::super::facts::{DataFlowFact, DataFlowKind, IrSpan};
-use super::common::{FnContext, extract_binding_name, resolve_call_to_function, span_from_node};
+use super::common::{
+    FnContext, call_capability, extract_binding_name, is_network_state, resolve_call_to_function,
+    span_from_node,
+};
 
 /// Tainted binding: (name, source capability, source span).
 type Taint = (Box<str>, Capability, IrSpan);
@@ -50,8 +58,9 @@ fn collect_tainted_bindings(ctx: &FnContext<'_, '_>) -> Box<[Taint]> {
         .filter_map(|let_stmt| {
             let pat = let_stmt.pat()?;
             let init = let_stmt.initializer()?;
-            let (cap, span) = find_source_in_expr(ctx.sema, init.syntax(), ctx.db, ctx.line_index)?;
             let name = extract_binding_name(&pat)?;
+            let (cap, span) = find_source_in_expr(ctx.sema, init.syntax(), ctx.db, ctx.line_index)
+                .or_else(|| find_network_read(ctx, &pat, &init))?;
             Some((name, cap, span))
         })
         .collect::<Vec<_>>()
@@ -104,6 +113,24 @@ fn find_source_in_expr(
             Some((cap, span_from_node(call.syntax(), line_index)))
         }
         _ => None,
+    })
+}
+
+/// The network call in `init` when the binding `pat` holds data read from
+/// the network: `init` calls into a network module, and the bound value is
+/// not network state.
+fn find_network_read(
+    ctx: &FnContext<'_, '_>,
+    pat: &ast::Pat,
+    init: &ast::Expr,
+) -> Option<(Capability, IrSpan)> {
+    let bound = ctx.sema.type_of_pat(pat)?.original;
+    if is_network_state(&bound, ctx.db) {
+        return None;
+    }
+    init.syntax().descendants().find_map(|node| {
+        let is_network = call_capability(ctx.sema, ctx.db, &node) == Some(Capability::Network);
+        is_network.then(|| (Capability::Network, span_from_node(&node, ctx.line_index)))
     })
 }
 

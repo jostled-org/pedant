@@ -41,7 +41,7 @@ pub(crate) fn excluded_root() -> PathBuf {
 /// through are named once.
 pub(crate) fn capability_findings(path: &Path) -> Box<[(Capability, Box<str>)]> {
     let syntax = parse_rust_file(path);
-    let ir = extract(&path.to_string_lossy(), &syntax, None);
+    let ir = extract(&path.to_string_lossy(), &syntax);
     detect_capabilities(&ir, None)
         .profile
         .findings

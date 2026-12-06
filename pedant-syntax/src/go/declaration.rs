@@ -316,16 +316,26 @@ fn package_spec<'source>(
 /// inside one of them belongs to that element's type rather than to this
 /// interface's element list.
 fn states_general_terms(node: Node<'_>) -> bool {
-    let Some(body) = node
-        .child_by_field_name("type")
+    node.child_by_field_name("type")
         .filter(|declared| declared.kind() == "interface_type")
-    else {
-        return false;
-    };
-    let mut walk = body.walk();
-    body.named_children(&mut walk)
-        .filter(|element| element.kind() == "type_elem")
-        .any(|element| embedded_type(element.named_child(0), false).name.is_none())
+        .is_some_and(|body| {
+            let mut walk = body.walk();
+            body.named_children(&mut walk)
+                .filter(|element| element.kind() == "type_elem")
+                .any(|element| embedded_type(sole_term(element), false).name.is_none())
+        })
+}
+
+/// The one term an interface element writes, absent for a union.
+///
+/// The grammar states an element as `seq(term, repeat(seq('|', term)))`, so a
+/// `|` token among its children marks a union, whatever form each term takes.
+/// A union embeds nothing, even when every term is a bare name: reading only
+/// the first term of `int | string` would answer that it embeds `int`.
+fn sole_term(element: Node<'_>) -> Option<Node<'_>> {
+    let mut walk = element.walk();
+    let union = element.children(&mut walk).any(|child| child.kind() == "|");
+    (!union).then(|| element.named_child(0)).flatten()
 }
 
 /// Every name one package-level `const` or `var` specification states.
@@ -449,7 +459,7 @@ fn interface_embed<'source>(
     context: FactContext,
 ) -> Box<[GoDeclarationFact<'source>]> {
     let written = (context.declaration_kind == Some(GoDeclarationKind::Interface))
-        .then(|| node.named_child(0))
+        .then(|| sole_term(node))
         .flatten();
     embedded_declaration(node, written, false, source, context)
 }

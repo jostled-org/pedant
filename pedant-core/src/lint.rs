@@ -19,6 +19,18 @@ struct ManifestPresence {
     workspace_pointer: Option<Box<str>>,
 }
 
+/// Why one source could not be analyzed.
+#[derive(Debug, thiserror::Error)]
+pub enum AnalyzeError {
+    /// `syn` could not parse the Rust source.
+    #[error("parse error: {0}")]
+    Parse(#[from] syn::Error),
+    /// The semantic workspace read another text of the file than the source
+    /// given: its answers describe that text, not this one.
+    #[error(transparent)]
+    SemanticSourceMismatch(#[from] ir::SemanticSourceMismatch),
+}
+
 /// Failure modes for the lint pipeline (I/O, parse, config).
 #[derive(Debug, thiserror::Error)]
 pub enum LintError {
@@ -28,6 +40,9 @@ pub enum LintError {
     /// `syn` could not parse the Rust source.
     #[error("parse error: {0}")]
     ParseError(#[from] syn::Error),
+    /// The semantic workspace read another text of the file than the source.
+    #[error(transparent)]
+    SemanticSourceMismatch(#[from] ir::SemanticSourceMismatch),
     /// TOML syntax or schema error in a config file.
     #[error("TOML parse error: {0}")]
     TomlParseError(#[from] toml::de::Error),
@@ -69,16 +84,28 @@ pub enum LintError {
     },
 }
 
+impl From<AnalyzeError> for LintError {
+    fn from(error: AnalyzeError) -> Self {
+        match error {
+            AnalyzeError::Parse(parse) => Self::ParseError(parse),
+            AnalyzeError::SemanticSourceMismatch(mismatch) => {
+                Self::SemanticSourceMismatch(mismatch)
+            }
+        }
+    }
+}
+
 /// Full analysis pipeline: parse, extract IR, run style checks, detect capabilities.
 ///
 /// When `semantic` is `Some`, IR facts are enriched with resolved type information
-/// before checks run.
+/// before checks run. Fails with [`AnalyzeError::SemanticSourceMismatch`] when
+/// the semantic workspace loaded another text of the file than `source`.
 pub fn analyze(
     file_path: &str,
     source: &str,
     config: &CheckConfig,
     semantic: Option<&SemanticContext>,
-) -> Result<AnalysisResult, syn::Error> {
+) -> Result<AnalysisResult, AnalyzeError> {
     Ok(analyze_inner(file_path, source, config, semantic, None)?.0)
 }
 
@@ -88,7 +115,7 @@ pub fn analyze_build_script(
     source: &str,
     config: &CheckConfig,
     semantic: Option<&SemanticContext>,
-) -> Result<AnalysisResult, syn::Error> {
+) -> Result<AnalysisResult, AnalyzeError> {
     Ok(analyze_inner(
         file_path,
         source,
@@ -109,7 +136,7 @@ pub fn analyze_with_shape(
     source: &str,
     config: &CheckConfig,
     semantic: Option<&SemanticContext>,
-) -> Result<(AnalysisResult, FileShape), syn::Error> {
+) -> Result<(AnalysisResult, FileShape), AnalyzeError> {
     analyze_inner(file_path, source, config, semantic, None)
 }
 
@@ -119,7 +146,7 @@ pub fn analyze_build_script_with_shape(
     source: &str,
     config: &CheckConfig,
     semantic: Option<&SemanticContext>,
-) -> Result<(AnalysisResult, FileShape), syn::Error> {
+) -> Result<(AnalysisResult, FileShape), AnalyzeError> {
     analyze_inner(
         file_path,
         source,
@@ -135,9 +162,19 @@ fn analyze_inner(
     config: &CheckConfig,
     semantic: Option<&SemanticContext>,
     execution_context: Option<ExecutionContext>,
-) -> Result<(AnalysisResult, FileShape), syn::Error> {
+) -> Result<(AnalysisResult, FileShape), AnalyzeError> {
     let syntax = parse_source(file_path, source)?;
-    let mut ir = ir::extract(file_path, &syntax, semantic);
+    let mut ir = ir::extract(file_path, &syntax);
+    #[cfg(feature = "semantic")]
+    if let Some(context) = semantic {
+        ir::enrich(&mut ir, ir::SemanticInput { context, source })?;
+    }
+    // Without the feature no `SemanticContext` can exist, so there is nothing
+    // to enrich with.
+    #[cfg(not(feature = "semantic"))]
+    {
+        _ = semantic;
+    }
     ir.source_line_count = source.lines().count();
     let violations = check_style(&ir, config).into_boxed_slice();
     let shape = project_shape(&ir, config);
@@ -354,7 +391,7 @@ pub fn analyze_with_build_script(
     config: &CheckConfig,
     semantic: Option<&SemanticContext>,
     build_source: Option<(&str, &str)>,
-) -> Result<AnalysisResult, syn::Error> {
+) -> Result<AnalysisResult, AnalyzeError> {
     let mut result = analyze(file_path, source, config, semantic)?;
 
     let Some((build_path, build_src)) = build_source else {

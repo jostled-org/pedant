@@ -4,6 +4,8 @@
 #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
 mod analysis;
 mod authority;
+#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+mod authority_record;
 mod build;
 mod claim;
 mod count;
@@ -19,6 +21,7 @@ mod go_slices;
 mod graph_budget;
 mod health;
 mod hex;
+mod ignore_rules;
 mod indexer;
 #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
 mod instance;
@@ -88,10 +91,10 @@ pub(crate) use analysis::SliceAnalysis;
 pub(crate) use claim::CursorBinding;
 #[cfg(not(feature = "test-support"))]
 pub(crate) use claim::{PagedQuery, QueryField, RevisionClaim, RevisionClaimInput};
-pub(crate) use discovery::{
-    EXCLUDED_DIRECTORIES, IGNORE_FILES, authority_language, ignore_matcher, recognized,
-};
+pub(crate) use discovery::{EXCLUDED_DIRECTORIES, authority_language, recognized};
 pub(crate) use error::capacity;
 pub(crate) use hex::Hex;
+pub(crate) use ignore_rules::{IgnoreRules, RuleSource, rule_source};
 pub(crate) use path::{CanonicalRoot, normalize};
+pub(crate) use profile::resolves;
 pub(crate) use state::stalled;

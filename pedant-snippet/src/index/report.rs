@@ -286,7 +286,11 @@ impl<'error> Classified<'error> {
             Refusal::PathEscape { path } => Self::at(ErrorCode::PathEscape, path),
             Refusal::SymlinkEscape { path, .. } => Self::at(ErrorCode::SymlinkEscape, path),
             Refusal::PathEncoding { path } => Self::at(ErrorCode::PathEncoding, path),
-            Refusal::SourceRead { path, .. } => Self::at(ErrorCode::SourceRead, path),
+            // A source replaced under its open is a read that failed: the
+            // bytes that arrived are not the file the root holds there.
+            Refusal::SourceRead { path, .. } | Refusal::SourceReplaced { path } => {
+                Self::at(ErrorCode::SourceRead, path)
+            }
             Refusal::SourceEncoding { path, .. } => Self::at(ErrorCode::SourceEncoding, path),
             Refusal::Parser { path, .. } => Self::at(ErrorCode::Parser, path),
             Refusal::LanguageUnavailable { path } => Self::at(ErrorCode::LanguageUnavailable, path),

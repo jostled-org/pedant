@@ -19,10 +19,10 @@ use crate::resolution::go::views::borrowed;
 /// Every report unit [`BOUND_CONTEXTS`] states, one per snapshot package
 /// context.
 const BOUND_UNITS: &[&str] = &[
-    "x#external_test",
-    "x#internal_test",
-    "x#production",
-    "x/util#production",
+    "x#external_test#x",
+    "x#internal_test#x",
+    "x#production#x",
+    "x/util#production#x",
 ];
 
 /// The build-conditioned source of [`BOUND_CONTEXTS`], whose declarations only
@@ -35,19 +35,19 @@ const CONDITIONED_SOURCE: &str = "tuned_linux.go";
 /// A site written inside the conditioned source states the predicate gap too,
 /// whether or not it names a candidate at all.
 const PRODUCTION_REFERENCES: &[&str] = &[
-    "x#production|Import|x/util|app.go:2|resolved|x/util#production::util|",
-    "x#production|Type|string|app.go:4|-||ExternalDefinition",
-    "x#production|Call|Name|app.go:5|resolved|x/util#production::Name|",
-    "x#production|Call|tuned|app.go:5|possible|x#production::tuned|ConditionalCompilation",
-    "x#production|Type|string|tuned_linux.go:2|-||ExternalDefinition,ConditionalCompilation",
+    "x#production#x|Import|x/util|app.go:2|resolved|x/util#production#x::util|",
+    "x#production#x|Type|string|app.go:4|-||ExternalDefinition",
+    "x#production#x|Call|Name|app.go:5|resolved|x/util#production#x::Name|",
+    "x#production#x|Call|tuned|app.go:5|possible|x#production#x::tuned|ConditionalCompilation",
+    "x#production#x|Type|string|tuned_linux.go:2|-||ExternalDefinition,ConditionalCompilation",
 ];
 
 /// The external-test context imports the root package under its declared name,
 /// which differs from the module path's final segment.
 const EXTERNAL_TEST_REFERENCES: &[&str] = &[
-    "x#external_test|Import|x|api_test.go:2|resolved|x#production::app|",
-    "x#external_test|Type|string|api_test.go:4|-||ExternalDefinition",
-    "x#external_test|Call|Run|api_test.go:5|resolved|x#production::Run|",
+    "x#external_test#x|Import|x|api_test.go:2|resolved|x#production#x::app|",
+    "x#external_test#x|Type|string|api_test.go:4|-||ExternalDefinition",
+    "x#external_test#x|Call|Run|api_test.go:5|resolved|x#production#x::Run|",
 ];
 
 /// Every record naming a definition a build predicate governs.
@@ -55,8 +55,8 @@ const EXTERNAL_TEST_REFERENCES: &[&str] = &[
 /// One candidate each, so no answer here is possible because it is ambiguous:
 /// the predicate alone is what keeps it from resolving.
 const CONDITIONAL_EVIDENCE: &[&str] = &[
-    "x#internal_test|Call|tuned|app.go:5|possible|x#internal_test::tuned|ConditionalCompilation",
-    "x#production|Call|tuned|app.go:5|possible|x#production::tuned|ConditionalCompilation",
+    "x#internal_test#x|Call|tuned|app.go:5|possible|x#internal_test#x::tuned|ConditionalCompilation",
+    "x#production#x|Call|tuned|app.go:5|possible|x#production#x::tuned|ConditionalCompilation",
 ];
 
 /// 8.T1 (Invariants 7, 19, 21): every published resolution binds one report
@@ -104,12 +104,12 @@ fn go_project_resolution_validates_every_snapshot_binding_and_kind() {
     }
     assert_go_kind_subset(resolution.report());
     assert_eq!(
-        &*borrowed(&unit_references(&resolution, "x#production")),
+        &*borrowed(&unit_references(&resolution, "x#production#x")),
         PRODUCTION_REFERENCES,
         "an unconditioned call resolves in the same report a conditioned one does not"
     );
     assert_eq!(
-        &*borrowed(&unit_references(&resolution, "x#external_test")),
+        &*borrowed(&unit_references(&resolution, "x#external_test#x")),
         EXTERNAL_TEST_REFERENCES,
         "a default import binds the imported package's declared name"
     );

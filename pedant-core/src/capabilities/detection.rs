@@ -209,11 +209,12 @@ fn detect_string_literals(
         let column = literal.span.column;
         let owner = literal.containing_fn();
 
-        if let Some(&(_, capability)) = STRING_LITERAL_CHECKS
+        if let Some(&(_, capability, project)) = STRING_LITERAL_CHECKS
             .iter()
-            .find(|&&(checker, _)| checker(&literal.value))
+            .find(|&&(checker, _, _)| checker(&literal.value))
         {
-            emitter.emit(capability, line, column, &literal.value, owner);
+            let evidence = project(&literal.value);
+            emitter.emit(capability, line, column, &evidence, owner);
         }
         if KEY_MATERIAL_CHECKS
             .iter()

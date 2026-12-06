@@ -8,23 +8,29 @@
 //! finds anything refuses, and the byte it found never joins the buffer.
 //!
 
-use std::fs::File;
 use std::io::{ErrorKind, Read};
 use std::path::Path;
 
+use pedant_types::{ConfinedOpenError, open_confined};
 use sha2::{Digest, Sha256};
 
 use super::error::{
     CapacityCollection, CapacityOwner, CodeIntelligenceError, capacity, first_excess,
 };
 
-/// Read one file, refusing before its first byte past `ceiling` is retained.
+/// Read one file confined beneath `root`, refusing before its first byte past
+/// `ceiling` is retained.
+///
+/// The open is [`open_confined`]'s, which walks `canonical` one entry at a time
+/// from held directory handles, so the handle is the file the root holds there:
+/// a directory on that path swapped for a link after it was resolved would
+/// otherwise hand this read a file the root never held.
 pub(crate) fn bounded(
+    root: &Path,
     canonical: &Path,
-    path: &str,
-    ceiling: u64,
+    (path, ceiling): (&str, u64),
 ) -> Result<Vec<u8>, CodeIntelligenceError> {
-    let mut file = File::open(canonical).map_err(|source| unreadable(path, &source))?;
+    let mut file = open_confined(root, canonical).map_err(|error| refused(path, error))?;
     // The open handle's metadata is only a capacity hint. The probe below is
     // the admission decision, including when the file changes during the read.
     let stated = file.metadata().map_or(0, |stat| stat.len().min(ceiling));
@@ -91,6 +97,20 @@ pub(crate) fn digest(bytes: &[u8]) -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(bytes);
     hasher.finalize().into()
+}
+
+/// One refused confined open as this crate's own refusal names it.
+fn refused(path: &str, error: ConfinedOpenError) -> CodeIntelligenceError {
+    match error {
+        ConfinedOpenError::Unreadable(source) => unreadable(path, &source),
+        ConfinedOpenError::Escaped { landing } => CodeIntelligenceError::SymlinkEscape {
+            path: Box::from(path),
+            landing: Box::from(landing.to_string_lossy()),
+        },
+        ConfinedOpenError::Replaced => CodeIntelligenceError::SourceReplaced {
+            path: Box::from(path),
+        },
+    }
 }
 
 /// One I/O failure as this crate's own refusal names it.

@@ -4,7 +4,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::error::RustProjectError;
-use crate::resolution::path_normalization::RelativePathError;
+use crate::resolution::confinement::absent_or_dangling;
+use crate::resolution::path_normalization::{RelativePathError, lexically_inside};
 use crate::resolution::paths::RootError;
 
 pub(super) use crate::resolution::paths::path_text;
@@ -28,11 +29,29 @@ pub(super) fn relative_text(root: &Path, path: &Path) -> Result<Box<str>, RustPr
         .map_err(|error| unrelative(error, root, path))
 }
 
-/// The same normalized text, shared rather than copied, for the paths a
-/// manifest identity and a target entry are both named by.
+/// The same normalized text, shared rather than copied, for the canonical
+/// path a manifest identity is named by. A target entry, which a manifest may
+/// spell with `..`, asks [`declared_relative`].
 pub(super) fn relative_shared(root: &Path, path: &Path) -> Result<Arc<str>, RustProjectError> {
     crate::resolution::path_normalization::relative_shared(root, path)
         .map_err(|error| unrelative(error, root, path))
+}
+
+/// The shared spelling of a path a manifest declares, refused when it climbs
+/// out of the root.
+///
+/// The rendering keeps `..` segments, so `repo/../outside.rs` would render as
+/// `../outside.rs`, a spelling no repository-relative reader can resolve
+/// inside the root. A declared path that leaves the root is refused as out of
+/// root instead.
+pub(super) fn declared_relative(root: &Path, path: &Path) -> Result<Arc<str>, RustProjectError> {
+    match lexically_inside(root, path) {
+        true => relative_shared(root, path),
+        false => Err(RustProjectError::OutOfRoot {
+            path: path_text(path),
+            root: path_text(root),
+        }),
+    }
 }
 
 /// Why one path has no repository-relative spelling, in this loader's words.
@@ -75,15 +94,21 @@ pub(super) fn read_directory(path: &Path) -> Result<Box<[std::fs::DirEntry]>, Ru
 ///
 /// A directory that holds no `Cargo.toml` is absence. Every other read failure —
 /// a denied permission, a symlink loop, a dangling link — is reported, so a
-/// declared member cannot drop out of a load unseen.
+/// declared member cannot drop out of a load unseen. What counts as a dangling
+/// link is [`absent_or_dangling`]'s answer, the one every confined read takes.
 pub(super) fn canonical_manifest(directory: &Path) -> Result<Option<PathBuf>, RustProjectError> {
     let manifest = directory.join("Cargo.toml");
+    let unreadable = |source| RustProjectError::ManifestRead {
+        path: path_text(&manifest),
+        source,
+    };
     match std::fs::canonicalize(&manifest) {
         Ok(canonical) => Ok(canonical.is_file().then_some(canonical)),
-        Err(source) if source.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(source) => Err(RustProjectError::ManifestRead {
-            path: path_text(&manifest),
-            source,
-        }),
+        Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
+            absent_or_dangling(&manifest)
+                .map(|()| None)
+                .map_err(unreadable)
+        }
+        Err(source) => Err(unreadable(source)),
     }
 }

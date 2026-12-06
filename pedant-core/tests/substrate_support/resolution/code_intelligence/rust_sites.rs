@@ -206,7 +206,7 @@ fn rust_declaration_extents_keep_spanned_parity_without_spanning_items() {
     let mut spanned = SpannedDeclarations::default();
     spanned.visit_file(&syntax);
     let tracked = spanned.rows();
-    let retained: Box<[IrRange]> = extract(PATH, &syntax, None)
+    let retained: Box<[IrRange]> = extract(PATH, &syntax)
         .structure_sites
         .iter()
         .map(|site| site.range)
@@ -303,7 +303,7 @@ impl<'ast> Visit<'ast> for SpannedDeclarations {
 /// The IR of [`SOURCE`].
 fn extracted() -> FileIr {
     let syntax = syn::parse_file(SOURCE).expect("the fixture parses");
-    extract(PATH, &syntax, None)
+    extract(PATH, &syntax)
 }
 
 /// Every declaration is retained once, in source order, owned by the nearest

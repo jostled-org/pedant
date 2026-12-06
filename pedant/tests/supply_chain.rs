@@ -8,6 +8,9 @@
 #[path = "package_support/process_guard.rs"]
 mod process_guard;
 
+#[path = "package_support/pedant_run.rs"]
+mod pedant_run;
+
 #[path = "supply_chain_support/fake_cargo.rs"]
 mod fake_cargo;
 
@@ -47,6 +50,16 @@ mod baseline_cases;
 
 #[path = "supply_chain_support/inline_path_cases.rs"]
 mod inline_path_cases;
+
+/// What verify leaves on the runner when it publishes to `$GITHUB_OUTPUT`.
+/// Same `#[path]` reason as the modules above.
+#[path = "supply_chain_support/github_output_cases.rs"]
+mod github_output_cases;
+
+/// Which prior baseline an upgrade is compared against. Same `#[path]`
+/// reason as the modules above.
+#[path = "supply_chain_support/prior_baseline_cases.rs"]
+mod prior_baseline_cases;
 
 /// Journeys through the real Cargo. Same `#[path]` reason.
 #[path = "supply_chain_support/real_cargo_cases.rs"]

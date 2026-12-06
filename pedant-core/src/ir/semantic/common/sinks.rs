@@ -1,5 +1,6 @@
 //! Capability-sink classification.
 
+use super::file::resolve_call_to_function;
 use super::prelude::*;
 
 // ---------------------------------------------------------------------------
@@ -81,4 +82,54 @@ pub(super) fn module_def_module(
         ra_ap_hir::ModuleDef::Trait(t) => Some(t.module(db)),
         _ => None,
     }
+}
+
+/// The capability module the call `node` resolves into, for a call or a
+/// method call; `None` for any other node.
+pub(in crate::ir::semantic) fn call_capability(
+    sema: &Semantics<'_, RootDatabase>,
+    db: &RootDatabase,
+    node: &SyntaxNode,
+) -> Option<Capability> {
+    match node.kind() {
+        SyntaxKind::METHOD_CALL_EXPR => {
+            let call = ast::MethodCallExpr::cast(node.clone())?;
+            classify_function_as_sink(sema.resolve_method_call(&call)?, db)
+        }
+        SyntaxKind::CALL_EXPR => {
+            path_call_capability(sema, db, &ast::CallExpr::cast(node.clone())?)
+        }
+        _ => None,
+    }
+}
+
+/// The capability module a path call resolves into: by its function, or by
+/// its qualifier's type when the path names no function rust-analyzer can
+/// resolve (`TcpStream::connect`).
+fn path_call_capability(
+    sema: &Semantics<'_, RootDatabase>,
+    db: &RootDatabase,
+    call: &ast::CallExpr,
+) -> Option<Capability> {
+    match resolve_call_to_function(sema, call) {
+        Some(func) => classify_function_as_sink(func, db),
+        None => classify_qualified_call_by_type(sema, call, db),
+    }
+}
+
+/// Whether a value of type `ty` is network state rather than data: a type a
+/// network module defines (a stream, a socket, an address), behind any
+/// references, or such a type as a direct type argument (`io::Result<TcpStream>`).
+pub(in crate::ir::semantic) fn is_network_state(
+    ty: &ra_ap_hir::Type<'_>,
+    db: &RootDatabase,
+) -> bool {
+    let ty = ty.strip_references();
+    std::iter::once(ty.clone())
+        .chain(
+            ty.type_arguments()
+                .map(|argument| argument.strip_references()),
+        )
+        .filter_map(|it| it.as_adt())
+        .any(|adt| match_sink_in_module(adt.module(db), db) == Some(Capability::Network))
 }

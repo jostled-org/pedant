@@ -12,11 +12,11 @@
 //! stating the type it does prove.
 
 use pedant_syntax::go::{
-    GoBindingFact, GoDeclarationFact, GoDeclarationKind, GoFileFacts, GoInitializerForm,
-    GoSignatureRole, GoSignatureTermFact,
+    GoBindingFact, GoDeclarationFact, GoDeclarationKind, GoFactLimits, GoFileFacts,
+    GoInitializerForm, GoSignatureRole, GoSignatureTermFact,
 };
 
-use crate::go_fact_source::complete_facts;
+use crate::go_fact_source::{complete_facts, facts};
 
 /// What every bound name's initializer states, in binding order.
 ///
@@ -362,4 +362,54 @@ fn embedded_type_row(declared: &GoDeclarationFact<'_>) -> String {
         declared.embedded_name().unwrap_or("-"),
         declared.embedded_pointer()
     )
+}
+
+/// Interfaces that write a type set beside ones that only embed or declare.
+/// Every element of a union is a term, so `int | string` is a type set even
+/// though each of its terms is a bare name.
+const TYPE_SET_SOURCE: &str = "package sets\n\
+\n\
+type Plain interface { int | string }\n\
+type Approximate interface { ~int | float64 }\n\
+type Commented interface { int /* a term */ | string }\n\
+type Later interface { int | string | ~bool }\n\
+type Qualified interface { io.Reader | io.Writer }\n\
+type Embeds interface { io.Reader }\n\
+type Declares interface { Close() error }\n";
+
+/// Whether each interface writes a type set, and the embedded fields stated.
+const TYPE_SET_ROWS: &[&str] = &[
+    "Plain|Interface|true",
+    "Approximate|Interface|true",
+    "Commented|Interface|true",
+    "Later|Interface|true",
+    "Qualified|Interface|true",
+    "Embeds|Interface|false",
+    "Reader|EmbeddedField|false",
+    "Declares|Interface|false",
+    "Close|InterfaceMethod|false",
+];
+
+/// A union states a type set whatever form its first term takes, and none of
+/// its terms is an embedded interface.
+#[test]
+fn go_union_of_plain_type_names_states_general_terms() {
+    let facts = facts(TYPE_SET_SOURCE, GoFactLimits::UNBOUNDED).expect("an unbounded inventory");
+    let stated: Box<[String]> = facts
+        .declarations()
+        .iter()
+        .map(|declared| {
+            format!(
+                "{}|{:?}|{}",
+                declared.name(),
+                declared.kind(),
+                declared.states_general_terms()
+            )
+        })
+        .collect();
+    let borrowed: Box<[&str]> = stated.iter().map(String::as_str).collect();
+    assert_eq!(
+        &*borrowed, TYPE_SET_ROWS,
+        "a union is a type set, and a bare term in it is no embedded interface"
+    );
 }

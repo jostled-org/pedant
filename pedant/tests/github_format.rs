@@ -1,6 +1,13 @@
 use std::fs;
 
-mod common;
+#[path = "package_support/process_guard.rs"]
+mod process_guard;
+
+#[path = "package_support/pedant_run.rs"]
+mod pedant_run;
+
+#[path = "package_support/subcommand.rs"]
+mod subcommand;
 
 /// Source with a depth-3 nest, which trips `max-depth` at `-d 2`.
 const NESTED: &str = concat!(
@@ -26,12 +33,12 @@ fn test_check_github_format_emits_error_annotation() {
     let path = dir.path().join("nested.rs");
     fs::write(&path, NESTED).unwrap();
 
-    let output = common::run_subcommand(
+    let output = subcommand::run_subcommand(
         "check",
         &["-d", "2", "-f", "github", path.to_str().unwrap()],
         None,
     );
-    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stdout = output.stdout.to_string();
 
     assert!(
         stdout.contains("::error "),
@@ -59,7 +66,7 @@ fn test_check_github_format_uses_warning_for_warn_severity() {
 
     // The file clears the warn ceiling but not the 1000-line deny default,
     // so `large-source-file` reports at Warn.
-    let output = common::run_subcommand(
+    let output = subcommand::run_subcommand(
         "check",
         &[
             "--warn-source-file-lines",
@@ -70,7 +77,7 @@ fn test_check_github_format_uses_warning_for_warn_severity() {
         ],
         None,
     );
-    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stdout = output.stdout.to_string();
 
     assert!(
         stdout.contains("::warning "),
@@ -84,9 +91,8 @@ fn test_check_github_format_uses_warning_for_warn_severity() {
         !stdout.contains("::error "),
         "Warn severity must not emit ::error, got:\n{stdout}"
     );
-    assert_eq!(
-        output.status.code(),
-        Some(0),
+    assert!(
+        output.success(),
         "Warn severity must not fail the run, got:\n{stdout}"
     );
 }
@@ -100,12 +106,12 @@ fn test_check_github_format_escapes_property_separators() {
     let path = nested_dir.join("nested.rs");
     fs::write(&path, NESTED).unwrap();
 
-    let output = common::run_subcommand(
+    let output = subcommand::run_subcommand(
         "check",
         &["-d", "2", "-f", "github", path.to_str().unwrap()],
         None,
     );
-    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stdout = output.stdout.to_string();
 
     assert!(
         stdout.contains("od%2Cd"),
@@ -123,18 +129,18 @@ fn test_check_github_format_clean_file_emits_nothing() {
     let path = dir.path().join("clean.rs");
     fs::write(&path, CLEAN).unwrap();
 
-    let output = common::run_subcommand(
+    let output = subcommand::run_subcommand(
         "check",
         &["-d", "2", "-f", "github", path.to_str().unwrap()],
         None,
     );
-    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stdout = output.stdout.to_string();
 
     assert!(
         stdout.trim().is_empty(),
         "expected no annotations and no summary, got:\n{stdout}"
     );
-    assert_eq!(output.status.code(), Some(0));
+    assert!(output.success(), "{}", output.transcript());
 }
 
 #[test]
@@ -143,14 +149,14 @@ fn test_check_github_format_preserves_deny_exit_code() {
     let path = dir.path().join("nested.rs");
     fs::write(&path, NESTED).unwrap();
 
-    let output = common::run_subcommand(
+    let output = subcommand::run_subcommand(
         "check",
         &["-d", "2", "-f", "github", path.to_str().unwrap()],
         None,
     );
 
     assert_eq!(
-        output.status.code(),
+        output.code(),
         Some(1),
         "github format must not change the deny exit code"
     );
@@ -182,8 +188,8 @@ fn test_gate_github_format_emits_error_annotation() {
     let lib_path = dir.path().join("src/lib.rs");
 
     let output =
-        common::run_subcommand("gate", &["-f", "github", lib_path.to_str().unwrap()], None);
-    let stdout = String::from_utf8_lossy(&output.stdout);
+        subcommand::run_subcommand("gate", &["-f", "github", lib_path.to_str().unwrap()], None);
+    let stdout = output.stdout.to_string();
 
     assert!(
         stdout.contains("::error "),
@@ -194,7 +200,7 @@ fn test_gate_github_format_emits_error_annotation() {
         "expected the rule name as annotation title, got:\n{stdout}"
     );
     assert_eq!(
-        output.status.code(),
+        output.code(),
         Some(1),
         "github format must not change the gate deny exit code"
     );
@@ -207,8 +213,8 @@ fn test_gate_github_format_uses_warning_for_warn_severity() {
     let lib_path = dir.path().join("src/lib.rs");
 
     let output =
-        common::run_subcommand("gate", &["-f", "github", lib_path.to_str().unwrap()], None);
-    let stdout = String::from_utf8_lossy(&output.stdout);
+        subcommand::run_subcommand("gate", &["-f", "github", lib_path.to_str().unwrap()], None);
+    let stdout = output.stdout.to_string();
 
     // build-script-exec is a warn-severity rule and fires on this crate.
     assert!(
@@ -230,12 +236,12 @@ fn test_gate_github_format_clean_crate_emits_nothing() {
     let lib_path = dir.path().join("src/lib.rs");
 
     let output =
-        common::run_subcommand("gate", &["-f", "github", lib_path.to_str().unwrap()], None);
-    let stdout = String::from_utf8_lossy(&output.stdout);
+        subcommand::run_subcommand("gate", &["-f", "github", lib_path.to_str().unwrap()], None);
+    let stdout = output.stdout.to_string();
 
     assert!(
         stdout.trim().is_empty(),
         "expected no annotations for a clean crate, got:\n{stdout}"
     );
-    assert_eq!(output.status.code(), Some(0));
+    assert!(output.success(), "{}", output.transcript());
 }

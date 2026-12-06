@@ -29,12 +29,21 @@ use super::error::GoResolutionError;
 
 /// The stable key one snapshot package context is identified by across reports.
 ///
-/// The import path names the directory and the context names which of the three
+/// The import path names the package and the context names which of the three
 /// builds compiles it, which is exactly what makes two units of one directory
-/// different. The module path is not in it, because an import path already
-/// opens with the module path that owns it.
+/// different. The module path closes the key, because an import path does not
+/// name one directory: module `example.com/a` provides `example.com/a/b`
+/// through its `b` directory, and module `example.com/a/b` provides it through
+/// its root. Go accepts both until a source imports that path, so both units
+/// are keyed apart and the import states the ambiguity. The module path comes
+/// last, so units of distinct import paths sort as their import paths do.
 pub(super) fn unit_key(unit: &GoResolutionUnit) -> Arc<str> {
-    Arc::from(format!("{}#{}", unit.import_path(), unit.context().token()))
+    Arc::from(format!(
+        "{}#{}#{}",
+        unit.import_path(),
+        unit.context().token(),
+        unit.module_path()
+    ))
 }
 
 /// What one report-local unit identifier binds to in the snapshot.

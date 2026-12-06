@@ -126,9 +126,14 @@ readonly PRODUCT_EDGES=(
 #
 # The two ECMAScript rows are forward-declared. The `typescript-graph-extraction`
 # specification extends this same index with ECMAScript project slices, and this
-# plan states that no profile it ships selects that resolution. Naming the
-# features now means the row that would first enable one arrives red rather than
-# silently widening a closure nobody re-read.
+# plan states that no profile it ships selects that resolution. The rows use the
+# names that specification gives the two default-off features:
+# `pedant-core/ecmascript-resolution`, and `pedant-graph/ecmascript`, which
+# selects it. Neither manifest declares its feature yet, and Cargo resolves no
+# undeclared feature, so a row with any other spelling could never match and
+# would stay dead after the features land. Naming them now means the row that
+# would first enable one arrives red rather than silently widening a closure
+# nobody re-read.
 #
 # The four `tokio` rows and `tempfile` are the completed product's own risk.
 # The binary selects `rt` and `time` for the stdio server's shutdown path, and
@@ -138,17 +143,27 @@ readonly PRODUCT_EDGES=(
 # creating files, admitted into no production profile. All five are universal
 # because the claim is: there is no profile of a read-only navigator in which a
 # process spawner is correct.
+#
+# `rustix` is the same claim for the one system-call crate in the closure.
+# `pedant-types` reaches it on Unix for the confined open, which walks a path
+# with `openat` and `readlinkat`, and that needs `fs` and nothing else. Its
+# `net`, `process`, `runtime`, and `pipe` features are each one list entry
+# away, and `runtime` is a raw `execve`; stating the exact set refuses every one
+# of them, including the ones a later release adds. The row also requires the
+# package, so it holds only where `cargo tree` reads a Unix host, which every
+# runner of this script is.
 readonly UNIVERSAL_FORBIDS=(
     no-feature:tokio/process
     no-feature:tokio/net
     no-feature:tokio/fs
     no-feature:tokio/signal
+    "only-features:rustix/alloc,fs,std"
     absent:tempfile
     no-feature:pedant-core/checks
     no-feature:pedant-core/semantic
     no-feature:pedant-core/resolution-test-support
     no-feature:pedant-core/ecmascript-resolution
-    no-feature:pedant-graph/typescript
+    no-feature:pedant-graph/ecmascript
     no-prefix:ra_ap_
     absent:line-index
     absent:reqwest

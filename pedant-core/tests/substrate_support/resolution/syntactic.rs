@@ -28,8 +28,8 @@ use crate::resolution::syntactic_expectations::{
 #[cfg(feature = "resolution-test-support")]
 use crate::resolution::syntactic_fixtures::RESOLUTION_CORPUS as PROBED_CORPUS;
 use crate::resolution::syntactic_fixtures::{
-    CONDITION_OWNERS, IMPORT_SHAPES, MISSING_SOURCE, NON_ASCII_CRLF, RENAMED_PACKAGE,
-    RESOLUTION_CORPUS, SHARED_SOURCE,
+    CONDITION_OWNERS, IMPORT_SHAPES, LATER_KEYWORD_SEGMENTS, MISSING_SOURCE, NON_ASCII_CRLF,
+    RENAMED_PACKAGE, RESOLUTION_CORPUS, SHARED_SOURCE,
 };
 #[cfg(feature = "resolution-test-support")]
 use crate::resolution::syntactic_probe::{
@@ -302,6 +302,56 @@ fn syntactic_inventory_preserves_import_shape_scope_and_occurrence_identity() {
         render_records(report),
         IMPORT_RECORDS,
         "every import shape resolves to the definition it binds"
+    );
+}
+
+/// `super` and `self` are path keywords in any leading position, not only the
+/// first: `super::super::x` climbs two modules.
+#[test]
+fn syntactic_resolution_reads_super_and_self_after_the_first_segment() {
+    let tmp = fixture::build_repository(LATER_KEYWORD_SEGMENTS, false);
+    let resolution = resolve_library(&tmp);
+    let report = resolution.report();
+    let records: Vec<String> = [
+        ("super::super::facts::fact", 7),
+        ("self::super::sibling", 8),
+        ("super::sibling", 9),
+    ]
+    .into_iter()
+    .map(|(text, line)| record_for(report, text, line))
+    .collect();
+    assert_eq!(
+        records,
+        [
+            "super::super::facts::fact@src/lib.rs:7:12-7:37|Resolved:fact|",
+            "self::super::sibling@src/lib.rs:8:12-8:32|Resolved:sibling|",
+            "super::sibling@src/lib.rs:9:12-9:26|Resolved:sibling|",
+        ],
+        "each keyword climbs the module tree one level, wherever it is written"
+    );
+    let boundaries: Vec<String> = [
+        ("crate::outer::inner::self", 17),
+        ("crate::facts::self", 18),
+        ("inner::reach", 21),
+        ("known::fact", 22),
+        ("super::super::fact", 23),
+        ("facts::super::fact", 24),
+    ]
+    .into_iter()
+    .map(|(text, line)| record_for(report, text, line))
+    .collect();
+    assert_eq!(
+        boundaries,
+        [
+            "crate::outer::inner::self@src/lib.rs:17:4-17:36|Resolved:inner|",
+            "crate::facts::self@src/lib.rs:18:4-18:38|Resolved:facts|",
+            "inner::reach@src/lib.rs:21:8-21:20|Resolved:reach|",
+            "known::fact@src/lib.rs:22:8-22:19|Resolved:fact|",
+            "super::super::fact@src/lib.rs:23:8-23:26||ExternalDefinition",
+            "facts::super::fact@src/lib.rs:24:8-24:26||MissingDefinition",
+        ],
+        "a braced `self` imports its prefix; a run past the root leaves the \
+         corpus; a `super` after a name is no keyword"
     );
 }
 

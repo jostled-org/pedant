@@ -333,3 +333,43 @@ pub const MISSING_SOURCE: &[FixtureFile] = &[
         "// héllo wörld\r\npub fn caller() {}\r\n",
     ),
 ];
+
+/// Paths that name `super` and `self` after their first segment. Line 9 is the
+/// control: the same target reached with the keyword in first position.
+pub const LATER_KEYWORD_SEGMENTS: &[FixtureFile] = &[
+    (
+        "repo/Cargo.toml",
+        "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    ),
+    (
+        "repo/src/lib.rs",
+        r#"pub mod facts {
+    pub fn fact() {}
+}
+
+pub mod outer {
+    pub mod inner {
+        pub fn reach() {
+            super::super::facts::fact();
+            self::super::sibling();
+            super::sibling();
+        }
+    }
+
+    pub fn sibling() {}
+}
+
+pub mod user {
+    use crate::outer::inner::{self};
+    use crate::facts::{self as known};
+
+    pub fn call() {
+        inner::reach();
+        known::fact();
+        super::super::fact();
+        facts::super::fact();
+    }
+}
+"#,
+    ),
+];

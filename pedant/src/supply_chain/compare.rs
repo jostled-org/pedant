@@ -1,7 +1,7 @@
-use std::ffi::OsStr;
 use std::path::Path;
 
 use pedant_types::{AttestationContent, CapabilityDiff};
+use semver::Version;
 
 use super::attestation::CrateAttestation;
 use super::baseline::{ECOSYSTEM, baseline_file_path, best_prior_baseline, load_baseline};
@@ -45,12 +45,12 @@ fn compare_new_or_upgraded_dependency(
     current: &CrateAttestation,
 ) -> Result<Vec<ReportFinding>, SupplyChainError> {
     let baseline_dir = baseline_root.join(ECOSYSTEM).join(current.name.as_ref());
-    let Some(prior_path) = best_prior_baseline(&baseline_dir, &current.version)? else {
+    let Some(prior_baseline) = best_prior_baseline(&baseline_dir, &current.version)? else {
         return Ok(new_dependency_findings(current));
     };
 
-    let prior = load_baseline(&prior_path)?;
-    let prior_version = version_from_path(&prior_path);
+    let prior = load_baseline(&prior_baseline.path)?;
+    let prior_version = &prior_baseline.version;
     if let Some(finding) = incomplete_analysis_finding(&prior, current, prior_version) {
         return Ok(vec![finding]);
     }
@@ -83,7 +83,7 @@ fn new_dependency_findings(current: &CrateAttestation) -> Vec<ReportFinding> {
 fn new_capability_findings(
     prior: &AttestationContent,
     current: &CrateAttestation,
-    prior_version: &str,
+    prior_version: &Version,
 ) -> Vec<ReportFinding> {
     let diff = CapabilityDiff::compute(&prior.profile, &current.content.profile);
     match diff.new_capabilities.is_empty() {
@@ -103,7 +103,7 @@ fn new_capability_findings(
 fn incomplete_analysis_finding(
     prior: &AttestationContent,
     current: &CrateAttestation,
-    prior_version: &str,
+    prior_version: &Version,
 ) -> Option<ReportFinding> {
     match attestation_is_complete(prior) && attestation_is_complete(&current.content) {
         true => None,
@@ -128,12 +128,11 @@ fn finding(level: FindingLevel, current: &CrateAttestation, detail: String) -> R
     }
 }
 
-fn version_from_path(path: &Path) -> &str {
-    path.file_stem()
-        .and_then(OsStr::to_str)
-        .unwrap_or("unknown")
-}
-
+/// The first 16 characters of a hex digest, or the whole text when it is
+/// shorter.
 fn prefix16(hash: &str) -> &str {
-    &hash[..hash.len().min(16)]
+    match hash.get(..16) {
+        Some(prefix) => prefix,
+        None => hash,
+    }
 }

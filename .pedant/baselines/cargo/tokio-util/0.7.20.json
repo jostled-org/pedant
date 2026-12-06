@@ -4,7 +4,7 @@
   "crate_name": "tokio-util",
   "crate_version": "0.7.20",
   "analysis_tier": "syntactic",
-  "timestamp": 1792725615,
+  "timestamp": 1796592909,
   "analysis_completeness": {
     "analyzed_files": 22,
     "skipped_files": 0

@@ -4,7 +4,7 @@
   "crate_name": "wasm-bindgen-macro",
   "crate_version": "0.2.130",
   "analysis_tier": "syntactic",
-  "timestamp": 1796506519,
+  "timestamp": 1796592914,
   "analysis_completeness": {
     "analyzed_files": 1,
     "skipped_files": 0

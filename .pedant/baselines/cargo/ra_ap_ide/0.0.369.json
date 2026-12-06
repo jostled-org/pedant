@@ -4,7 +4,7 @@
   "crate_name": "ra_ap_ide",
   "crate_version": "0.0.369",
   "analysis_tier": "syntactic",
-  "timestamp": 1796506495,
+  "timestamp": 1796592890,
   "analysis_completeness": {
     "analyzed_files": 77,
     "skipped_files": 0
@@ -278,6 +278,26 @@
           "file": "./src/expand_macro.rs",
           "line": 263,
           "column": 16
+        },
+        "evidence": "std::process::Stdio::piped",
+        "origin": "import"
+      },
+      {
+        "capability": "process_exec",
+        "location": {
+          "file": "./src/expand_macro.rs",
+          "line": 264,
+          "column": 17
+        },
+        "evidence": "std::process::Stdio::piped",
+        "origin": "import"
+      },
+      {
+        "capability": "process_exec",
+        "location": {
+          "file": "./src/expand_macro.rs",
+          "line": 265,
+          "column": 17
         },
         "evidence": "std::process::Stdio::piped",
         "origin": "import"

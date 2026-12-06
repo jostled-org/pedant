@@ -42,10 +42,15 @@ impl Scan {
 }
 
 /// Expand `members` minus `exclude` into sorted, deduplicated member
-/// directories that hold a `Cargo.toml`.
+/// directories.
+///
+/// Whether a directory holds a manifest is not asked here: the caller resolves
+/// each one through `canonical_manifest`, which tells a directory with no
+/// `Cargo.toml` from one whose `Cargo.toml` cannot be resolved, so the second
+/// is reported instead of dropping the member.
 pub(super) fn member_directories(
     workspace_root: &Path,
-    patterns: (&[Box<str>], &[Box<str>]),
+    patterns: (&[&str], &[&str]),
     limits: ResolutionLimits,
 ) -> Result<Box<[PathBuf]>, RustProjectError> {
     let (members, exclude) = patterns;
@@ -53,7 +58,6 @@ pub(super) fn member_directories(
     let excluded = expand_patterns(workspace_root, exclude, &mut scan)?;
     let mut dirs: Vec<PathBuf> = expand_patterns(workspace_root, members, &mut scan)?
         .into_iter()
-        .filter(|path| path.join("Cargo.toml").is_file())
         .filter(|path| !is_excluded(path, &excluded))
         .collect();
     dirs.sort();
@@ -68,7 +72,7 @@ fn is_excluded(path: &Path, excluded: &[PathBuf]) -> bool {
 
 fn expand_patterns(
     workspace_root: &Path,
-    patterns: &[Box<str>],
+    patterns: &[&str],
     scan: &mut Scan,
 ) -> Result<Vec<PathBuf>, RustProjectError> {
     let mut expanded: Vec<PathBuf> = Vec::new();

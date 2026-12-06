@@ -14,7 +14,7 @@ use crate::resolution::go::source::GoSource;
 use crate::resolution::go::unit::{GoPackageContext, GoResolutionUnit};
 
 use super::error::GoResolutionError;
-use super::imports::FileImports;
+use super::imports::{FileImports, Provided};
 
 /// One source of one package context, joined to everything a stage reads it
 /// through.
@@ -36,11 +36,14 @@ pub(super) struct UnitSource<'a> {
 /// One snapshot, indexed by the keys resolution joins on.
 pub(super) struct Corpus<'a> {
     snapshot: &'a GoResolutionSnapshot,
-    /// Import path to the unit that compiles the package's production context.
+    /// Import path to every unit that compiles a production context under it.
     ///
     /// Production alone, because an import names the package a build compiles,
-    /// and a test context is never what another package imports.
-    packages: BTreeMap<&'a str, usize>,
+    /// and a test context is never what another package imports. Several units
+    /// for one path is a real shape — two modules can each provide it — and Go
+    /// accepts it until a source imports that path, so every provider is kept
+    /// and the import is what states the ambiguity.
+    packages: BTreeMap<&'a str, Provided>,
     sources: BTreeMap<&'a str, &'a GoSource>,
     /// One import table per stored source, read once for every stage that
     /// joins on one. Every input it needs is here, and three passes over one
@@ -53,13 +56,7 @@ impl<'a> Corpus<'a> {
     pub(super) fn of(snapshot: &'a GoResolutionSnapshot) -> Self {
         let mut corpus = Self {
             snapshot,
-            packages: snapshot
-                .units()
-                .iter()
-                .enumerate()
-                .filter(|(_, unit)| unit.context() == GoPackageContext::Production)
-                .map(|(index, unit)| (unit.import_path(), index))
-                .collect(),
+            packages: providers(snapshot.units()),
             sources: snapshot
                 .sources()
                 .iter()
@@ -81,10 +78,12 @@ impl<'a> Corpus<'a> {
         self.snapshot.units().get(index)
     }
 
-    /// The unit compiling the package one import path names, when the snapshot
-    /// holds it.
-    pub(super) fn package(&self, import_path: &str) -> Option<usize> {
-        self.packages.get(import_path).copied()
+    /// Every unit compiling the package one import path names.
+    pub(super) fn package(&self, import_path: &str) -> Provided {
+        match self.packages.get(import_path) {
+            Some(provided) => provided.clone(),
+            None => Provided::Outside,
+        }
     }
 
     /// Every source one package context instantiates, in the order it names
@@ -127,6 +126,20 @@ impl<'a> Corpus<'a> {
             imports,
         })
     }
+}
+
+/// Every production unit, grouped under the import path it compiles.
+fn providers(units: &[GoResolutionUnit]) -> BTreeMap<&str, Provided> {
+    let mut grouped: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    units
+        .iter()
+        .enumerate()
+        .filter(|(_, unit)| unit.context() == GoPackageContext::Production)
+        .for_each(|(index, unit)| grouped.entry(unit.import_path()).or_default().push(index));
+    grouped
+        .into_iter()
+        .map(|(path, held)| (path, Provided::of(held)))
+        .collect()
 }
 
 /// One import table per stored source, built once against the package table.

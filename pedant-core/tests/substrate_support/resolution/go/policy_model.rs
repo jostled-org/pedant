@@ -141,6 +141,7 @@ pub const ERROR_OWNERS: &[ErrorOwner] = &[
             "NonUtf8Path",
             "PathRead",
             "ManifestRead",
+            "ManifestReplaced",
             "ManifestParse",
             "MissingModuleDeclaration",
             "DuplicateRequirement",

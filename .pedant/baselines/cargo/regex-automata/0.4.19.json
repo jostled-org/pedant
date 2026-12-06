@@ -4,7 +4,7 @@
   "crate_name": "regex-automata",
   "crate_version": "0.4.19",
   "analysis_tier": "syntactic",
-  "timestamp": 1796506502,
+  "timestamp": 1796592898,
   "analysis_completeness": {
     "analyzed_files": 72,
     "skipped_files": 0

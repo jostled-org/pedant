@@ -320,3 +320,56 @@ pub const MIXED_SOURCES: &[&str] = &[
     "web/app.js",
     "web/app.ts",
 ];
+
+/// A repository that holds a second repository, each with its own ignore rules.
+///
+/// The outer `.gitignore` excludes every Python source and the outer
+/// `.git/info/exclude` excludes every Bash one. Git applies neither inside
+/// `nested`, which holds its own `.git` and whose own `.gitignore` excludes
+/// only `skipped.py`.
+pub const NESTED_REPOSITORY: &[(&str, &str)] = &[
+    (".gitignore", "*.py\n"),
+    (".git/info/exclude", "*.sh\n"),
+    ("top.py", PYTHON_TOOL),
+    ("top.sh", BASH_TOOL),
+    ("nested/.git/HEAD", "ref: refs/heads/main\n"),
+    ("nested/.gitignore", "skipped.py\n"),
+    ("nested/inner.py", PYTHON_TOOL),
+    ("nested/inner.sh", BASH_TOOL),
+    ("nested/skipped.py", PYTHON_TOOL),
+];
+
+/// Every source path [`NESTED_REPOSITORY`] admits: the nested repository's
+/// sources that its own rules keep.
+pub const NESTED_SOURCES: &[&str] = &["nested/inner.py", "nested/inner.sh"];
+
+/// A tree that is not a checkout, holding one that is, under every rule source.
+///
+/// The root holds no `.git`, and its `.gitignore` still applies to it, so
+/// `top.py` and `plain/inner.py` are excluded. Its `.ignore` reaches every
+/// directory beneath it, the linked checkout included, so `linked/inner.sh` is
+/// excluded too. That `.ignore` also whitelists `kept.py` over the
+/// `.gitignore` that excludes it, because a `.ignore` rule takes precedence.
+/// It whitelists `build/kept.py` as well, and that whitelist cannot reach into
+/// `build/`, which the `.gitignore` excludes and the walk never enters.
+///
+/// `linked` is a checkout whose `.git` is a file, the shape a linked worktree
+/// or a submodule takes. The root's `.gitignore` stops there, so
+/// `linked/inner.py` is admitted, and the exclude file in the git directory
+/// that file names excludes `linked/inner.js`.
+pub const NESTED_BOUNDARIES: &[(&str, &str)] = &[
+    (".gitignore", "*.py\nbuild/\n"),
+    (".ignore", "*.sh\n!kept.py\n!build/kept.py\n"),
+    ("top.py", PYTHON_TOOL),
+    ("kept.py", PYTHON_TOOL),
+    ("build/kept.py", PYTHON_TOOL),
+    ("plain/inner.py", PYTHON_TOOL),
+    ("linked/.git", "gitdir: ../.modules/linked\n"),
+    (".modules/linked/info/exclude", "*.js\n"),
+    ("linked/inner.py", PYTHON_TOOL),
+    ("linked/inner.sh", BASH_TOOL),
+    ("linked/inner.js", JAVASCRIPT_APP),
+];
+
+/// Every source path [`NESTED_BOUNDARIES`] admits.
+pub const NESTED_BOUNDARY_SOURCES: &[&str] = &["kept.py", "linked/inner.py"];

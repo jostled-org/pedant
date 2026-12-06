@@ -1,4 +1,16 @@
 #![cfg(feature = "checks")]
+
+/// Global config discovery under a chosen `HOME` and `XDG_CONFIG_HOME`, each
+/// case in a re-executed copy of this binary.
+///
+/// The `#[path]` is required. Default resolution would place the file in
+/// `tests/config_discovery/`, which pedant's `conflicting-module-root` rule
+/// rejects beside `config_discovery.rs`, and folding the root into
+/// `config_discovery/mod.rs` would stop cargo building this test executable.
+/// A sibling directory satisfies both: cargo declares no target for it,
+/// because it holds no `main.rs`.
+#[path = "config_discovery_support/global_config.rs"]
+mod global_config;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};

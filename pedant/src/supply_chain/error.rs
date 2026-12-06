@@ -68,6 +68,12 @@ pub(super) enum SupplyChainError {
         #[source]
         source: serde_json::Error,
     },
+    #[error("crate version {version} is not SemVer: {source}")]
+    CrateVersion {
+        version: Box<str>,
+        #[source]
+        source: semver::Error,
+    },
     #[error("failed to serialize the baseline for {path}: {source}")]
     BaselineSerialize {
         path: Box<str>,

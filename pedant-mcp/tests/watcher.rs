@@ -39,6 +39,25 @@ mod committed_fixture;
 #[path = "fixture_support/writable_fixture.rs"]
 mod writable_fixture;
 
+/// Atomic saves of a build script. Same `#[path]` reason as [`guard`].
+#[path = "watcher_support/build_script_cases.rs"]
+mod build_script_cases;
+
+/// Edits, additions, and removals of non-Rust files. Same `#[path]` reason as
+/// [`guard`].
+#[path = "watcher_support/non_rust_cases.rs"]
+mod non_rust_cases;
+
+/// Panics in the callback and poisoned locks. Same `#[path]` reason as
+/// [`guard`].
+#[path = "watcher_support/recovery_cases.rs"]
+mod recovery_cases;
+
+/// Directories created after the watch began, and duplicate watches. Same
+/// `#[path]` reason as [`guard`].
+#[path = "watcher_support/new_directory_cases.rs"]
+mod new_directory_cases;
+
 use guard::WatcherGuard;
 use writable_fixture::copy_fixture_to_temp;
 

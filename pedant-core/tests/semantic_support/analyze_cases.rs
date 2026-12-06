@@ -7,8 +7,9 @@ use pedant_core::violation::ViolationType;
 use pedant_types::SymbolAttributionStatus;
 
 use crate::fixtures::{
-    clone_in_loop_config, dataflow_lib_path, dataflow_source, dataflow_workspace_root,
-    default_hasher_config, fixture_lib_path, fixture_source, fixture_workspace_root,
+    clone_in_loop_config, dataflow_lib_path, dataflow_line, dataflow_source,
+    dataflow_workspace_root, default_hasher_config, fixture_lib_path, fixture_source,
+    fixture_workspace_root, line_of,
 };
 
 // --- Existing Step 3: analyze() with SemanticContext ---
@@ -23,8 +24,8 @@ fn test_analyze_with_semantic_detects_aliased_refcount() {
     let source = fixture_source();
     let config = clone_in_loop_config();
 
-    // clone_aliased_arc_in_loop: h.clone() is at line 37 in the fixture
-    let aliased_clone_line = 37;
+    // The `h.clone()` in clone_aliased_arc_in_loop.
+    let aliased_clone_line = line_of(&source, "let _ = h.clone();");
 
     // With semantic: alias resolved, clone on Arc is cheap — no violation
     let with_semantic = analyze(&file_path, &source, &config, Some(&ctx)).unwrap();
@@ -44,6 +45,71 @@ fn test_analyze_with_semantic_detects_aliased_refcount() {
     assert!(
         has_aliased_clone,
         "without semantic, clone-in-loop on aliased Arc should be flagged"
+    );
+}
+
+/// With semantic analysis, `.clone()` in a loop on a `Copy` receiver (`i32`)
+/// is a bitwise copy, not an expensive clone, so clone-in-loop stays silent.
+/// The `String` receiver beside it is still flagged.
+#[test]
+fn test_analyze_with_semantic_suppresses_clone_in_loop_for_copy_receiver() {
+    let root = fixture_workspace_root();
+    let ctx = crate::fixtures::load_semantic_context(&root).expect("workspace should load");
+    let file_path = fixture_lib_path();
+    let source = fixture_source();
+    let config = clone_in_loop_config();
+
+    let copy_clone_line = line_of(&source, "let _ = n.clone();");
+    let string_clone_line = line_of(&source, "        let _ = s.clone();");
+
+    let result = analyze(&file_path, &source, &config, Some(&ctx)).unwrap();
+    let clone_in_loop_lines: Box<[usize]> = result
+        .violations
+        .iter()
+        .filter(|v| matches!(v.violation_type, ViolationType::CloneInLoop))
+        .map(|v| v.line)
+        .collect();
+
+    assert!(
+        clone_in_loop_lines.contains(&string_clone_line),
+        "a String clone in a loop (line {string_clone_line}) is still flagged, \
+         got clone-in-loop lines {clone_in_loop_lines:?}"
+    );
+    assert!(
+        !clone_in_loop_lines.contains(&copy_clone_line),
+        "an i32 clone in a loop (line {copy_clone_line}) is a Copy receiver and \
+         should not be flagged, got clone-in-loop lines {clone_in_loop_lines:?}"
+    );
+}
+
+/// A user type that derives `Copy` is a `Copy` receiver too: rust-analyzer
+/// answers for it, not a list of primitives. Without semantic analysis the
+/// syntax cannot tell, so the same clone is flagged.
+#[test]
+fn test_analyze_with_semantic_suppresses_clone_in_loop_for_derived_copy_receiver() {
+    let root = fixture_workspace_root();
+    let ctx = crate::fixtures::load_semantic_context(&root).expect("workspace should load");
+    let file_path = fixture_lib_path();
+    let source = fixture_source();
+    let config = clone_in_loop_config();
+    let derived_clone_line = line_of(&source, "let _ = p.clone();");
+
+    let flagged = |result: &pedant_core::AnalysisResult| {
+        result.violations.iter().any(|v| {
+            matches!(v.violation_type, ViolationType::CloneInLoop) && v.line == derived_clone_line
+        })
+    };
+    let with_semantic = analyze(&file_path, &source, &config, Some(&ctx)).unwrap();
+    let without_semantic = analyze(&file_path, &source, &config, None).unwrap();
+
+    assert!(
+        !flagged(&with_semantic),
+        "a derived-Copy clone in a loop (line {derived_clone_line}) should not be flagged"
+    );
+    assert!(
+        flagged(&without_semantic),
+        "without semantic analysis the derived-Copy clone (line {derived_clone_line}) \
+         is flagged"
     );
 }
 
@@ -140,30 +206,32 @@ fn test_analyze_with_semantic_annotates_reachability() {
         );
     }
 
-    // reachable_network() is pub — its findings should be reachable.
-    // Line 21: TcpStream::connect string literal "127.0.0.1:8080"
+    // reachable_network() is pub — its findings should be reachable. The
+    // finding is the "127.0.0.1:8080" literal on the line after the signature.
+    let reachable_line = dataflow_line("pub fn reachable_network() {") + 1;
     let reachable_finding = result
         .capabilities
         .profile
         .findings
         .iter()
-        .find(|f| f.location.line == 21);
+        .find(|f| f.location.line == reachable_line);
     assert!(
         reachable_finding.is_some_and(|f| f.reachable == Some(true)),
-        "finding in pub fn reachable_network (line 21) should be reachable"
+        "finding in pub fn reachable_network (line {reachable_line}) should be reachable"
     );
 
-    // unreachable_private() is private, never called — unreachable.
-    // Line 26: TcpStream::connect string literal "127.0.0.1:8080"
+    // unreachable_private() is private, never called — unreachable. The
+    // finding is the "127.0.0.1:8080" literal on the line after the signature.
+    let unreachable_line = dataflow_line("fn unreachable_private() {") + 1;
     let unreachable_finding = result
         .capabilities
         .profile
         .findings
         .iter()
-        .find(|f| f.location.line == 26);
+        .find(|f| f.location.line == unreachable_line);
     assert!(
         unreachable_finding.is_some_and(|f| f.reachable == Some(false)),
-        "finding in private fn unreachable_private (line 26) should be unreachable"
+        "finding in private fn unreachable_private (line {unreachable_line}) should be unreachable"
     );
 }
 

@@ -187,9 +187,9 @@ impl RepositorySourceStore {
         }
         let canonical = self.root.resolve(path)?;
         let bytes = read::bounded(
+            self.root.as_path(),
             &canonical,
-            path,
-            self.limits.repository.max_source_file_bytes,
+            (path, self.limits.repository.max_source_file_bytes),
         )?;
         #[cfg(feature = "test-support")]
         self.work.recorded(SourceStep::StoreRead, path);

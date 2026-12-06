@@ -155,10 +155,14 @@ fn import_site<'a>(
 }
 
 /// The local name an import binds: its alias, or its last path segment.
+///
+/// A last `self` (`use a::{self}`) imports the prefix itself, so it binds the
+/// segment before it.
 fn bound_name(site: &ReferenceSite) -> Option<Box<str>> {
-    match site.alias() {
-        Some(alias) => Some(Box::from(alias)),
-        None => site.segments().last().cloned(),
+    match (site.alias(), site.segments()) {
+        (Some(alias), _) => Some(Box::from(alias)),
+        (None, [.., named, last]) if last.as_ref() == "self" => Some(named.clone()),
+        (None, segments) => segments.last().cloned(),
     }
 }
 

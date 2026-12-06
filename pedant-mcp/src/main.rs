@@ -4,6 +4,7 @@ use std::process;
 use std::sync::{Arc, RwLock};
 
 use pedant_core::ir::semantic::SemanticContext;
+use pedant_mcp::exit::exit_status;
 use pedant_mcp::index::{WorkspaceIndex, discover_workspace_root};
 use pedant_mcp::server::PedantServer;
 use pedant_mcp::watcher::start_watcher;
@@ -42,7 +43,7 @@ async fn main() {
 
     let index = Arc::new(RwLock::new(index));
 
-    let _watcher = match start_watcher(&index) {
+    let watcher = match start_watcher(&index) {
         Ok(w) => w,
         Err(e) => exit_with_error(format_args!("file watcher failed to start: {e}")),
     };
@@ -53,8 +54,11 @@ async fn main() {
         Err(e) => exit_with_error(format_args!("MCP server failed to start: {e}")),
     };
 
-    if let Err(e) = running.waiting().await {
-        exit_with_error(format_args!("MCP server exited with error: {e}"));
+    let waited = running.waiting().await;
+    // The watcher serves for as long as the transport does, and no longer.
+    let watched = watcher.shut_down();
+    if let Err(error) = exit_status(waited, watched) {
+        exit_with_error(error);
     }
 }
 

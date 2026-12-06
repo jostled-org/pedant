@@ -2,20 +2,19 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use pedant_core::gate::{GateInputSummary, GateVerdict};
+use pedant_core::gate::{GateScope, GateVerdict, evaluate_capability_gate};
 use pedant_core::project::FileShape;
 use pedant_core::{AnalysisResult, Config, GateConfig, SemanticContext};
-use pedant_lang::FileClassification;
 use pedant_types::{CapabilityAnalysis, CapabilityProfile, SymbolAttributionStatus};
-use walkdir::WalkDir;
 
-use super::IndexError;
 use super::analyze_at::AnalyzeAt;
 use super::config::WorkspaceConfig;
+use super::layout::{CrateLayout, FileRole, package_files};
+use super::{IndexError, Unreadable};
 
 /// Cached analysis results for a single crate.
 pub(super) struct CrateIndex {
-    pub(super) root: PathBuf,
+    pub(super) layout: CrateLayout,
     pub(super) files: BTreeMap<Box<str>, AnalysisResult>,
     /// Per-file shapes for the whole-crate project checks, keyed like `files`.
     pub(super) shapes: BTreeMap<Box<str>, FileShape>,
@@ -23,85 +22,108 @@ pub(super) struct CrateIndex {
     pub(super) gate_verdicts: Box<[GateVerdict]>,
 }
 
-/// Build the index for a single crate: analyze Rust sources, non-Rust sources,
-/// and manifest/hook-entrypoint files.
-pub(super) fn build_crate_index(
-    crate_root: &Path,
-    config: &WorkspaceConfig,
-    semantic: Option<&SemanticContext>,
-) -> Result<CrateIndex, IndexError> {
-    let mut files = BTreeMap::new();
-    let mut shapes = BTreeMap::new();
+/// One file's analysis, and its shape when it is a Rust file the project
+/// checks read.
+pub(super) type Analyzed = (AnalysisResult, Option<FileShape>);
 
-    for source_path in discover_rust_sources(crate_root) {
-        analyze_rust_into(
-            &mut files,
-            &mut shapes,
-            &source_path,
-            config,
-            semantic,
-            analyze_source_at,
-        )?;
+impl CrateIndex {
+    /// Store one file's analysis, keeping `shapes` aligned with `files`.
+    pub(super) fn insert(&mut self, key: Box<str>, (result, shape): Analyzed) {
+        match shape {
+            Some(shape) => self.shapes.insert(key.clone(), shape),
+            None => self.shapes.remove(key.as_ref()),
+        };
+        self.files.insert(key, result);
     }
 
-    let build_rs = crate_root.join("build.rs");
-    if build_rs.is_file() {
-        analyze_rust_into(
-            &mut files,
-            &mut shapes,
-            &build_rs,
-            config,
-            semantic,
-            analyze_build_script_at,
-        )?;
+    /// Drop one file's analysis and shape. Returns whether the crate held it.
+    pub(super) fn remove(&mut self, key: &str) -> bool {
+        self.shapes.remove(key);
+        self.files.remove(key).is_some()
     }
-
-    // Analyze non-Rust source files and dual-role files like `.go`.
-    for source_path in discover_non_rust_sources(crate_root) {
-        let result = analyze_non_rust_or_manifest(&source_path)?;
-        let path_str: Box<str> = source_path.to_string_lossy().into();
-        files.insert(path_str, result);
-    }
-
-    // Analyze manifest and hook-entrypoint files.
-    for manifest_path in discover_manifests(crate_root) {
-        let result = analyze_manifest_file(&manifest_path)?;
-        let path_str: Box<str> = manifest_path.to_string_lossy().into();
-        files.insert(path_str, result);
-    }
-
-    let profile = aggregate_profile(&files);
-    let gate_verdicts = compute_gate_verdicts(&profile, &files, config.gate());
-
-    Ok(CrateIndex {
-        root: crate_root.to_path_buf(),
-        files,
-        shapes,
-        profile,
-        gate_verdicts,
-    })
 }
 
-/// Resolve path overrides for a Rust file, analyze it, and cache the result.
+/// Build the index for a single crate: every file its layout holds, each
+/// analyzed by the role the layout gives it.
 ///
-/// Skips the file when a `[overrides]` rule disables analysis for its path,
-/// matching the CLI's per-file `resolve_for_path` contract.
-fn analyze_rust_into(
-    files: &mut BTreeMap<Box<str>, AnalysisResult>,
-    shapes: &mut BTreeMap<Box<str>, FileShape>,
+/// Returns the entries the walk could not read beside the index, so the
+/// caller records them as degraded and keeps serving the rest.
+pub(super) fn build_crate_index(
+    layout: CrateLayout,
+    config: &WorkspaceConfig,
+    semantic: Option<&SemanticContext>,
+) -> Result<(CrateIndex, Box<[Unreadable]>), IndexError> {
+    let mut crate_index = CrateIndex {
+        layout,
+        files: BTreeMap::new(),
+        shapes: BTreeMap::new(),
+        profile: CapabilityProfile {
+            findings: Box::new([]),
+        },
+        gate_verdicts: Box::new([]),
+    };
+    let (paths, unreadable) = indexed_files(&crate_index.layout);
+    for path in paths {
+        let analyzed = match crate_index.layout.role(&path) {
+            Some(role) => analyze_role(role, &path, config, semantic)?,
+            None => None,
+        };
+        if let Some(analyzed) = analyzed {
+            crate_index.insert(path.to_string_lossy().into(), analyzed);
+        }
+    }
+    recompute_aggregates(&mut crate_index, config.gate());
+    Ok((crate_index, unreadable))
+}
+
+/// Every candidate file of a crate, its build script first wherever the
+/// manifest put it, and the entries the walk could not read.
+fn indexed_files(layout: &CrateLayout) -> (Box<[PathBuf]>, Box<[Unreadable]>) {
+    let script = layout.build_script().filter(|script| script.is_file());
+    let (walked, unreadable) = package_files(layout.root());
+    let paths = script
+        .map(Path::to_path_buf)
+        .into_iter()
+        .chain(
+            walked
+                .into_iter()
+                .filter(|path| Some(path.as_path()) != script),
+        )
+        .collect();
+    (paths, unreadable)
+}
+
+/// Analyze one file the way its role requires.
+///
+/// Returns `None` when a `[overrides]` rule disables analysis for a Rust
+/// file's path, matching the CLI's per-file `resolve_for_path` contract.
+pub(super) fn analyze_role(
+    role: FileRole,
+    path: &Path,
+    config: &WorkspaceConfig,
+    semantic: Option<&SemanticContext>,
+) -> Result<Option<Analyzed>, IndexError> {
+    match role {
+        FileRole::RustSource => analyze_rust(path, config, semantic, analyze_source_at),
+        FileRole::BuildScript => analyze_rust(path, config, semantic, analyze_build_script_at),
+        FileRole::NonRust => Ok(Some((analyze_non_rust_or_manifest(path)?, None))),
+        FileRole::Manifest => Ok(Some((analyze_manifest_file(path)?, None))),
+    }
+}
+
+/// Resolve path overrides for a Rust file, then analyze it.
+fn analyze_rust(
     path: &Path,
     config: &WorkspaceConfig,
     semantic: Option<&SemanticContext>,
     analyze: AnalyzeAt,
-) -> Result<(), IndexError> {
-    let path_str: Box<str> = path.to_string_lossy().into();
+) -> Result<Option<Analyzed>, IndexError> {
+    let path_str = path.to_string_lossy();
     let Some(cfg) = config.resolve_for_path(&path_str) else {
-        return Ok(());
+        return Ok(None);
     };
     let (result, shape) = analyze(path, &path_str, &cfg, semantic)?;
-    files.insert(path_str.clone(), result);
-    shapes.insert(path_str, shape);
-    Ok(())
+    Ok(Some((result, Some(shape))))
 }
 
 /// Recompute a crate's aggregated profile and gate verdicts from its cached file results.
@@ -128,6 +150,9 @@ fn aggregate_profile(files: &BTreeMap<Box<str>, AnalysisResult>) -> CapabilityPr
     }
 }
 
+/// Judge a crate's findings and flows per language and execution context, so a
+/// build script, an install hook, and the runtime code of one crate never
+/// combine into one verdict.
 fn compute_gate_verdicts(
     profile: &CapabilityProfile,
     files: &BTreeMap<Box<str>, AnalysisResult>,
@@ -138,80 +163,20 @@ fn compute_gate_verdicts(
         .flat_map(|r| r.data_flows.iter().cloned())
         .collect::<Vec<_>>()
         .into_boxed_slice();
-    let summary = GateInputSummary::from_analysis(&profile.findings, &data_flows);
-    pedant_core::gate::evaluate_gate_rules(&summary, gate_config)
-}
-
-/// Find all .rs files under the crate's src/ directory.
-fn discover_rust_sources(crate_root: &Path) -> impl Iterator<Item = PathBuf> {
-    let src_dir = crate_root.join("src");
-    let walker = match src_dir.is_dir() {
-        true => Some(WalkDir::new(src_dir)),
-        false => None,
-    };
-    walker
-        .into_iter()
-        .flat_map(IntoIterator::into_iter)
-        .filter_map(Result::ok)
-        .filter(|e| e.file_type().is_file())
-        .map(|e| e.into_path())
-        .filter(|p| p.extension().is_some_and(|ext| ext == "rs"))
-}
-
-/// Find non-Rust source files under the crate directory.
-///
-/// Walks the entire crate directory, skipping `target/`, `.git/`, and `node_modules/`.
-fn discover_non_rust_sources(crate_root: &Path) -> Box<[PathBuf]> {
-    walk_crate_files(crate_root)
-        .filter(|path| {
-            matches!(
-                pedant_lang::classify_path(path),
-                FileClassification::Source(_) | FileClassification::SourceAndManifest(_)
-            )
-        })
-        .collect::<Vec<_>>()
-        .into_boxed_slice()
-}
-
-/// Find manifest and hook-entrypoint files in the crate root directory.
-///
-/// Only checks the immediate crate root — manifests in subdirectories
-/// are intentionally ignored.
-fn discover_manifests(crate_root: &Path) -> Box<[PathBuf]> {
-    fs::read_dir(crate_root)
-        .into_iter()
-        .flat_map(|entries| entries.filter_map(Result::ok))
-        .map(|entry| entry.path())
-        .filter(|path| path.is_file())
-        .filter(|path| {
-            matches!(
-                pedant_lang::classify_path(path),
-                FileClassification::Manifest
-            )
-        })
-        .collect::<Vec<_>>()
-        .into_boxed_slice()
-}
-
-/// Walk all files under the crate root, skipping build artifacts and VCS directories.
-fn walk_crate_files(crate_root: &Path) -> impl Iterator<Item = PathBuf> {
-    WalkDir::new(crate_root)
-        .into_iter()
-        .filter_entry(|e| {
-            let name = e.file_name().to_str().unwrap_or("");
-            !matches!(name, "target" | ".git" | "node_modules")
-        })
-        .filter_map(Result::ok)
-        .filter(|e| e.file_type().is_file())
-        .map(|e| e.into_path())
+    evaluate_capability_gate(
+        &profile.findings,
+        &data_flows,
+        gate_config,
+        GateScope::PerLanguage,
+    )
 }
 
 /// Analyze a non-Rust source file or manifest via `pedant-lang`.
 ///
 /// Tries language detection first; if the file is a recognized language, analyzes
-/// it as source. Otherwise falls back to manifest analysis. Used by `reindex_file`
-/// for incremental updates of non-Rust files.
-pub(super) fn analyze_non_rust_or_manifest(path: &Path) -> Result<AnalysisResult, IndexError> {
+/// it as source. Manifest analysis runs too, so a file that is both (`.go` with
+/// `//go:generate`) states both.
+fn analyze_non_rust_or_manifest(path: &Path) -> Result<AnalysisResult, IndexError> {
     let source = read_file(path)?;
     let language = pedant_lang::detect_language(path, &source)
         .map(|lang| pedant_lang::analyze_file(path, &source, lang));
@@ -264,7 +229,7 @@ fn analysis_result_from_profile(
 }
 
 /// Analyze a source file with a pre-computed path string.
-pub(super) fn analyze_source_at(
+fn analyze_source_at(
     path: &Path,
     path_str: &str,
     config: &Config,
@@ -272,7 +237,7 @@ pub(super) fn analyze_source_at(
 ) -> Result<(AnalysisResult, FileShape), IndexError> {
     let source = read_file(path)?;
     pedant_core::analyze_with_shape(path_str, &source, config, semantic).map_err(|e| {
-        IndexError::RustParse {
+        IndexError::RustAnalysis {
             path: path_str.into(),
             source: e,
         }
@@ -280,7 +245,7 @@ pub(super) fn analyze_source_at(
 }
 
 /// Analyze a build script with a pre-computed path string.
-pub(super) fn analyze_build_script_at(
+fn analyze_build_script_at(
     path: &Path,
     path_str: &str,
     config: &Config,
@@ -288,14 +253,14 @@ pub(super) fn analyze_build_script_at(
 ) -> Result<(AnalysisResult, FileShape), IndexError> {
     let source = read_file(path)?;
     pedant_core::analyze_build_script_with_shape(path_str, &source, config, semantic).map_err(|e| {
-        IndexError::RustParse {
+        IndexError::RustAnalysis {
             path: path_str.into(),
             source: e,
         }
     })
 }
 
-pub(super) fn read_file(path: &Path) -> Result<String, IndexError> {
+fn read_file(path: &Path) -> Result<String, IndexError> {
     fs::read_to_string(path).map_err(|e| IndexError::Io {
         path: path.to_string_lossy().into(),
         source: e,

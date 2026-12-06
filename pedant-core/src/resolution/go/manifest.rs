@@ -12,6 +12,8 @@ use super::error::GoProjectError;
 use super::replacement::GoReplacementTarget;
 use super::{directive, paths};
 use crate::observe::{self, Observation};
+use crate::resolution::read;
+use pedant_types::ConfinedOpenError;
 
 /// One `require` declaration, exactly as written.
 pub(super) struct ParsedRequirement {
@@ -66,13 +68,26 @@ impl GoManifestDocument {
     /// must not be recorded as one.
     pub(super) fn read(root: &Path, path: &Path) -> Result<Self, GoProjectError> {
         let relative = paths::relative_text(root, path)?;
-        let text =
-            std::fs::read_to_string(path).map_err(|source| GoProjectError::ManifestRead {
-                path: paths::path_text(path),
-                source,
-            })?;
+        let text = read::confined_text(root, path).map_err(|error| refused(error, root, path))?;
         observe::record(Observation::ManifestRead(&relative));
         interpret(relative, &text)
+    }
+}
+
+/// One refused confined manifest open, in the loader's own words.
+fn refused(error: ConfinedOpenError, root: &Path, path: &Path) -> GoProjectError {
+    match error {
+        ConfinedOpenError::Unreadable(source) => GoProjectError::ManifestRead {
+            path: paths::path_text(path),
+            source,
+        },
+        ConfinedOpenError::Escaped { landing } => GoProjectError::OutOfRoot {
+            path: paths::path_text(&landing),
+            root: paths::path_text(root),
+        },
+        ConfinedOpenError::Replaced => GoProjectError::ManifestReplaced {
+            path: paths::path_text(path),
+        },
     }
 }
 

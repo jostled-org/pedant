@@ -5,6 +5,8 @@ mod gates;
 mod state;
 mod visited;
 
-pub use entry::extract;
+#[cfg(feature = "semantic")]
+pub use entry::enrich;
+pub use entry::{SemanticInput, extract};
 pub(super) use state::IrExtractor;
 pub(super) use visited::{TypeDefinition, ValueItem};

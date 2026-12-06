@@ -1,6 +1,6 @@
 //! Lexical root-relative path normalization shared by resolution adapters.
 
-use std::path::Path;
+use std::path::{Component, Path};
 use std::sync::Arc;
 
 /// Why a path has no UTF-8 representation relative to the requested root.
@@ -10,6 +10,31 @@ pub(crate) enum RelativePathError {
     OutsideRoot,
     /// A relative component has no UTF-8 representation.
     NonUtf8,
+}
+
+/// Whether `path` is spelled beneath `root`, reading every `.` and `..` without
+/// touching the filesystem.
+///
+/// The rendering below keeps `..` segments, so a path that starts with the
+/// root's components can still climb out of it (`repo/../outside.rs`). A
+/// caller that must not reach outside the root before it reads anything asks
+/// this first. A path spelled inside the root is still canonicalized before it
+/// is read, so an in-root symlink cannot use this lexical answer to escape
+/// confinement.
+pub(crate) fn lexically_inside(root: &Path, path: &Path) -> bool {
+    let relative = match path.strip_prefix(root) {
+        Ok(relative) => relative,
+        Err(_) => return false,
+    };
+    relative
+        .components()
+        .try_fold(0_usize, |depth, component| match component {
+            Component::Normal(_) => Some(depth.saturating_add(1)),
+            Component::CurDir => Some(depth),
+            Component::ParentDir => depth.checked_sub(1),
+            Component::Prefix(_) | Component::RootDir => None,
+        })
+        .is_some()
 }
 
 /// Render `path` beneath `root` as lexical, `/`-separated UTF-8 text.

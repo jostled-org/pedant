@@ -17,6 +17,10 @@ pub(super) struct Answer {
 
 impl Answer {
     /// One answer naming the definitions a lookup found.
+    ///
+    /// An answer the lookup called ambiguous stays possible however few
+    /// candidates it names: one definition reached through an import Go
+    /// refuses is not a target the corpus proved.
     pub(super) fn found(
         kind: ReferenceKind,
         candidates: Box<[usize]>,
@@ -25,8 +29,8 @@ impl Answer {
         Self {
             kind,
             candidates,
+            possible_only: gap == Some(ResolutionGap::Ambiguous),
             gap,
-            possible_only: false,
         }
     }
 
@@ -52,11 +56,6 @@ impl Answer {
     /// candidate here is one definition an illegal selector names, not a target
     /// the corpus proved.
     pub(super) fn multiple(kind: ReferenceKind, candidates: Box<[usize]>) -> Self {
-        Self {
-            kind,
-            candidates,
-            gap: Some(ResolutionGap::Ambiguous),
-            possible_only: true,
-        }
+        Self::found(kind, candidates, Some(ResolutionGap::Ambiguous))
     }
 }

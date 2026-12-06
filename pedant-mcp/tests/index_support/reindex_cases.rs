@@ -6,7 +6,7 @@ use std::fs;
 use pedant_mcp::index::WorkspaceIndex;
 use pedant_types::Capability;
 
-use crate::workspace_fixtures::make_nested_workspace;
+use crate::workspace_fixtures::{make_module_named_build_workspace, make_nested_workspace};
 use crate::writable_fixture::copy_fixture_to_temp;
 
 // ---------------------------------------------------------------------------
@@ -39,18 +39,14 @@ fn test_file_change_triggers_reindex() {
     .unwrap();
     index.reindex_file(&build_rs).unwrap();
 
-    // Clear non-Rust network sources (Python script with `import requests`)
-    let fetch_py = tmp.path().join("lib-a/scripts/fetch_data.py");
-    if fetch_py.exists() {
-        fs::write(&fetch_py, "# no capabilities\n").unwrap();
-        index.reindex_file(&fetch_py).unwrap();
-    }
-
-    // Clear manifest hook findings (package.json postinstall)
-    let pkg_json = tmp.path().join("lib-a/package.json");
-    if pkg_json.exists() {
-        fs::write(&pkg_json, "{}\n").unwrap();
-        index.reindex_file(&pkg_json).unwrap();
+    // Clear the non-Rust network sources: the Python script's `import
+    // requests` and the package.json postinstall hook. Each must exist, or the
+    // final assertion would pass without this setup having happened.
+    for relative in ["lib-a/scripts/fetch_data.py", "lib-a/package.json"] {
+        let path = tmp.path().join(relative);
+        assert!(path.is_file(), "the fixture must hold {relative}");
+        fs::write(&path, "{}\n").unwrap();
+        index.reindex_file(&path).unwrap();
     }
 
     let profile = index.crate_profile("lib-a").expect("lib-a not indexed");
@@ -217,5 +213,59 @@ fn mcp_reindex_preserves_gate_verdicts_through_summary_evaluation() {
     assert!(
         !degraded.is_empty(),
         "degraded file should be tracked after failed reindex"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// A module named `build.rs` is a source file on reindex, as it is at build
+// ---------------------------------------------------------------------------
+
+fn verdict_rules(index: &WorkspaceIndex, name: &str) -> Box<[&'static str]> {
+    index
+        .crate_verdicts(name)
+        .expect("the crate is indexed")
+        .iter()
+        .map(|verdict| verdict.rule)
+        .collect::<Vec<_>>()
+        .into_boxed_slice()
+}
+
+#[test]
+fn reindex_of_module_named_build_rs_keeps_its_startup_analysis() {
+    let tmp = make_module_named_build_workspace();
+    let mut index = WorkspaceIndex::build(tmp.path(), None).unwrap();
+    let module = tmp.path().join("src/build.rs");
+    let key = module.to_string_lossy().into_owned();
+    let at_startup = index
+        .file_result(&key)
+        .expect("src/build.rs is indexed at startup")
+        .capabilities
+        .profile
+        .clone();
+    let rules_at_startup = verdict_rules(&index, "module-build");
+    assert!(
+        at_startup
+            .findings
+            .iter()
+            .any(|finding| finding.capability == Capability::ProcessExec),
+        "the module's process finding is indexed at startup: {at_startup:?}"
+    );
+
+    // The file is unchanged, so a reindex has nothing new to report.
+    index.reindex_file(&module).unwrap();
+
+    let after_reindex = &index
+        .file_result(&key)
+        .expect("src/build.rs is still indexed after reindex")
+        .capabilities
+        .profile;
+    assert_eq!(
+        after_reindex, &at_startup,
+        "reindexing an unchanged module must reproduce its startup analysis"
+    );
+    assert_eq!(
+        verdict_rules(&index, "module-build"),
+        rules_at_startup,
+        "reindexing an unchanged module must leave the crate's gate verdicts as they were"
     );
 }

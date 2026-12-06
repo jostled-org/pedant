@@ -2,7 +2,8 @@
 //! ordering, and unobserved spawns.
 use pedant_core::ir::DataFlowKind;
 
-use crate::fixtures::{IssueCategory, assert_function_issue_count, dataflow_file_analysis};
+use crate::fixtures::{dataflow_file_analysis, dataflow_source, line_of};
+use crate::issue_assertions::{IssueCategory, assert_function_issue_count};
 
 // --- Concurrency: lock across await detection ---
 
@@ -39,6 +40,19 @@ fn test_lock_dropped_before_await_not_flagged() {
     assert_function_issue_count(
         &analysis,
         "lock_dropped_before_await",
+        IssueCategory::Concurrency,
+        DataFlowKind::LockAcrossAwait,
+        0,
+    );
+}
+
+/// An await that completes before the lock is taken holds no guard.
+#[test]
+fn test_await_before_lock_not_flagged() {
+    let analysis = dataflow_file_analysis();
+    assert_function_issue_count(
+        &analysis,
+        "await_before_lock",
         IssueCategory::Concurrency,
         DataFlowKind::LockAcrossAwait,
         0,
@@ -133,5 +147,54 @@ fn test_custom_spawn_not_flagged() {
         IssueCategory::Concurrency,
         DataFlowKind::UnobservedSpawn,
         0,
+    );
+}
+
+/// Two methods that share a name are two functions: `ForwardLocker::acquire`
+/// takes `left` then `right`, `ReverseLocker::acquire` takes them in reverse,
+/// and the file reports the inconsistent order.
+#[test]
+fn test_inconsistent_lock_order_across_same_named_methods_detected() {
+    let analysis = dataflow_file_analysis();
+    let findings: Vec<_> = analysis
+        .data_flows()
+        .iter()
+        .filter(|f| {
+            f.kind == DataFlowKind::InconsistentLockOrder
+                && f.message.contains("`left`")
+                && f.message.contains("`right`")
+        })
+        .collect();
+    assert_eq!(
+        findings.len(),
+        1,
+        "expected one inconsistent ordering of `left` and `right` across the two \
+         `acquire` methods, got: {findings:?}"
+    );
+}
+
+/// A guard taken between two awaits is held across the second only: one
+/// finding, from the lock to the later await.
+#[test]
+fn test_lock_between_awaits_flags_only_the_later_await() {
+    let analysis = dataflow_file_analysis();
+    let source = dataflow_source();
+    let lock_line = line_of(&source, "// taken between the awaits");
+    let later_await_line = line_of(&source, "// the guard is live here");
+
+    let summary = analysis
+        .function("lock_between_awaits")
+        .expect("should find lock_between_awaits");
+    let spans: Vec<_> = summary
+        .concurrency_issues()
+        .iter()
+        .filter(|f| f.kind == DataFlowKind::LockAcrossAwait)
+        .map(|f| (f.source_span.line, f.sink_span.line))
+        .collect();
+    assert_eq!(
+        spans,
+        [(lock_line, later_await_line)],
+        "expected one guard from line {lock_line} held across the await on line \
+         {later_await_line}"
     );
 }

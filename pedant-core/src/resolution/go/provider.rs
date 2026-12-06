@@ -108,19 +108,24 @@ impl SourceLanguage for GoSourceRules {
         }
     }
 
-    /// The canonical location of one request, refused when it leaves the root.
+    /// The canonical location of one request, refused when it leaves the root
+    /// and refused when the root does not hold it.
     ///
-    /// Absence is not a confinement answer: a path the root does not hold yet
-    /// falls through to the read, which reports it with the filesystem's own
-    /// reason rather than as an escape.
+    /// Absence is the read's own not-found refusal, stated here so that no
+    /// path this check did not confine is ever opened. The check and the open
+    /// are two calls: a joined path handed to the read after a not-found answer
+    /// would follow a link created there in between, wherever it points.
     fn confine(&self, root: &Path, relative: &str) -> Result<PathBuf, GoSourceFault> {
-        let joined = root.join(relative);
-        let confined = paths::canonical_in_root(root, &joined)?;
-        Ok(confined.unwrap_or(joined))
+        match paths::canonical_in_root(root, &root.join(relative))? {
+            Some(confined) => Ok(confined),
+            None => Err(GoSourceFault::Unreadable(std::io::Error::from(
+                std::io::ErrorKind::NotFound,
+            ))),
+        }
     }
 
-    fn refusal(&self, fault: ReadFault) -> GoSourceFault {
-        GoSourceFault::of_read(fault, self.limits)
+    fn refusal(&self, fault: ReadFault, relative: &str) -> GoSourceFault {
+        GoSourceFault::of_read(fault, relative, self.limits)
     }
 
     /// The text those bytes state, keeping the decoder's own account of why they

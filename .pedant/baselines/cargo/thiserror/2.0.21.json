@@ -4,7 +4,7 @@
   "crate_name": "thiserror",
   "crate_version": "2.0.21",
   "analysis_tier": "syntactic",
-  "timestamp": 1792725614,
+  "timestamp": 1796592908,
   "analysis_completeness": {
     "analyzed_files": 7,
     "skipped_files": 0

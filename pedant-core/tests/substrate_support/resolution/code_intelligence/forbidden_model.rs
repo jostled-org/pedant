@@ -26,6 +26,14 @@ pub(crate) struct ForbiddenRoute {
 /// is exactly the answer a reader wishes were better, and the specification's
 /// third load-bearing constraint is that it must not be bought that way.
 pub(crate) const FORBIDDEN_ROUTES: &[ForbiddenRoute] = &[
+    // Every read opens through `pedant_types::open_confined`, which walks the
+    // path from held directory handles, so the handle is the file the root
+    // holds. An open by name anywhere in the product would follow a directory
+    // swapped for a link after confinement answered.
+    ForbiddenRoute {
+        evidence: "File::open",
+        family: "unconfined open",
+    },
     ForbiddenRoute {
         evidence: "fs::write",
         family: "file write",

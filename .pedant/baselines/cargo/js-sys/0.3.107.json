@@ -4,7 +4,7 @@
   "crate_name": "js-sys",
   "crate_version": "0.3.107",
   "analysis_tier": "syntactic",
-  "timestamp": 1796506472,
+  "timestamp": 1796592867,
   "analysis_completeness": {
     "analyzed_files": 6,
     "skipped_files": 0

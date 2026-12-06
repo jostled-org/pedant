@@ -1,12 +1,12 @@
 {
   "spec_version": "0.1.0",
-  "source_hash": "7b9fa92b64344216645af4f4fc898e43d574e7c214b3566f2a71370204629967",
+  "source_hash": "434196aeacd8e5ff4e89dcdc1dfaeb45ea7928debe3f262682e0d1e1348c690a",
   "crate_name": "errno",
   "crate_version": "0.3.15",
   "analysis_tier": "syntactic",
-  "timestamp": 1796506463,
+  "timestamp": 1796592859,
   "analysis_completeness": {
-    "analyzed_files": 5,
+    "analyzed_files": 6,
     "skipped_files": 0
   },
   "rust_version": "1.56",

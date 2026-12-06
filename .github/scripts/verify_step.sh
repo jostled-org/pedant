@@ -6,12 +6,15 @@
 #   PLAN_STEP                 — 1-indexed step number
 #   PLAN_BASE_SHA             — commit SHA at plan start
 #   PLAN_HEAD_SHA             — current commit SHA
-#   CHANGED_FILES_PATH        — file listing paths changed since PLAN_BASE_SHA
+#   CHANGED_FILES_PATH        — file listing paths changed since PLAN_BASE_SHA;
+#                               passed by plan_loop and deliberately not read
+#                               (see "Routing" below)
 #   PROOF_OUTPUT_DIR          — per-invocation directory for phase artifacts
 #   PLAN_TEST_SCOPE           — verbatim `test_scope:` frontmatter entries joined
 #                               with single spaces (empty when absent). Every
-#                               entry names a Rust crate in the workspace; an
-#                               unknown crate is a plan authoring bug (exit 64).
+#                               entry names a workspace member; any other name,
+#                               a dependency's included, is a plan authoring
+#                               bug (exit 64).
 #   PLAN_ATTESTATION_BASELINE — pedant baseline attestation path
 #   PLAN_ATTESTATION_CURRENT  — path the phase may write its current attestation to
 #
@@ -20,14 +23,17 @@
 # `[verify_step] command: …` by the one function that would otherwise run it, so
 # an operator reading a plan's matrix and the run executing it cannot disagree.
 #
-# Routing precedence:
+# Routing:
 #   1. `PLAN_TEST_SCOPE` non-empty → fmt + clippy + test scoped to those crates.
-#   2. `PLAN_TEST_SCOPE` empty but `CHANGED_FILES_PATH` shows Rust-relevant
-#      changes → full workspace run.
-#   3. Both empty (first step, or no diff yet) → full workspace run, so the plan
-#      cannot slip a regression through by opening with a rename.
-#   4. Scope empty and only non-Rust files changed (docs, plans) → nothing to
-#      verify; exit 0.
+#   2. `PLAN_TEST_SCOPE` empty → full workspace run, on every step.
+#
+# An empty scope means no narrowing (docs/testing.md, Verification Contract
+# item 3), so no changed-file list can turn it into "nothing to verify". A route
+# that sorted paths into Rust-relevant and not had to know every file a test
+# reads, and it did not: `README.md`, the `.github/` scripts and workflows,
+# `release-plz.toml`, `deny.toml`, and `test-support/` are all test inputs that
+# lie outside the workspace members, and a change to any of them passed the step
+# having compiled nothing.
 #
 # Commands mirror the [ci] identities in .manifest.toml, which in turn mirror
 # .github/workflows/ci.yml. The root Cargo.toml is a virtual manifest, so bare
@@ -53,7 +59,9 @@
 # final-proof runner source too.
 #
 # Exit code: 0 = pass, 64 = plan/config error, 75 = infrastructure unavailable,
-# other non-zero = verification failure.
+# other non-zero = verification failure. A workspace whose member list Cargo
+# cannot read is a verification failure: the step broke a manifest, and the
+# plan's frontmatter is not to blame for it.
 
 set -uo pipefail
 
@@ -67,13 +75,16 @@ set -uo pipefail
 # prints it — leaving `script_dir` a two-line value naming another tree, which
 # is where the classifier would be sourced from.
 script_dir="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)" || script_dir=""
-if [ -z "${script_dir}" ] || [ ! -r "${script_dir}/cargo_infrastructure.sh" ]; then
+if [ -z "${script_dir}" ] || [ ! -r "${script_dir}/repository_check_lib.sh" ]; then
     echo "ERROR: cannot resolve the directory holding ${BASH_SOURCE[0]}" >&2
     exit 75
 fi
+# The repository check library sources `cargo_infrastructure.sh` and guards
+# that source itself. It owns the workspace member list this script validates a
+# scope against, so the meaning of "workspace member" has one reader.
 # shellcheck source-path=SCRIPTDIR
-# shellcheck source=cargo_infrastructure.sh
-. "${script_dir}/cargo_infrastructure.sh" || exit 75
+# shellcheck source=repository_check_lib.sh
+. "${script_dir}/repository_check_lib.sh" || exit 75
 
 # `cd ""` succeeds and stays put, so an empty ROOT cannot be caught by the `cd`
 # alone: the step would verify whatever workspace the caller stood in and report
@@ -86,25 +97,9 @@ fi
 
 # `cargo_classify` reads its captures with ripgrep. Without rg it returns 127,
 # the classifier's `if` reads false, and a full disk is reported as a code
-# failure — the plan blamed for the machine.
-require_tools cargo rg
-
-# Rust-relevant path prefixes for the scope-empty fallback: every workspace
-# member, the manifests that change resolution for all of them, and the config
-# file whose precedence rules are themselves under test.
-RUST_PATHS=(
-    pedant/
-    pedant-core/
-    pedant-graph/
-    pedant-lang/
-    pedant-mcp/
-    pedant-snippet/
-    pedant-syntax/
-    pedant-types/
-    Cargo.toml
-    Cargo.lock
-    .pedant.toml
-)
+# failure — the plan blamed for the machine. jq reads the member list a scope is
+# validated against, so a machine without it cannot judge a scope at all.
+require_tools cargo jq rg
 
 # ---------- one route command, listed and then run ----------
 
@@ -133,47 +128,44 @@ if [ -n "${PLAN_TEST_SCOPE:-}" ]; then
         scope_rust+=("$entry")
     done
 fi
+# Validated against the workspace's own member list rather than by asking Cargo
+# whether `-p <entry>` resolves. Cargo resolves a dependency's name to the locked
+# registry package, so `tokio` passed that question, scoped the step to a crate
+# this repository does not own, and proved nothing about it. And every way the
+# question could fail read as "unknown crate", so a manifest the step itself had
+# broken was blamed on the plan's frontmatter.
+#
+# `load_workspace_metadata` runs in this shell, so an unavailable machine leaves
+# with 75 and a manifest Cargo cannot read leaves with 1, a verification
+# failure, before any entry is judged.
 if [ ${#scope_rust[@]} -gt 0 ]; then
+    load_workspace_metadata
+    members="$(workspace_members_excluding)" || members=""
+    # An empty list would refuse every entry with 64 and send the operator to a
+    # plan that is correct; the reader failed, not the plan.
+    if [ "$(count_nonempty_lines "${members}")" -eq 0 ]; then
+        echo "ERROR: cannot read this workspace's member list; no scope entry was judged" >&2
+        exit 1
+    fi
     missing=()
     for pkg in "${scope_rust[@]}"; do
-        cargo_capture "scope_${pkg}" cargo pkgid --locked -p "$pkg" \
-            || missing+=("$pkg")
+        contains_line "${members}" "$pkg" || missing+=("$pkg")
     done
     if [ ${#missing[@]} -gt 0 ]; then
         echo "ERROR: PLAN_TEST_SCOPE names unknown Rust crate(s): ${missing[*]}" >&2
+        echo "       Workspace members: $(collapse_whitespace "${members}")" >&2
         echo "       Fix the test_scope frontmatter in ${PLAN_PATH:-the plan file}." >&2
         exit 64
     fi
 fi
 
-# ---------- changed-files signal (scope-empty fallback) ----------
-changed_rust=false
-if [ -n "${CHANGED_FILES_PATH:-}" ] && [ -f "${CHANGED_FILES_PATH}" ]; then
-    # `|| [ -n "$path" ]` keeps a final line that carries no trailing newline.
-    # This loop is the only writer of `changed_rust`, so dropping that line
-    # would route a one-entry unterminated list to "nothing to verify" and the
-    # step would pass having compiled nothing.
-    while IFS= read -r path || [ -n "$path" ]; do
-        for prefix in "${RUST_PATHS[@]}"; do
-            case "$path" in
-                "$prefix"*) changed_rust=true ;;
-            esac
-        done
-    done < "${CHANGED_FILES_PATH}"
-fi
-
-# ---------- routing ----------
+# ---------- workspace run (empty scope) ----------
 if [ ${#scope_rust[@]} -eq 0 ]; then
-    if [ "${PLAN_STEP:-1}" = "1" ] || [ ! -f "${CHANGED_FILES_PATH:-/nonexistent}" ] || [ "$changed_rust" = true ]; then
-        printf '[verify_step] plan: %s step %s route: generic (workspace, no scope)\n' \
-            "${PLAN_PATH:-<unset>}" "${PLAN_STEP:-1}"
-        plan_command fmt cargo fmt --check
-        plan_command clippy cargo clippy --locked -- -D warnings
-        plan_command test cargo test --locked
-    else
-        printf '[verify_step] plan: %s step %s route: generic (nothing to verify)\n' \
-            "${PLAN_PATH:-<unset>}" "${PLAN_STEP:-1}"
-    fi
+    printf '[verify_step] plan: %s step %s route: generic (workspace, no scope)\n' \
+        "${PLAN_PATH:-<unset>}" "${PLAN_STEP:-1}"
+    plan_command fmt cargo fmt --check
+    plan_command clippy cargo clippy --locked -- -D warnings
+    plan_command test cargo test --locked
     exit "$(cargo_worst)"
 fi
 

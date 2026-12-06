@@ -4,7 +4,7 @@
   "crate_name": "crossbeam-epoch",
   "crate_version": "0.9.21",
   "analysis_tier": "syntactic",
-  "timestamp": 1792804172,
+  "timestamp": 1796592858,
   "analysis_completeness": {
     "analyzed_files": 13,
     "skipped_files": 0

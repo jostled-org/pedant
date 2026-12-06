@@ -31,7 +31,7 @@ pub(crate) const CAPABILITY_OWNERS: &[CapabilityOwner] = &[
     CapabilityOwner {
         capability: "opening a source file",
         module: "pedant-snippet/src/index/read.rs",
-        evidence: &["std::fs::File", "File::open"],
+        evidence: &["open_confined"],
     },
     CapabilityOwner {
         capability: "resolving a path against the canonical root",

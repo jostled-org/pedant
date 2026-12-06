@@ -6,9 +6,12 @@ use pedant_types::{Capability, CapabilityFinding, FindingOrigin, Language, Sourc
 
 use super::evidence::{KEY_MATERIAL_CHECKS, STRING_LITERAL_CHECKS, truncate_evidence};
 
-pub(crate) fn matches_module_prefix(name: &str, pattern: &str) -> bool {
-    name == pattern
-        || (name.starts_with(pattern) && name.as_bytes().get(pattern.len()) == Some(&b'/'))
+/// Whether module `name` is module `pattern` or one of its submodules, where
+/// `separator` joins a module path's segments (`/` in JavaScript and Go, `.` in
+/// Python). A name that only begins with the pattern is another module.
+pub(crate) fn matches_module_prefix(name: &str, pattern: &str, separator: u8) -> bool {
+    name.strip_prefix(pattern)
+        .is_some_and(|rest| rest.is_empty() || rest.as_bytes().first() == Some(&separator))
 }
 
 pub(crate) fn detect_call_sites(
@@ -50,10 +53,11 @@ pub(crate) fn detect_string_literal_findings(
     findings: &mut Vec<CapabilityFinding>,
 ) {
     literals.iter().for_each(|(value, line, column)| {
-        if let Some(&(_, capability)) = STRING_LITERAL_CHECKS
+        if let Some(&(_, capability, project)) = STRING_LITERAL_CHECKS
             .iter()
-            .find(|&&(checker, _)| checker(value))
+            .find(|&&(checker, _, _)| checker(value))
         {
+            let evidence = project(value);
             findings.push(CapabilityFinding {
                 capability,
                 location: SourceLocation {
@@ -61,7 +65,7 @@ pub(crate) fn detect_string_literal_findings(
                     line: *line,
                     column: *column,
                 },
-                evidence: Arc::from(value.as_ref()),
+                evidence: Arc::from(evidence.as_ref()),
                 origin: Some(FindingOrigin::StringLiteral),
                 language: Some(language),
                 execution_context: None,

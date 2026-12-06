@@ -64,6 +64,16 @@ mod receipt_document_cases;
 #[path = "fixture_support/committed_fixture.rs"]
 mod committed_fixture;
 
+/// The server identity `initialize` states. Same `#[path]` reason as
+/// [`process_guard`].
+#[path = "integration_support/identity_cases.rs"]
+mod identity_cases;
+
+/// The exit each way a run can end maps to. Same `#[path]` reason as
+/// [`process_guard`].
+#[path = "integration_support/exit_cases.rs"]
+mod exit_cases;
+
 use crate::committed_fixture::fixture_path;
 use crate::guard_cases::{GUARD_ROWS, guarded_run_leaves_no_descendant};
 use crate::process_guard::{BUDGET, Completed, Failure, Guard, Run, execute};

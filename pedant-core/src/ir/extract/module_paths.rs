@@ -1,26 +1,34 @@
 //! Which source a `mod` item selects, read from its own attributes.
 
 use crate::ir::cfg::conditional_attribute;
+use crate::ir::sites::DeclaredModulePath;
 
-/// Every `#[path = "…"]` override a `mod` item selects.
+/// Every `#[path = "…"]` override a `mod` item selects, each marked with
+/// whether a `cfg_attr` applies it.
 ///
-/// A bare `#[path]` contributes one. A `cfg_attr` contributes the overrides it
-/// would apply, because mutually exclusive predicates are the ordinary way one
-/// module names a source per platform or feature, and nothing here evaluates a
-/// predicate.
-pub(super) fn declared_paths(attrs: &[syn::Attribute]) -> Box<[Box<str>]> {
+/// A bare `#[path]` contributes one unconditional override. A `cfg_attr`
+/// contributes the overrides it would apply, as conditional ones, because
+/// mutually exclusive predicates are the ordinary way one module names a
+/// source per platform or feature, and nothing here evaluates a predicate.
+pub(super) fn declared_paths(attrs: &[syn::Attribute]) -> Box<[DeclaredModulePath]> {
     attrs.iter().flat_map(path_overrides).collect()
 }
 
-fn path_overrides(attr: &syn::Attribute) -> Vec<Box<str>> {
+fn path_overrides(attr: &syn::Attribute) -> Vec<DeclaredModulePath> {
     match (
         attr.path().is_ident("path"),
         attr.path().is_ident("cfg_attr"),
     ) {
-        (true, _) => literal_value(&attr.meta).into_iter().collect(),
+        (true, _) => declared(literal_value(&attr.meta), false).collect(),
         (_, true) => conditional_overrides(attr),
         _ => Vec::new(),
     }
+}
+
+/// The override `path` states, marked `conditional` or not.
+fn declared(path: Option<Box<str>>, conditional: bool) -> impl Iterator<Item = DeclaredModulePath> {
+    path.into_iter()
+        .map(move |path| DeclaredModulePath { path, conditional })
 }
 
 /// The `path = "…"` overrides one `cfg_attr` applies.
@@ -30,14 +38,14 @@ fn path_overrides(attr: &syn::Attribute) -> Vec<Box<str>> {
 /// `cfg_attr` on a `mod` is read by both, and only the question asked of the
 /// applied attributes differs. The predicate itself is ignored here, because
 /// nothing at this tier evaluates one.
-fn conditional_overrides(attr: &syn::Attribute) -> Vec<Box<str>> {
+fn conditional_overrides(attr: &syn::Attribute) -> Vec<DeclaredModulePath> {
     let Some((_, applied)) = conditional_attribute(attr) else {
         return Vec::new();
     };
     applied
         .iter()
         .filter(|meta| meta.path().is_ident("path"))
-        .filter_map(literal_value)
+        .flat_map(|meta| declared(literal_value(meta), true))
         .collect()
 }
 

@@ -1,17 +1,19 @@
 //! Target-authority validation, performed before any Rust source is read.
 //!
-//! A foreign root, another manifest revision, an index this project never
+//! A foreign root, another project revision, an index this project never
 //! issued, and a manifest edited since the project loaded are each refused with
 //! their own error, so two projects that both assign local index zero can never
 //! select each other's targets.
 
 use crate::hash::digest_bytes;
 use crate::observe::{self, Observation};
+use crate::resolution::read::confined_bytes;
 use crate::resolution::rust::identity::{PackageId, TargetId, index_of};
 use crate::resolution::rust::manifest::ManifestFingerprint;
 use crate::resolution::rust::package::RustPackage;
 use crate::resolution::rust::project::RustProject;
 use crate::resolution::rust::target::RustTarget;
+use pedant_types::ConfinedOpenError;
 
 use super::error::RustSnapshotError;
 
@@ -83,14 +85,23 @@ fn check_manifests(project: &RustProject) -> Result<(), RustSnapshotError> {
 ///
 /// An unreadable manifest is its own refusal: reporting it as "changed" would
 /// send the caller to reload a project that fails for another reason entirely.
+/// A manifest whose path left the root, or named another file once it was
+/// open, did change since the project loaded, and is refused as changed.
 fn check_manifest(
     project: &RustProject,
     manifest: &ManifestFingerprint,
 ) -> Result<(), RustSnapshotError> {
     let path = project.root.join(&*manifest.relative);
-    let current = std::fs::read(&path).map_err(|source| RustSnapshotError::ManifestUnreadable {
-        manifest: Box::from(&*manifest.relative),
-        source,
+    let current = confined_bytes(&project.root, &path).map_err(|error| match error {
+        ConfinedOpenError::Unreadable(source) => RustSnapshotError::ManifestUnreadable {
+            manifest: Box::from(&*manifest.relative),
+            source,
+        },
+        ConfinedOpenError::Escaped { .. } | ConfinedOpenError::Replaced => {
+            RustSnapshotError::ProjectManifestsChanged {
+                manifest: Box::from(&*manifest.relative),
+            }
+        }
     })?;
     match digest_bytes(&current) == manifest.digest {
         true => Ok(()),

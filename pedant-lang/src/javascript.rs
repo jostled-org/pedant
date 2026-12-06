@@ -148,7 +148,7 @@ fn detect_imports(
 
         if let Some(&(pattern, capability)) = IMPORT_PATTERNS
             .iter()
-            .find(|&&(pattern, _)| matches_module_prefix(name, pattern))
+            .find(|&&(pattern, _)| matches_module_prefix(name, pattern, b'/'))
         {
             findings.push(CapabilityFinding {
                 capability,
@@ -333,7 +333,7 @@ fn emit_js_import_finding(
     findings: &mut Vec<CapabilityFinding>,
 ) {
     for &(pattern, capability) in IMPORT_PATTERNS {
-        if matches_module_prefix(module_name, pattern) {
+        if matches_module_prefix(module_name, pattern, b'/') {
             let pos = node.start_position();
             findings.push(CapabilityFinding {
                 capability,

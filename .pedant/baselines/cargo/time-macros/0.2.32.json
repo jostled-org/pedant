@@ -4,7 +4,7 @@
   "crate_name": "time-macros",
   "crate_version": "0.2.32",
   "analysis_tier": "syntactic",
-  "timestamp": 1792804180,
+  "timestamp": 1796592909,
   "analysis_completeness": {
     "analyzed_files": 21,
     "skipped_files": 0
@@ -80,6 +80,26 @@
           "column": 38
         },
         "evidence": "time::formatting::Formattable",
+        "origin": "import"
+      },
+      {
+        "capability": "system_time",
+        "location": {
+          "file": "./src/serde_format_description.rs",
+          "line": 153,
+          "column": 37
+        },
+        "evidence": "time::formatting::Formattable",
+        "origin": "import"
+      },
+      {
+        "capability": "system_time",
+        "location": {
+          "file": "./src/serde_format_description.rs",
+          "line": 153,
+          "column": 71
+        },
+        "evidence": "time::parsing::Parsable",
         "origin": "import"
       },
       {

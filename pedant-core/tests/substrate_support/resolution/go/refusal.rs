@@ -13,7 +13,8 @@ use std::path::Path;
 use pedant_core::resolution::go::{GoProject, GoProjectError, GoResolutionLimits};
 
 use crate::resolution::fixture::{FixtureFile, build_repository, repository_root, write_file};
-use crate::resolution::go::fixture::refusal;
+use crate::resolution::go::fixture::{load, refusal};
+use crate::resolution::go::views::requirements;
 
 /// One refusal row: what it declares, the variant its loader owes, and the text
 /// that variant must render.
@@ -197,6 +198,7 @@ fn variant_of(error: &GoProjectError) -> &'static str {
         GoProjectError::NonUtf8Path { .. } => "NonUtf8Path",
         GoProjectError::PathRead { .. } => "PathRead",
         GoProjectError::ManifestRead { .. } => "ManifestRead",
+        GoProjectError::ManifestReplaced { .. } => "ManifestReplaced",
         GoProjectError::ManifestParse { .. } => "ManifestParse",
         GoProjectError::MissingModuleDeclaration { .. } => "MissingModuleDeclaration",
         GoProjectError::DuplicateRequirement { .. } => "DuplicateRequirement",
@@ -328,4 +330,94 @@ fn load_error(root: &Path) -> GoProjectError {
         Ok(project) => panic!("the fixture should be refused, not loaded: {project:?}"),
         Err(error) => error,
     }
+}
+
+/// Replacements that reach a directory already admitted for another module
+/// path. Go refuses both: the directory's `go.mod` declares one path, and the
+/// requirement names another.
+const REUSED_DIRECTORY_REFUSALS: &[RefusalRow] = &[
+    (
+        "a second requirement replaced with an admitted local module's directory",
+        &[
+            (
+                "repo/go.mod",
+                "module example.com/root\n\nrequire (\n\texample.com/a v1.0.0\n\texample.com/b v1.0.0\n)\n\nreplace example.com/a => ./x\n\nreplace example.com/b => ./x\n",
+            ),
+            ("repo/x/go.mod", "module example.com/a\n"),
+        ],
+        "ReplacementModuleMismatch",
+        "declares example.com/a, not example.com/b",
+    ),
+    (
+        "a requirement replaced with the main module's own directory",
+        &[(
+            "repo/go.mod",
+            "module example.com/root\n\nrequire example.com/other v1.0.0\n\nreplace example.com/other => ./\n",
+        )],
+        "ReplacementModuleMismatch",
+        "declares example.com/root, not example.com/other",
+    ),
+];
+
+/// A directory admitted once is still held to the module path each later
+/// requirement names, so it cannot answer for a module it does not declare.
+#[test]
+fn go_project_refuses_a_reused_replacement_directory_that_declares_another_module() {
+    let outcomes: Box<[String]> = REUSED_DIRECTORY_REFUSALS
+        .iter()
+        .map(|(subject, files, _, _)| {
+            let (tree, loaded) = load(files, GoResolutionLimits::default());
+            let outcome = match loaded {
+                Ok(project) => format!(
+                    "{subject}: loaded with requirements {:?}",
+                    requirements(&project)
+                ),
+                Err(error) => format!("{subject}: {} {error}", variant_of(&error)),
+            };
+            drop(tree);
+            outcome
+        })
+        .collect();
+    for ((subject, _, variant, expected), outcome) in
+        REUSED_DIRECTORY_REFUSALS.iter().zip(outcomes.iter())
+    {
+        assert!(
+            outcome.contains(variant) && outcome.contains(expected),
+            "{subject}: expected a {variant} refusal naming {expected:?}; every row gave {outcomes:#?}"
+        );
+    }
+}
+
+/// The control for the reused-directory refusals: two requirements for the
+/// module path a directory declares share that one admitted module.
+const SHARED_DIRECTORY: &[FixtureFile] = &[
+    (
+        "repo/go.mod",
+        "module example.com/root\n\nrequire (\n\texample.com/a v1.0.0\n\texample.com/b v1.0.0\n)\n\nreplace example.com/a => ./x\n\nreplace example.com/b => ./y\n",
+    ),
+    ("repo/x/go.mod", "module example.com/a\n"),
+    (
+        "repo/y/go.mod",
+        "module example.com/b\n\nrequire example.com/a v1.2.0\n",
+    ),
+];
+
+/// A directory reached again for the path it declares is the module already
+/// admitted, so the module check refuses only a path the directory does not
+/// declare.
+#[test]
+fn go_project_shares_a_replacement_directory_reached_again_for_its_own_module() {
+    let (tree, loaded) = load(SHARED_DIRECTORY, GoResolutionLimits::default());
+    let project = loaded.expect("a directory reached twice for its own module path loads");
+    assert_eq!(
+        &*requirements(&project),
+        [
+            "example.com/root|example.com/a|v1.0.0|local:example.com/a",
+            "example.com/root|example.com/b|v1.0.0|local:example.com/b",
+            "example.com/b|example.com/a|v1.2.0|local:example.com/a",
+        ]
+        .map(Box::<str>::from),
+        "both requirements for example.com/a resolve to the one admitted module"
+    );
+    drop(tree);
 }

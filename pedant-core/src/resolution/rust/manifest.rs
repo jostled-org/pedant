@@ -5,8 +5,10 @@ use std::sync::Arc;
 
 use super::error::RustProjectError;
 use super::paths::{path_text, relative_shared};
-use super::toml_view;
+use super::toml_view::Scope;
 use crate::observe::{self, Observation};
+use crate::resolution::read;
+use pedant_types::ConfinedOpenError;
 
 /// One participating manifest and the digest its bytes had at load time.
 ///
@@ -37,11 +39,7 @@ impl ManifestDocument {
     /// read, so one event means one manifest that was read to its end.
     pub(super) fn read(root: &Path, path: &Path) -> Result<Self, RustProjectError> {
         let relative = relative_shared(root, path)?;
-        let text =
-            std::fs::read_to_string(path).map_err(|source| RustProjectError::ManifestRead {
-                path: path_text(path),
-                source,
-            })?;
+        let text = read::confined_text(root, path).map_err(|error| refused(error, root, path))?;
         observe::record(Observation::ManifestRead(&relative));
         let table =
             text.parse::<toml::Table>()
@@ -83,19 +81,19 @@ impl ManifestDocument {
         &self.digest
     }
 
-    /// The whole manifest table.
-    pub(super) fn table(&self) -> &toml::Table {
-        &self.table
+    /// The whole manifest table, read through its typed view.
+    pub(super) fn scope(&self) -> Scope<'_, '_> {
+        Scope::new(&self.relative, &self.table, &[])
     }
 
     /// The `[package]` table, when this manifest declares one.
-    pub(super) fn package(&self) -> Option<&toml::Table> {
-        toml_view::table(&self.table, "package")
+    pub(super) fn package(&self) -> Result<Option<&toml::Table>, RustProjectError> {
+        self.scope().table("package")
     }
 
     /// The `[workspace]` table, when this manifest declares one.
-    pub(super) fn workspace(&self) -> Option<&toml::Table> {
-        toml_view::table(&self.table, "workspace")
+    pub(super) fn workspace(&self) -> Result<Option<&toml::Table>, RustProjectError> {
+        self.scope().table("workspace")
     }
 
     /// This manifest's identity and digest, retained for snapshot freshness.
@@ -109,4 +107,21 @@ impl ManifestDocument {
 
 fn parent_directory(path: &Path) -> PathBuf {
     path.parent().map(Path::to_path_buf).unwrap_or_default()
+}
+
+/// One refused confined manifest open, in the loader's own words.
+fn refused(error: ConfinedOpenError, root: &Path, path: &Path) -> RustProjectError {
+    match error {
+        ConfinedOpenError::Unreadable(source) => RustProjectError::ManifestRead {
+            path: path_text(path),
+            source,
+        },
+        ConfinedOpenError::Escaped { landing } => RustProjectError::OutOfRoot {
+            path: path_text(&landing),
+            root: path_text(root),
+        },
+        ConfinedOpenError::Replaced => RustProjectError::ManifestReplaced {
+            path: path_text(path),
+        },
+    }
 }

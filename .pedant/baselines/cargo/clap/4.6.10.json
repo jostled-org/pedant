@@ -4,7 +4,7 @@
   "crate_name": "clap",
   "crate_version": "4.6.10",
   "analysis_tier": "syntactic",
-  "timestamp": 1796506461,
+  "timestamp": 1796592856,
   "analysis_completeness": {
     "analyzed_files": 22,
     "skipped_files": 0

@@ -4,7 +4,7 @@
   "crate_name": "socket2",
   "crate_version": "0.6.5",
   "analysis_tier": "syntactic",
-  "timestamp": 1792804180,
+  "timestamp": 1796592905,
   "analysis_completeness": {
     "analyzed_files": 6,
     "skipped_files": 0
@@ -406,8 +406,28 @@
         "capability": "ffi",
         "location": {
           "file": "./src/socket.rs",
+          "line": 1299,
+          "column": 17
+        },
+        "evidence": "libc::IP_TRANSPARENT",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/socket.rs",
           "line": 1503,
           "column": 65
+        },
+        "evidence": "libc::IP_MULTICAST_ALL",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/socket.rs",
+          "line": 1524,
+          "column": 17
         },
         "evidence": "libc::IP_MULTICAST_ALL",
         "origin": "import"
@@ -426,8 +446,28 @@
         "capability": "ffi",
         "location": {
           "file": "./src/socket.rs",
+          "line": 1860,
+          "column": 17
+        },
+        "evidence": "libc::IPV6_TRANSPARENT",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/socket.rs",
           "line": 1952,
           "column": 67
+        },
+        "evidence": "libc::IPV6_MULTICAST_ALL",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/socket.rs",
+          "line": 1973,
+          "column": 17
         },
         "evidence": "libc::IPV6_MULTICAST_ALL",
         "origin": "import"
@@ -2086,6 +2126,26 @@
         "capability": "ffi",
         "location": {
           "file": "./src/sys/unix.rs",
+          "line": 463,
+          "column": 5
+        },
+        "evidence": "libc::AF_PACKET",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 465,
+          "column": 5
+        },
+        "evidence": "libc::AF_VSOCK",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
           "line": 466,
           "column": 5
         },
@@ -2306,10 +2366,40 @@
         "capability": "ffi",
         "location": {
           "file": "./src/sys/unix.rs",
+          "line": 744,
+          "column": 30
+        },
+        "evidence": "libc::AF_UNIX",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
           "line": 770,
           "column": 12
         },
         "evidence": "libc::msghdr",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 821,
+          "column": 34
+        },
+        "evidence": "libc::AF_VSOCK",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 832,
+          "column": 29
+        },
+        "evidence": "libc::AF_VSOCK",
         "origin": "import"
       },
       {
@@ -2407,9 +2497,79 @@
         "location": {
           "file": "./src/sys/unix.rs",
           "line": 1061,
+          "column": 23
+        },
+        "evidence": "libc::F_GETFL",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1061,
           "column": 38
         },
         "evidence": "libc::F_SETFL",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1061,
+          "column": 53
+        },
+        "evidence": "libc::O_NONBLOCK",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1063,
+          "column": 26
+        },
+        "evidence": "libc::F_GETFL",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1063,
+          "column": 41
+        },
+        "evidence": "libc::F_SETFL",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1063,
+          "column": 56
+        },
+        "evidence": "libc::O_NONBLOCK",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1072,
+          "column": 13
+        },
+        "evidence": "libc::SOL_SOCKET",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1073,
+          "column": 13
+        },
+        "evidence": "libc::SO_NONBLOCK",
         "origin": "import"
       },
       {
@@ -2456,6 +2616,26 @@
         "capability": "ffi",
         "location": {
           "file": "./src/sys/unix.rs",
+          "line": 1285,
+          "column": 33
+        },
+        "evidence": "libc::IPPROTO_TCP",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1311,
+          "column": 37
+        },
+        "evidence": "libc::IPPROTO_TCP",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
           "line": 1311,
           "column": 56
         },
@@ -2467,9 +2647,29 @@
         "location": {
           "file": "./src/sys/unix.rs",
           "line": 1315,
+          "column": 37
+        },
+        "evidence": "libc::IPPROTO_TCP",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1315,
           "column": 56
         },
         "evidence": "libc::TCP_KEEPCNT",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1322,
+          "column": 33
+        },
+        "evidence": "libc::IPPROTO_TCP",
         "origin": "import"
       },
       {
@@ -2546,10 +2746,60 @@
         "capability": "ffi",
         "location": {
           "file": "./src/sys/unix.rs",
+          "line": 1586,
+          "column": 17
+        },
+        "evidence": "libc::F_GETFD",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1587,
+          "column": 17
+        },
+        "evidence": "libc::F_SETFD",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1588,
+          "column": 17
+        },
+        "evidence": "libc::FD_CLOEXEC",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1610,
+          "column": 13
+        },
+        "evidence": "libc::SOL_SOCKET",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
           "line": 1611,
           "column": 13
         },
         "evidence": "libc::SO_PEERCRED",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1644,
+          "column": 17
+        },
+        "evidence": "libc::SOL_SOCKET",
         "origin": "import"
       },
       {
@@ -2567,9 +2817,49 @@
         "location": {
           "file": "./src/sys/unix.rs",
           "line": 1659,
+          "column": 48
+        },
+        "evidence": "libc::IPPROTO_TCP",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1659,
           "column": 67
         },
         "evidence": "libc::TCP_MAXSEG",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1673,
+          "column": 17
+        },
+        "evidence": "libc::IPPROTO_TCP",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1674,
+          "column": 17
+        },
+        "evidence": "libc::TCP_MAXSEG",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1695,
+          "column": 48
+        },
+        "evidence": "libc::SOL_SOCKET",
         "origin": "import"
       },
       {
@@ -2587,9 +2877,29 @@
         "location": {
           "file": "./src/sys/unix.rs",
           "line": 1713,
+          "column": 53
+        },
+        "evidence": "libc::SOL_SOCKET",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1713,
           "column": 71
         },
         "evidence": "libc::SO_DOMAIN",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1729,
+          "column": 48
+        },
+        "evidence": "libc::SOL_SOCKET",
         "origin": "import"
       },
       {
@@ -2607,9 +2917,49 @@
         "location": {
           "file": "./src/sys/unix.rs",
           "line": 1749,
+          "column": 48
+        },
+        "evidence": "libc::SOL_SOCKET",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1749,
           "column": 66
         },
         "evidence": "libc::SO_MARK",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1769,
+          "column": 17
+        },
+        "evidence": "libc::SOL_SOCKET",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1770,
+          "column": 17
+        },
+        "evidence": "libc::SO_MARK",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1787,
+          "column": 47
+        },
+        "evidence": "libc::IPPROTO_TCP",
         "origin": "import"
       },
       {
@@ -2626,10 +2976,70 @@
         "capability": "ffi",
         "location": {
           "file": "./src/sys/unix.rs",
+          "line": 1806,
+          "column": 17
+        },
+        "evidence": "libc::IPPROTO_TCP",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1807,
+          "column": 17
+        },
+        "evidence": "libc::TCP_CORK",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1829,
+          "column": 47
+        },
+        "evidence": "libc::IPPROTO_TCP",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
           "line": 1829,
           "column": 66
         },
         "evidence": "libc::TCP_QUICKACK",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1853,
+          "column": 17
+        },
+        "evidence": "libc::IPPROTO_TCP",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1854,
+          "column": 17
+        },
+        "evidence": "libc::TCP_QUICKACK",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1873,
+          "column": 17
+        },
+        "evidence": "libc::IPPROTO_TCP",
         "origin": "import"
       },
       {
@@ -2646,8 +3056,58 @@
         "capability": "ffi",
         "location": {
           "file": "./src/sys/unix.rs",
+          "line": 1893,
+          "column": 17
+        },
+        "evidence": "libc::IPPROTO_TCP",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1894,
+          "column": 17
+        },
+        "evidence": "libc::TCP_THIN_LINEAR_TIMEOUTS",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1908,
+          "column": 48
+        },
+        "evidence": "libc::IPPROTO_TCP",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
           "line": 1908,
           "column": 67
+        },
+        "evidence": "libc::TCP_NOTSENT_LOWAT",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1922,
+          "column": 17
+        },
+        "evidence": "libc::IPPROTO_TCP",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1923,
+          "column": 17
         },
         "evidence": "libc::TCP_NOTSENT_LOWAT",
         "origin": "import"
@@ -2666,10 +3126,50 @@
         "capability": "ffi",
         "location": {
           "file": "./src/sys/unix.rs",
+          "line": 1943,
+          "column": 13
+        },
+        "evidence": "libc::SOL_SOCKET",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
           "line": 1944,
           "column": 13
         },
         "evidence": "libc::SO_BINDTODEVICE",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1976,
+          "column": 13
+        },
+        "evidence": "libc::SOL_SOCKET",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1977,
+          "column": 13
+        },
+        "evidence": "libc::SO_BINDTODEVICE",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 1991,
+          "column": 13
+        },
+        "evidence": "libc::SOL_SOCKET",
         "origin": "import"
       },
       {
@@ -2696,6 +3196,16 @@
         "capability": "ffi",
         "location": {
           "file": "./src/sys/unix.rs",
+          "line": 2043,
+          "column": 17
+        },
+        "evidence": "libc::SOL_SOCKET",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
           "line": 2044,
           "column": 17
         },
@@ -2716,10 +3226,130 @@
         "capability": "ffi",
         "location": {
           "file": "./src/sys/unix.rs",
+          "line": 2094,
+          "column": 17
+        },
+        "evidence": "libc::SOL_SOCKET",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2095,
+          "column": 17
+        },
+        "evidence": "libc::SO_BINDTOIFINDEX",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2131,
+          "column": 76
+        },
+        "evidence": "libc::IP_BOUND_IF",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2135,
+          "column": 55
+        },
+        "evidence": "libc::SOL_SOCKET",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2135,
+          "column": 73
+        },
+        "evidence": "libc::SO_BINDTOIFINDEX",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2171,
+          "column": 69
+        },
+        "evidence": "libc::IPV6_BOUND_IF",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2176,
+          "column": 55
+        },
+        "evidence": "libc::SOL_SOCKET",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2176,
+          "column": 73
+        },
+        "evidence": "libc::SO_BINDTOIFINDEX",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2190,
+          "column": 48
+        },
+        "evidence": "libc::SOL_SOCKET",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
           "line": 2190,
           "column": 66
         },
         "evidence": "libc::SO_INCOMING_CPU",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2203,
+          "column": 17
+        },
+        "evidence": "libc::SOL_SOCKET",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2204,
+          "column": 17
+        },
+        "evidence": "libc::SO_INCOMING_CPU",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2227,
+          "column": 48
+        },
+        "evidence": "libc::SOL_SOCKET",
         "origin": "import"
       },
       {
@@ -2736,10 +3366,70 @@
         "capability": "ffi",
         "location": {
           "file": "./src/sys/unix.rs",
+          "line": 2251,
+          "column": 17
+        },
+        "evidence": "libc::SOL_SOCKET",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2252,
+          "column": 17
+        },
+        "evidence": "libc::SO_REUSEPORT",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2266,
+          "column": 48
+        },
+        "evidence": "libc::SOL_SOCKET",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
           "line": 2266,
           "column": 66
         },
         "evidence": "libc::SO_REUSEPORT_LB",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2280,
+          "column": 17
+        },
+        "evidence": "libc::SOL_SOCKET",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2281,
+          "column": 17
+        },
+        "evidence": "libc::SO_REUSEPORT_LB",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2298,
+          "column": 48
+        },
+        "evidence": "libc::SOL_IP",
         "origin": "import"
       },
       {
@@ -2756,8 +3446,58 @@
         "capability": "ffi",
         "location": {
           "file": "./src/sys/unix.rs",
+          "line": 2318,
+          "column": 17
+        },
+        "evidence": "libc::SOL_IP",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2319,
+          "column": 17
+        },
+        "evidence": "libc::IP_FREEBIND",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2335,
+          "column": 48
+        },
+        "evidence": "libc::SOL_IPV6",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
           "line": 2335,
           "column": 64
+        },
+        "evidence": "libc::IPV6_FREEBIND",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2375,
+          "column": 17
+        },
+        "evidence": "libc::SOL_IPV6",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2376,
+          "column": 17
         },
         "evidence": "libc::IPV6_FREEBIND",
         "origin": "import"
@@ -2786,10 +3526,50 @@
         "capability": "ffi",
         "location": {
           "file": "./src/sys/unix.rs",
+          "line": 2559,
+          "column": 17
+        },
+        "evidence": "libc::IPPROTO_TCP",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
           "line": 2560,
           "column": 17
         },
         "evidence": "libc::TCP_USER_TIMEOUT",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2582,
+          "column": 55
+        },
+        "evidence": "libc::IPPROTO_TCP",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2582,
+          "column": 74
+        },
+        "evidence": "libc::TCP_USER_TIMEOUT",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2610,
+          "column": 17
+        },
+        "evidence": "libc::SOL_SOCKET",
         "origin": "import"
       },
       {
@@ -2807,9 +3587,29 @@
         "location": {
           "file": "./src/sys/unix.rs",
           "line": 2624,
+          "column": 44
+        },
+        "evidence": "libc::SOL_SOCKET",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2624,
           "column": 62
         },
         "evidence": "libc::SO_DETACH_FILTER",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2635,
+          "column": 65
+        },
+        "evidence": "libc::SOL_SOCKET",
         "origin": "import"
       },
       {
@@ -2836,7 +3636,27 @@
         "capability": "ffi",
         "location": {
           "file": "./src/sys/unix.rs",
+          "line": 2689,
+          "column": 17
+        },
+        "evidence": "libc::IPV6_TCLASS",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
           "line": 2707,
+          "column": 13
+        },
+        "evidence": "libc::TCP_CONGESTION",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2725,
           "column": 13
         },
         "evidence": "libc::TCP_CONGESTION",
@@ -2866,10 +3686,50 @@
         "capability": "ffi",
         "location": {
           "file": "./src/sys/unix.rs",
+          "line": 2761,
+          "column": 44
+        },
+        "evidence": "libc::SOL_DCCP",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2761,
+          "column": 60
+        },
+        "evidence": "libc::DCCP_SOCKOPT_SERVICE",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2769,
+          "column": 44
+        },
+        "evidence": "libc::SOL_DCCP",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
           "line": 2769,
           "column": 60
         },
         "evidence": "libc::DCCP_SOCKOPT_CCID",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2779,
+          "column": 44
+        },
+        "evidence": "libc::SOL_DCCP",
         "origin": "import"
       },
       {
@@ -2887,9 +3747,29 @@
         "location": {
           "file": "./src/sys/unix.rs",
           "line": 2789,
+          "column": 44
+        },
+        "evidence": "libc::SOL_DCCP",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2789,
           "column": 60
         },
         "evidence": "libc::DCCP_SOCKOPT_RX_CCID",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2801,
+          "column": 17
+        },
+        "evidence": "libc::SOL_DCCP",
         "origin": "import"
       },
       {
@@ -2906,10 +3786,70 @@
         "capability": "ffi",
         "location": {
           "file": "./src/sys/unix.rs",
+          "line": 2818,
+          "column": 17
+        },
+        "evidence": "libc::SOL_DCCP",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2819,
+          "column": 17
+        },
+        "evidence": "libc::DCCP_SOCKOPT_SERVER_TIMEWAIT",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2836,
+          "column": 17
+        },
+        "evidence": "libc::SOL_DCCP",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
           "line": 2837,
           "column": 17
         },
         "evidence": "libc::DCCP_SOCKOPT_SEND_CSCOV",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2850,
+          "column": 44
+        },
+        "evidence": "libc::SOL_DCCP",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2850,
+          "column": 60
+        },
+        "evidence": "libc::DCCP_SOCKOPT_SEND_CSCOV",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2863,
+          "column": 17
+        },
+        "evidence": "libc::SOL_DCCP",
         "origin": "import"
       },
       {
@@ -2926,6 +3866,36 @@
         "capability": "ffi",
         "location": {
           "file": "./src/sys/unix.rs",
+          "line": 2877,
+          "column": 44
+        },
+        "evidence": "libc::SOL_DCCP",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2877,
+          "column": 60
+        },
+        "evidence": "libc::DCCP_SOCKOPT_RECV_CSCOV",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2889,
+          "column": 17
+        },
+        "evidence": "libc::SOL_DCCP",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
           "line": 2890,
           "column": 17
         },
@@ -2936,10 +3906,50 @@
         "capability": "ffi",
         "location": {
           "file": "./src/sys/unix.rs",
+          "line": 2906,
+          "column": 17
+        },
+        "evidence": "libc::SOL_DCCP",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2907,
+          "column": 17
+        },
+        "evidence": "libc::DCCP_SOCKOPT_QPOLICY_TXQLEN",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2927,
+          "column": 13
+        },
+        "evidence": "libc::SOL_DCCP",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
           "line": 2928,
           "column": 13
         },
         "evidence": "libc::DCCP_SOCKOPT_AVAILABLE_CCIDS",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2944,
+          "column": 17
+        },
+        "evidence": "libc::SOL_DCCP",
         "origin": "import"
       },
       {
@@ -2957,7 +3967,37 @@
         "location": {
           "file": "./src/sys/unix.rs",
           "line": 2955,
+          "column": 44
+        },
+        "evidence": "libc::SOL_SOCKET",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2955,
           "column": 62
+        },
+        "evidence": "libc::SO_BUSY_POLL",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2966,
+          "column": 17
+        },
+        "evidence": "libc::SOL_SOCKET",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/sys/unix.rs",
+          "line": 2967,
+          "column": 17
         },
         "evidence": "libc::SO_BUSY_POLL",
         "origin": "import"

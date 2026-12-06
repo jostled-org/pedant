@@ -1,5 +1,4 @@
-//! Every workspace, source text, configuration, and shared assertion the
-//! semantic cases read.
+//! Every workspace, source text, and configuration the semantic cases read.
 //!
 //! Stated once. A case that built its own fixture could differ from its
 //! neighbours in a second way and pass or fail for the wrong reason.
@@ -9,7 +8,6 @@ use std::sync::{Arc, OnceLock};
 use pedant_core::SemanticFileAnalysis;
 use pedant_core::check_config::CheckConfig;
 use pedant_core::ir;
-use pedant_core::ir::DataFlowKind;
 
 use crate::semantic_context_fixture::TestSemanticContext;
 
@@ -36,10 +34,17 @@ pub(crate) fn fixture_lib_path() -> String {
         .into_owned()
 }
 
-pub(crate) fn parse_fixture() -> syn::File {
+/// The fixture library's text beside the tree parsed from it.
+pub(crate) struct Fixture {
+    pub(crate) source: String,
+    pub(crate) syntax: syn::File,
+}
+
+pub(crate) fn parse_fixture() -> Fixture {
     let lib_path = fixture_workspace_root().join("src").join("lib.rs");
     let source = std::fs::read_to_string(&lib_path).expect("fixture lib.rs should exist");
-    syn::parse_file(&source).expect("fixture should parse")
+    let syntax = syn::parse_file(&source).expect("fixture should parse");
+    Fixture { source, syntax }
 }
 
 pub(crate) fn dataflow_workspace_root() -> PathBuf {
@@ -85,16 +90,6 @@ pub(crate) fn dataflow_source() -> String {
     std::fs::read_to_string(&lib_path).expect("dataflow lib.rs should exist")
 }
 
-/// Which of a function summary's three issue lists a row reads.
-pub(crate) enum IssueCategory {
-    /// Dead stores, discarded results, and the rest of the quality set.
-    Quality,
-    /// Repeated calls, clones, allocations, and collects.
-    Performance,
-    /// Locks and spawns.
-    Concurrency,
-}
-
 /// Load the dataflow fixture's file analysis (shared across tests).
 pub(crate) fn dataflow_file_analysis() -> Arc<SemanticFileAnalysis> {
     static ANALYSIS: OnceLock<Arc<SemanticFileAnalysis>> = OnceLock::new();
@@ -109,31 +104,6 @@ pub(crate) fn dataflow_file_analysis() -> Arc<SemanticFileAnalysis> {
     }))
 }
 
-/// Assert that `fn_name` produces exactly `expected` findings of `kind`
-/// in the given issue category. Panics with a descriptive message on mismatch.
-pub(crate) fn assert_function_issue_count(
-    analysis: &SemanticFileAnalysis,
-    fn_name: &str,
-    category: IssueCategory,
-    kind: DataFlowKind,
-    expected: usize,
-) {
-    let summary = analysis
-        .function(fn_name)
-        .unwrap_or_else(|| panic!("should find {fn_name}"));
-    let facts = match category {
-        IssueCategory::Quality => summary.quality_issues(),
-        IssueCategory::Performance => summary.performance_issues(),
-        IssueCategory::Concurrency => summary.concurrency_issues(),
-    };
-    let matched: Vec<_> = facts.iter().filter(|f| f.kind == kind).collect();
-    assert_eq!(
-        matched.len(),
-        expected,
-        "expected {expected} {kind:?} in {fn_name}(), got: {matched:?}"
-    );
-}
-
 pub(crate) fn count_by_kind(
     facts: &[ir::DataFlowFact],
 ) -> std::collections::BTreeMap<Box<str>, usize> {
@@ -144,4 +114,28 @@ pub(crate) fn count_by_kind(
             .or_insert(0) += 1;
     }
     counts
+}
+
+/// The 1-based line of the one `source` line that contains `needle`.
+///
+/// A case names a line by its text rather than its number, so a fixture edit
+/// above it cannot move the assertion onto a different line.
+pub(crate) fn line_of(source: &str, needle: &str) -> usize {
+    let lines: Box<[usize]> = source
+        .lines()
+        .enumerate()
+        .filter(|(_, text)| text.contains(needle))
+        .map(|(index, _)| index + 1)
+        .collect();
+    assert_eq!(
+        lines.len(),
+        1,
+        "`{needle}` should mark exactly one fixture line, found {lines:?}"
+    );
+    lines[0]
+}
+
+/// The 1-based line of the one dataflow fixture line that contains `needle`.
+pub(crate) fn dataflow_line(needle: &str) -> usize {
+    line_of(&dataflow_source(), needle)
 }

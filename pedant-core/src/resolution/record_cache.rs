@@ -166,8 +166,8 @@ impl<Inventory> RecordCache<Inventory> {
         let relative = path.as_str();
         let canonical = language.confine(&self.root, relative)?;
         observe::record(Observation::SourceRead(relative));
-        let bytes = read::bounded(&canonical, language.bounds(self.consumed))
-            .map_err(|fault| language.refusal(fault))?;
+        let bytes = read::bounded(&self.root, &canonical, language.bounds(self.consumed))
+            .map_err(|fault| language.refusal(fault, relative))?;
         let charged = read::byte_count(&bytes);
         let text = language.decode(bytes)?;
         let inventory = language.inventory(relative, &text)?;

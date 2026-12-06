@@ -1,25 +1,24 @@
+//! The semantic tier's loader, compiled only with the `semantic` feature.
+//!
+//! Nothing else names this module: a run reaches it through
+//! `SemanticArgs::semantic_loader`, whose feature-less implementation returns
+//! no loader at all, so no stub stands in for it.
+
 use std::io::Write;
+use std::time::Instant;
 
 use pedant_core::SemanticContext;
 
-#[cfg(feature = "semantic")]
 use super::project::discover_requested_workspace_root;
 
-/// Load `SemanticContext` when `--semantic` is requested.
+/// Load the `SemanticContext` for the workspace that holds `files`.
 ///
-/// Returns `None` (with a stderr warning) if loading fails or the flag is absent.
-#[cfg(feature = "semantic")]
-pub(crate) fn load_semantic_if_requested(
-    enabled: bool,
+/// Returns `None` (with a stderr warning) if no workspace is found or loading
+/// fails, and the run falls back to syntactic analysis.
+pub(crate) fn load_workspace_semantic<W: Write>(
     files: &[String],
-    stderr: &mut impl Write,
+    stderr: &mut W,
 ) -> Option<SemanticContext> {
-    use std::time::Instant;
-
-    if !enabled {
-        return None;
-    }
-
     let root = match discover_requested_workspace_root(files) {
         Ok(Some(root)) => root,
         Ok(None) => {
@@ -66,14 +65,4 @@ pub(crate) fn load_semantic_if_requested(
             None
         }
     }
-}
-
-/// Stub when the `semantic` feature is disabled — always returns `None`.
-#[cfg(not(feature = "semantic"))]
-pub(crate) fn load_semantic_if_requested(
-    _enabled: bool,
-    _files: &[String],
-    _stderr: &mut impl Write,
-) -> Option<SemanticContext> {
-    None
 }

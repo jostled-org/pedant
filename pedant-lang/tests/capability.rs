@@ -49,6 +49,11 @@ mod manifest_cases;
 #[path = "capability_support/tree_sitter_cases.rs"]
 mod tree_sitter_cases;
 
+/// What a string-literal finding states, in every configuration: where the
+/// literal opens, its text, and how much of a secret its evidence shows.
+#[path = "capability_support/literal_evidence_cases.rs"]
+mod literal_evidence_cases;
+
 /// Extension and detection behavior this crate must keep.
 #[path = "capability_support/retained_behavior.rs"]
 mod retained_behavior;

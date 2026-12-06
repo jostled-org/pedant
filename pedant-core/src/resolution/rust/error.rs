@@ -34,6 +34,18 @@ pub enum RustProjectError {
         #[source]
         source: std::io::Error,
     },
+    /// Once a manifest was open, its path named another file than the one
+    /// opened: it was replaced, or a directory on it swapped, during the read.
+    /// Only a platform whose confined open checks identity after an open by
+    /// name reports this; the Unix walk never opens by name (see
+    /// [`pedant_types::open_confined`]).
+    #[error(
+        "{path} was replaced while it was read, so the file opened is not the one the root holds"
+    )]
+    ManifestReplaced {
+        /// The manifest path whose file changed under the open.
+        path: Box<str>,
+    },
     /// A manifest is not valid TOML, or does not match Cargo's schema.
     #[error("failed to parse manifest {path}: {message}")]
     ManifestParse {
@@ -41,6 +53,22 @@ pub enum RustProjectError {
         path: Box<str>,
         /// The single-owner reason this manifest was rejected.
         message: Box<str>,
+    },
+    /// A manifest key holds a value of a type Cargo's schema does not give it.
+    ///
+    /// Its own refusal rather than an absent key: reading `edition = 2021` as
+    /// absent compiles the package as Rust 2015, and reading `path = 5` as
+    /// absent makes an in-repository dependency external.
+    #[error("manifest {path} gives `{key}` the value {value}, but Cargo requires {expected}")]
+    InvalidManifestValue {
+        /// The manifest holding the rejected value.
+        path: Box<str>,
+        /// The dotted key path, as TOML spells it.
+        key: Box<str>,
+        /// The rejected value, as the manifest wrote it.
+        value: Box<str>,
+        /// What Cargo accepts for this key.
+        expected: &'static str,
     },
     /// A package declares no version and inherits none.
     #[error("manifest {path} declares no package version")]

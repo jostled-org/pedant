@@ -7,13 +7,11 @@ use pedant_core::project::{CargoMetadata, FileShape, ProjectContext, check_proje
 use pedant_core::{AnalysisResult, Config, SemanticContext, Violation};
 use pedant_types::{AnalysisTier, CapabilityProfile};
 
-use super::analyze_at::AnalyzeAt;
 use super::config::{self, WorkspaceConfig};
-use super::crate_index::{
-    self, CrateIndex, analyze_build_script_at, analyze_non_rust_or_manifest, analyze_source_at,
-    recompute_aggregates,
-};
-use super::error::IndexError;
+use super::crate_index::{self, CrateIndex, analyze_role, recompute_aggregates};
+use super::error::{IndexError, Unreadable};
+use super::layout::FileRole;
+use super::watch_plan::{self, WatchPlan};
 use super::workspace;
 
 /// Cached analysis results for every crate in a Cargo workspace.
@@ -41,13 +39,13 @@ impl WorkspaceIndex {
     ) -> Result<Self, IndexError> {
         let config = config::load_workspace_config(workspace_root);
         let mut crates = BTreeMap::new();
+        let mut degraded_files = BTreeMap::new();
 
-        let members = workspace::member_directories_with_names(workspace_root)?;
-
-        for (member_dir, crate_name) in members {
-            let crate_idx =
-                crate_index::build_crate_index(&member_dir, &config, semantic.as_ref())?;
-            crates.insert(crate_name, crate_idx);
+        for member in workspace::workspace_members(workspace_root)? {
+            let (crate_idx, unreadable) =
+                crate_index::build_crate_index(member.layout, &config, semantic.as_ref())?;
+            crates.insert(member.name, crate_idx);
+            degraded_files.extend(unreadable.into_iter().map(degraded_entry));
         }
 
         let project_violations = compute_project_violations(&crates, workspace_root, config.base());
@@ -61,7 +59,7 @@ impl WorkspaceIndex {
             semantic_root: semantic_available
                 .then(|| workspace_root.to_path_buf().into_boxed_path()),
             semantic_available,
-            degraded_files: BTreeMap::new(),
+            degraded_files,
         })
     }
 
@@ -133,81 +131,62 @@ impl WorkspaceIndex {
 
     /// Incrementally re-analyze a single file and update its owning crate's cache.
     ///
-    /// The owning crate is determined by matching the file path against crate roots.
-    /// Handles Rust source files, `build.rs`, non-Rust source files, and manifests.
-    /// Path overrides are re-resolved so the file's effective config stays correct,
-    /// and the project-level checks are recomputed since the file set may have changed.
+    /// The owning crate and the file's role come from the same layout rules
+    /// startup indexing reads, so a reindex of an unchanged file states the
+    /// startup answer again. A path no crate holds has nothing to analyze, and
+    /// any stale entry for it is dropped. Path overrides are re-resolved so the
+    /// file's effective config stays correct, and the project-level checks are
+    /// recomputed since the file set may have changed.
     pub fn reindex_file(&mut self, path: &Path) -> Result<(), IndexError> {
-        let path_lossy = path.to_string_lossy();
-        let path_key: Box<str> = path_lossy.as_ref().into();
-        let is_rust = path.extension().is_some_and(|ext| ext == "rs");
-        let is_build_script = path.file_name().is_some_and(|n| n == "build.rs");
-        let semantic_root = self.semantic_root.as_deref();
-        let analyzed = match (is_rust, is_build_script) {
-            (true, true) => reindex_rust(
-                &self.config,
-                semantic_root,
-                path,
-                &path_lossy,
-                analyze_build_script_at,
-            )?
-            .map(|(result, shape)| (result, Some(shape))),
-            (true, false) => reindex_rust(
-                &self.config,
-                semantic_root,
-                path,
-                &path_lossy,
-                analyze_source_at,
-            )?
-            .map(|(result, shape)| (result, Some(shape))),
-            (false, _) => Some((analyze_non_rust_or_manifest(path)?, None)),
+        let Some((owner, role)) = locate(&self.crates, path) else {
+            self.remove_file(path);
+            return Ok(());
         };
-
-        let Some((result, shape)) = analyzed else {
+        let semantic = match role {
+            FileRole::RustSource | FileRole::BuildScript => {
+                load_semantic_for_reindex(self.semantic_root.as_deref())
+            }
+            FileRole::NonRust | FileRole::Manifest => None,
+        };
+        let Some(analyzed) = analyze_role(role, path, &self.config, semantic.as_ref())? else {
             // A path override disabled analysis for this file; drop any stale entry.
             self.remove_file(path);
             return Ok(());
         };
 
-        {
-            let crate_index = match find_owning_crate(&mut self.crates, path) {
-                Some(ci) => ci,
-                None => return Ok(()),
-            };
-
-            crate_index.files.insert(path_key.clone(), result);
-            // A non-Rust file has no shape; clear any stale one so shapes stay
-            // aligned with files.
-            match shape {
-                Some(shape) => crate_index.shapes.insert(path_key.clone(), shape),
-                None => crate_index.shapes.remove(path_key.as_ref()),
-            };
+        let key: Box<str> = path.to_string_lossy().into();
+        if let Some(crate_index) = self.crates.get_mut(&owner) {
+            crate_index.insert(key.clone(), analyzed);
             recompute_aggregates(crate_index, self.config.gate());
         }
-        self.degraded_files.remove(path_key.as_ref());
+        self.degraded_files.remove(key.as_ref());
         self.project_violations =
             compute_project_violations(&self.crates, &self.workspace_root, self.config.base());
         Ok(())
     }
 
     /// Drop a file's cached result and recompute the owning crate's profile.
+    ///
+    /// A path no crate holds changes nothing beyond clearing a degraded mark.
     pub fn remove_file(&mut self, path: &Path) {
         let path_lossy = path.to_string_lossy();
-        {
-            let crate_index = match find_owning_crate(&mut self.crates, path) {
-                Some(ci) => ci,
-                None => return,
-            };
-            crate_index.files.remove(path_lossy.as_ref());
-            crate_index.shapes.remove(path_lossy.as_ref());
-            recompute_aggregates(crate_index, self.config.gate());
-        }
         self.degraded_files.remove(path_lossy.as_ref());
+        let Some(crate_index) = self
+            .crates
+            .values_mut()
+            .find(|crate_index| crate_index.files.contains_key(path_lossy.as_ref()))
+        else {
+            return;
+        };
+        crate_index.remove(&path_lossy);
+        recompute_aggregates(crate_index, self.config.gate());
         self.project_violations =
             compute_project_violations(&self.crates, &self.workspace_root, self.config.base());
     }
 
-    /// Record that a file could not be reindexed and the cached result is stale.
+    /// Record that a path could not be read and what it holds may be missing
+    /// or stale: a file that failed to reindex, or a directory a walk could
+    /// not enter.
     pub fn mark_file_degraded(&mut self, path: &Path, error: &IndexError) {
         self.degraded_files.insert(
             path.to_string_lossy().into(),
@@ -215,39 +194,50 @@ impl WorkspaceIndex {
         );
     }
 
-    /// Degraded files for a crate whose cached results may be stale.
+    /// Degraded paths inside a crate's package, with why each is degraded.
     pub fn crate_degraded_files(&self, name: &str) -> Option<impl Iterator<Item = (&str, &str)>> {
-        let crate_root = self.crates.get(name)?.root.as_path();
+        let layout = &self.crates.get(name)?.layout;
         Some(
             self.degraded_files
                 .iter()
-                .filter(move |(path, _)| Path::new(path.as_ref()).starts_with(crate_root))
+                .filter(move |(path, _)| layout.holds(Path::new(path.as_ref())))
                 .map(|(path, error)| (path.as_ref(), error.as_ref())),
         )
     }
 
-    /// Yield all crate root directories for file watcher registration.
-    pub fn crate_roots(&self) -> impl Iterator<Item = &Path> {
-        self.crates.values().map(|c| c.root.as_path())
+    /// The registrations a watcher needs to see every change to an indexed
+    /// file. See [`WatchTarget`](super::WatchTarget) for what each one covers.
+    ///
+    /// With `None`, the plan covers every crate. With a directory created
+    /// after the watch began, it covers that directory alone, planned for the
+    /// crate whose own directory it is.
+    pub fn watch_plan(&self, new_directory: Option<&Path>) -> WatchPlan {
+        let layouts = self.crates.values().map(|crate_index| &crate_index.layout);
+        match new_directory {
+            None => watch_plan::plan(layouts),
+            Some(directory) => watch_plan::plan_new_directory(layouts, directory),
+        }
     }
 }
 
-/// Re-analyze a Rust file through the file's resolved config.
+/// One unreadable path as a degraded entry: the path, and why.
+fn degraded_entry(unreadable: Unreadable) -> (Box<str>, Box<str>) {
+    (
+        unreadable.path.to_string_lossy().into(),
+        unreadable.error.to_string().into_boxed_str(),
+    )
+}
+
+/// Replace every cached result in `index` with a fresh analysis of the tree
+/// on disk.
 ///
-/// Returns `None` when a path override disables analysis for this file.
-fn reindex_rust(
-    config: &WorkspaceConfig,
-    semantic_root: Option<&Path>,
-    path: &Path,
-    path_str: &str,
-    analyze: AnalyzeAt,
-) -> Result<Option<(AnalysisResult, FileShape)>, IndexError> {
-    let Some(cfg) = config.resolve_for_path(path_str) else {
-        return Ok(None);
-    };
-    let semantic = load_semantic_for_reindex(semantic_root);
-    let analyzed = analyze(path, path_str, &cfg, semantic.as_ref())?;
-    Ok(Some(analyzed))
+/// Recovery from a poisoned lock calls this: whatever a panicking update left
+/// behind is dropped rather than trusted. Semantic context is loaded again when
+/// the index was built with it. On failure the index is left as it was.
+pub(super) fn rebuild(index: &mut WorkspaceIndex) -> Result<(), IndexError> {
+    let semantic = load_semantic_for_reindex(index.semantic_root.as_deref());
+    *index = WorkspaceIndex::build(&index.workspace_root, semantic)?;
+    Ok(())
 }
 
 /// Run the whole-workspace structural checks over the indexed Rust files.
@@ -306,16 +296,24 @@ fn run_cargo_metadata(workspace_root: &Path) -> Option<CargoMetadata> {
         .args(["metadata", "--format-version", "1"])
         .current_dir(workspace_root)
         .output();
-    match output {
-        Ok(out) if out.status.success() => serde_json::from_slice(&out.stdout).ok(),
-        _ => {
-            drop(writeln!(
-                std::io::stderr(),
-                "warning: feature-boundary: `cargo metadata` unavailable; skipping the check"
-            ));
-            None
-        }
+    let stdout = match output {
+        Ok(out) if out.status.success() => out.stdout,
+        Ok(out) => return skip_feature_boundary(&format!("exit status {}", out.status)),
+        Err(error) => return skip_feature_boundary(&error.to_string()),
+    };
+    match serde_json::from_slice(&stdout) {
+        Ok(metadata) => Some(metadata),
+        Err(error) => skip_feature_boundary(&format!("unreadable output: {error}")),
     }
+}
+
+/// Warn that the feature-boundary check is skipped, and why.
+fn skip_feature_boundary(reason: &str) -> Option<CargoMetadata> {
+    drop(writeln!(
+        std::io::stderr(),
+        "warning: feature-boundary: `cargo metadata` unavailable ({reason}); skipping the check"
+    ));
+    None
 }
 
 #[cfg(feature = "semantic")]
@@ -330,13 +328,21 @@ fn load_semantic_for_reindex(workspace_root: Option<&Path>) -> Option<SemanticCo
     workspace_root.and(None)
 }
 
-/// Find the crate whose root directory is a prefix of the given path.
-fn find_owning_crate<'a>(
-    crates: &'a mut BTreeMap<Box<str>, CrateIndex>,
-    path: &Path,
-) -> Option<&'a mut CrateIndex> {
+/// The crate that holds `path`, and what the file is to it.
+///
+/// A build script belongs to the crate whose manifest names it, wherever it
+/// lives. Any other file belongs to the deepest crate root whose layout holds
+/// it; the package boundary already keeps a parent crate from claiming a
+/// nested package's files.
+fn locate(crates: &BTreeMap<Box<str>, CrateIndex>, path: &Path) -> Option<(Box<str>, FileRole)> {
     crates
-        .values_mut()
-        .filter(|crate_index| path.starts_with(&crate_index.root))
-        .max_by_key(|crate_index| crate_index.root.components().count())
+        .iter()
+        .filter_map(|(name, crate_index)| {
+            crate_index
+                .layout
+                .role(path)
+                .map(|role| (name, role, crate_index.layout.root().components().count()))
+        })
+        .max_by_key(|(_, role, depth)| (*role == FileRole::BuildScript, *depth))
+        .map(|(name, role, _)| (name.clone(), role))
 }

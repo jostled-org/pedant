@@ -9,7 +9,9 @@
 //!
 //! A macro invocation found among the tokens of another macro's arguments is
 //! read here too, but it is no source parse and records none: its tokens come
-//! from a tree this route already parsed and counted.
+//! from a tree this route already parsed and counted. The same holds for the
+//! type text rust-analyzer resolves at a position, which enrichment reads as a
+//! type: it is display text about a source this route already parsed.
 
 use proc_macro2::{Group, Ident, TokenStream, TokenTree};
 
@@ -54,6 +56,14 @@ pub(crate) fn parse_source_for_edition(
         Err(error) if permits_bare_callable_traits => repair_legacy_callable_traits(source, error),
         Err(error) => Err(error),
     }
+}
+
+/// Read rust-analyzer's display text for a resolved type as a type. A text
+/// that is not Rust type syntax, such as `{unknown}` or a closure type, is an
+/// error: it states nothing a classification could read.
+#[cfg(feature = "semantic")]
+pub(crate) fn parse_resolved_type(text: &str) -> syn::Result<syn::Type> {
+    syn::parse_str::<syn::Type>(text)
 }
 
 /// Read `tokens` as one macro invocation, `path ! group`.

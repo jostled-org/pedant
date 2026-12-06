@@ -34,7 +34,7 @@
 //!
 //! let source = "fn load() {\n    use std::fs;\n}\n";
 //! let syntax = syn::parse_file(source).expect("source parses");
-//! let ir = extract("example.rs", &syntax, None);
+//! let ir = extract("example.rs", &syntax);
 //! let analysis = detect_capabilities(&ir, None);
 //!
 //! // The flat profile stays the persisted and policy authority.
@@ -107,14 +107,15 @@ pub use check_config::{
 pub use checks::{ALL_CHECKS, CheckInfo};
 #[cfg(feature = "checks")]
 pub use gate::{
-    GateAnchor, GateEvidence, GateInputSummary, GateLocation, GateRuleInfo, GateSeverity,
-    GateVerdict, ModuleBoundaryEntity, ModuleBoundaryEvidence, ModuleBoundaryFact,
+    GateAnchor, GateEvidence, GateInputSummary, GateLocation, GateRuleInfo, GateScope,
+    GateSeverity, GateVerdict, ModuleBoundaryEntity, ModuleBoundaryEvidence, ModuleBoundaryFact,
     ModuleBoundaryInput, ModuleBoundaryInputError, ModuleBoundaryMeasurement, all_gate_rules,
-    all_module_boundary_rules, evaluate_gate_rules, evaluate_module_boundary_rules,
+    all_module_boundary_rules, evaluate_capability_gate, evaluate_gate_rules,
+    evaluate_module_boundary_rules,
 };
 #[cfg(feature = "checks")]
 pub use lint::{
-    LintError, analyze, analyze_build_script, analyze_build_script_with_shape,
+    AnalyzeError, LintError, analyze, analyze_build_script, analyze_build_script_with_shape,
     analyze_with_build_script, analyze_with_shape, determine_analysis_tier, discover_build_script,
     discover_crate_root, discover_workspace_root, lint_file, lint_str,
 };

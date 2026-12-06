@@ -24,10 +24,17 @@ fn fixture_lib_path() -> String {
         .into_owned()
 }
 
-fn parse_fixture() -> syn::File {
+/// The fixture library's text beside the tree parsed from it.
+struct Fixture {
+    source: String,
+    syntax: syn::File,
+}
+
+fn parse_fixture() -> Fixture {
     let lib_path = fixture_workspace_root().join("src").join("lib.rs");
     let source = std::fs::read_to_string(&lib_path).expect("fixture lib.rs should exist");
-    syn::parse_file(&source).expect("fixture should parse")
+    let syntax = syn::parse_file(&source).expect("fixture should parse");
+    Fixture { source, syntax }
 }
 
 /// 2.T1: Extraction enriches bindings, type refs, and receivers in one batch.
@@ -37,9 +44,9 @@ fn test_extract_semantic_enrichment_batches_binding_and_type_resolution() {
     let root = fixture_workspace_root();
     let ctx = SemanticContext::load(&root).expect("workspace should load");
     let file_path = fixture_lib_path();
-    let syntax = parse_fixture();
+    let fixture = parse_fixture();
 
-    let enriched = ir::extract(&file_path, &syntax, Some(&ctx));
+    let enriched = extract_enriched(&file_path, &fixture.syntax, &ctx, &fixture.source);
 
     // Binding type resolution through alias
     let h_binding = enriched
@@ -102,9 +109,9 @@ fn test_extract_semantic_enrichment_matches_pre_batch_behavior() {
     let root = fixture_workspace_root();
     let ctx = SemanticContext::load(&root).expect("workspace should load");
     let file_path = fixture_lib_path();
-    let syntax = parse_fixture();
+    let fixture = parse_fixture();
 
-    let enriched = ir::extract(&file_path, &syntax, Some(&ctx));
+    let enriched = extract_enriched(&file_path, &fixture.syntax, &ctx, &fixture.source);
 
     // Binding: Handle resolved to Arc<String>
     let h = enriched
@@ -193,7 +200,7 @@ fn test_extract_semantic_enrichment_preserves_taint_flow_output() {
         .expect("dataflow lib.rs should exist");
     let syntax = syn::parse_file(&source).expect("fixture should parse");
 
-    let enriched = ir::extract(&file_path, &syntax, Some(&ctx));
+    let enriched = extract_enriched(&file_path, &syntax, &ctx, &source);
 
     let has_taint = enriched.data_flows.iter().any(|f| {
         f.source_capability == Some(pedant_types::Capability::EnvAccess)
@@ -204,4 +211,18 @@ fn test_extract_semantic_enrichment_preserves_taint_flow_output() {
         "should contain EnvAccess→Network taint flow, got: {:?}",
         enriched.data_flows
     );
+}
+
+/// `syntax` extracted from `file_path` and enriched from `context`, which
+/// holds `source`, the text the tree was parsed from.
+fn extract_enriched(
+    file_path: &str,
+    syntax: &syn::File,
+    context: &SemanticContext,
+    source: &str,
+) -> ir::FileIr {
+    let mut extracted = ir::extract(file_path, syntax);
+    ir::enrich(&mut extracted, ir::SemanticInput { context, source })
+        .expect("the workspace should hold the extracted text");
+    extracted
 }

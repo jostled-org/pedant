@@ -38,6 +38,7 @@ pub(super) struct PackageSite<'a> {
 /// One package unit, before the snapshot mints its identity.
 pub(super) struct UnitDraft {
     pub(super) module: u32,
+    pub(super) module_path: Arc<str>,
     pub(super) context: GoPackageContext,
     pub(super) import_path: Arc<str>,
     pub(super) package_name: Box<str>,
@@ -227,6 +228,7 @@ fn draft(
     let (context, sources) = unit;
     UnitDraft {
         module: site.module,
+        module_path: Arc::clone(site.module_path),
         context,
         import_path: Arc::clone(&placement.import_path),
         package_name: external_package(&placement.package, context),

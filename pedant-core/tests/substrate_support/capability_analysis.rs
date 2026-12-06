@@ -41,7 +41,7 @@ pub fn idle() {}
 #[test]
 fn rust_symbol_capability_analysis_runs_without_judgment() {
     let syntax = syn::parse_file(SUBSTRATE_SOURCE).expect("the fixture source should parse");
-    let ir = extract(SUBSTRATE_FILE, &syntax, None);
+    let ir = extract(SUBSTRATE_FILE, &syntax);
     let analysis = detect_capabilities(&ir, None);
 
     assert_eq!(

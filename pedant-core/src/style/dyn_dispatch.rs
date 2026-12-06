@@ -116,7 +116,8 @@ pub(super) fn check_clone_in_loop(
     }
 
     for mc in &ir.method_calls {
-        if mc.loop_depth == 0 || &*mc.method_name != "clone" {
+        // A `Copy` receiver's clone is a bitwise copy, not an expensive clone.
+        if mc.loop_depth == 0 || &*mc.method_name != "clone" || mc.is_copy_receiver {
             continue;
         }
         let is_refcounted_binding = mc

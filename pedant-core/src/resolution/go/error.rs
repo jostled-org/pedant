@@ -29,8 +29,8 @@ pub enum GoProjectError {
     ///
     /// Absence is not this: a path nothing holds is reported by the stage that
     /// asked for it. This is a path the filesystem refused to answer for — a
-    /// denied permission, a symlink loop, an over-long name — which must not
-    /// read as a declaration the repository never made.
+    /// denied permission, a symlink loop, a link to nothing, an over-long name
+    /// — which must not read as a declaration the repository never made.
     #[error("failed to resolve {path}: {source}")]
     PathRead {
         /// The path that could not be resolved.
@@ -47,6 +47,18 @@ pub enum GoProjectError {
         /// The underlying I/O failure.
         #[source]
         source: std::io::Error,
+    },
+    /// Once a manifest was open, its path named another file than the one
+    /// opened: it was replaced, or a directory on it swapped, during the read.
+    /// Only a platform whose confined open checks identity after an open by
+    /// name reports this; the Unix walk never opens by name (see
+    /// [`pedant_types::open_confined`]).
+    #[error(
+        "{path} was replaced while it was read, so the file opened is not the one the root holds"
+    )]
+    ManifestReplaced {
+        /// The manifest path whose file changed under the open.
+        path: Box<str>,
     },
     /// A manifest does not match the `go.mod` grammar.
     #[error("failed to parse manifest {path} at line {line}: {message}")]

@@ -18,6 +18,10 @@ mod fixture;
 #[path = "gate_support/capability.rs"]
 mod capability;
 
+/// The (language, execution context) groups a whole analysis is judged in.
+#[path = "gate_support/grouping.rs"]
+mod grouping;
+
 /// Flow-aware, quality, performance, and concurrency predicates.
 #[path = "gate_support/data_flow.rs"]
 mod data_flow;
@@ -250,4 +254,52 @@ fn gate_evidence_serialization_is_exact_and_legacy_json_is_unchanged() {
 #[test]
 fn module_boundary_ownership_and_public_surface_are_exact() {
     ownership::module_boundary_ownership_and_public_surface_are_exact();
+}
+
+/// Findings of one language and one execution context meet in one rule.
+#[test]
+fn grouped_gate_combines_one_group() {
+    grouping::one_group_combines_its_findings();
+}
+
+/// Untagged findings are Rust runtime findings.
+#[test]
+fn grouped_gate_reads_untagged_findings_as_rust_runtime() {
+    grouping::untagged_findings_are_rust_runtime();
+}
+
+/// A same-language build hook is judged in its own group.
+#[test]
+fn grouped_gate_keeps_a_same_language_build_hook_apart() {
+    grouping::same_language_build_hook_is_its_own_group();
+}
+
+/// An install hook stays out of runtime rules in every scope.
+#[test]
+fn grouped_gate_keeps_an_install_hook_apart_in_every_scope() {
+    grouping::install_hook_stays_out_of_runtime_rules_in_every_scope();
+}
+
+/// Cross-language scope merges languages and nothing else.
+#[test]
+fn grouped_gate_cross_language_merges_runtime_languages_only() {
+    grouping::cross_language_merges_runtime_languages_only();
+}
+
+/// Data flows reach the Rust runtime group whatever else is present.
+#[test]
+fn grouped_gate_judges_flows_in_the_rust_runtime_group() {
+    grouping::flows_reach_the_rust_runtime_group();
+}
+
+/// A rule fired by two groups is reported once.
+#[test]
+fn grouped_gate_reports_a_rule_once() {
+    grouping::a_rule_fired_by_two_groups_is_reported_once();
+}
+
+/// Grouped evaluation honours the gate configuration.
+#[test]
+fn grouped_gate_honours_configuration() {
+    grouping::grouped_evaluation_honours_configuration();
 }

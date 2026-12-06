@@ -4,7 +4,7 @@
   "crate_name": "jiff",
   "crate_version": "1.1.0",
   "analysis_tier": "syntactic",
-  "timestamp": 1796506471,
+  "timestamp": 1796592866,
   "analysis_completeness": {
     "analyzed_files": 97,
     "skipped_files": 0
@@ -346,6 +346,16 @@
         "capability": "system_time",
         "location": {
           "file": "./src/timestamp.rs",
+          "line": 2636,
+          "column": 26
+        },
+        "evidence": "std::time::SystemTime::UNIX_EPOCH",
+        "origin": "import"
+      },
+      {
+        "capability": "system_time",
+        "location": {
+          "file": "./src/timestamp.rs",
           "line": 3543,
           "column": 9
         },
@@ -600,6 +610,66 @@
           "column": 9
         },
         "evidence": "std::fs::create_dir_all",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/tz/system/unix.rs",
+          "line": 169,
+          "column": 9
+        },
+        "evidence": "std::fs::create_dir_all",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/tz/system/unix.rs",
+          "line": 195,
+          "column": 13
+        },
+        "evidence": "tempfile::TempDir::with_prefix",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/tz/system/unix.rs",
+          "line": 199,
+          "column": 9
+        },
+        "evidence": "std::fs::create_dir_all",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/tz/system/unix.rs",
+          "line": 200,
+          "column": 9
+        },
+        "evidence": "std::fs::create_dir_all",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/tz/system/unix.rs",
+          "line": 201,
+          "column": 9
+        },
+        "evidence": "std::fs::create_dir_all",
+        "origin": "import"
+      },
+      {
+        "capability": "file_write",
+        "location": {
+          "file": "./src/tz/system/unix.rs",
+          "line": 228,
+          "column": 13
+        },
+        "evidence": "tempfile::TempDir::with_prefix",
         "origin": "import"
       },
       {
@@ -870,6 +940,16 @@
           "column": 23
         },
         "evidence": "walkdir::WalkDir::new",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/tz/tzif.rs",
+          "line": 202,
+          "column": 29
+        },
+        "evidence": "std::fs::read",
         "origin": "import"
       },
       {

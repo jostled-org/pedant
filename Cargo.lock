@@ -1285,6 +1285,7 @@ name = "pedant-types"
 version = "0.18.2"
 dependencies = [
  "rustc-hash 2.1.4",
+ "rustix",
  "serde",
  "serde_json",
  "thiserror",

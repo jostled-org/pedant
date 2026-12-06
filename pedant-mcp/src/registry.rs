@@ -7,6 +7,7 @@
 use std::borrow::Cow;
 use std::sync::{Arc, LazyLock};
 
+use pedant_types::Language;
 use rmcp::model::{CallToolResult, Tool};
 use serde_json::{Map, Value, json};
 
@@ -208,8 +209,8 @@ fn search_by_capability_schema() -> Value {
             },
             "language": {
                 "type": "string",
-                "enum": ["python", "javascript", "typescript", "go", "bash"],
-                "description": "Restrict results to findings from a specific language"
+                "enum": tools::filterable_languages().map(Language::token).collect::<Vec<_>>(),
+                "description": "Restrict results to findings from a specific language, named by the token findings carry. `javascript` and `typescript` are also accepted, as aliases of `java_script` and `type_script`"
             }
         },
         "required": ["pattern"]

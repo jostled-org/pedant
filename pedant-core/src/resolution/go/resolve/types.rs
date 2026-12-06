@@ -146,11 +146,11 @@ fn candidates(index: &Index, site: Site<'_>, written: (Option<&str>, &str)) -> B
     let outcome = match target {
         None => lookup::bare(index, (site.unit, site.imports), name),
         Some(None) => Outcome::Missing,
-        Some(Some(package)) => lookup::qualified(index, package, name),
+        Some(Some(package)) => lookup::qualified(index, &package, name),
     };
     match outcome {
         Outcome::Found(found) => found,
-        Outcome::External | Outcome::Missing => Box::from([]),
+        Outcome::External | Outcome::Missing | Outcome::Ambiguous(_) => Box::from([]),
     }
 }
 

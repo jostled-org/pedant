@@ -129,6 +129,9 @@ fn rust_fault(error: &CodeIntelligenceError) -> pedant_core::resolution::rust::R
             path: path.clone(),
             landing: landing.clone(),
         },
+        CodeIntelligenceError::SourceReplaced { path } => {
+            RustSourceFault::Replaced { path: path.clone() }
+        }
         CodeIntelligenceError::SourceEncoding { reason, .. } => RustSourceFault::InvalidUtf8 {
             reason: reason.clone(),
         },
@@ -175,6 +178,9 @@ fn go_fault(error: &CodeIntelligenceError) -> pedant_core::resolution::go::GoSou
         CodeIntelligenceError::SymlinkEscape { landing, .. } => GoSourceFault::OutOfRoot {
             path: landing.clone(),
         },
+        CodeIntelligenceError::SourceReplaced { path } => {
+            GoSourceFault::Replaced { path: path.clone() }
+        }
         CodeIntelligenceError::SourceEncoding { reason, .. } => GoSourceFault::NonUtf8 {
             reason: reason.clone(),
         },

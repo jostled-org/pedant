@@ -16,7 +16,7 @@
 //! it holds no `main.rs`.
 use pedant_core::ir::DataFlowKind;
 
-use crate::fixtures::{dataflow_lib_path, dataflow_workspace_root};
+use crate::fixtures::{dataflow_lib_path, dataflow_line, dataflow_workspace_root};
 
 /// Serialization of rust-analyzer workspace construction.
 #[path = "semantic_support/workspace_load.rs"]
@@ -26,9 +26,13 @@ mod workspace_load;
 #[path = "semantic_support/semantic_context_fixture.rs"]
 mod semantic_context_fixture;
 
-/// Every workspace, source text, configuration, and shared assertion the
+/// Every workspace, source text, and configuration the cases read.
 #[path = "semantic_support/fixtures.rs"]
 mod fixtures;
+
+/// The per-function issue-count assertion the detector cases share.
+#[path = "semantic_support/issue_assertions.rs"]
+mod issue_assertions;
 
 /// Loading a workspace and answering type questions about it.
 #[path = "semantic_support/context_cases.rs"]
@@ -95,7 +99,7 @@ fn test_call_graph_direct_call() {
         .expect("should produce file analysis");
 
     assert!(
-        analysis.is_line_reachable(5),
+        analysis.is_line_reachable(dataflow_line("fn fetch() {")),
         "private fn fetch is reachable only through the run → fetch call"
     );
 }
@@ -113,11 +117,11 @@ fn test_call_graph_no_calls() {
         .expect("should produce file analysis");
 
     assert!(
-        analysis.is_line_reachable(15),
+        analysis.is_line_reachable(dataflow_line("pub fn no_calls() -> i32 {")),
         "pub fn no_calls is an entry point"
     );
     assert!(
-        !analysis.is_line_reachable(25),
+        !analysis.is_line_reachable(dataflow_line("fn unreachable_private() {")),
         "no_calls reaches nothing, so the private unreachable fn stays unreachable"
     );
 }
@@ -139,7 +143,7 @@ fn test_semantic_public_queries_match_pre_cache_behavior() {
 
     // reachability: the run→fetch call keeps the private callee reachable
     assert!(
-        analysis.is_line_reachable(5),
+        analysis.is_line_reachable(dataflow_line("fn fetch() {")),
         "the run → fetch call should keep private fn fetch reachable"
     );
 
@@ -180,11 +184,11 @@ fn test_semantic_public_queries_match_pre_cache_behavior() {
 
     // is_reachable: pub fn is reachable, private uncalled is not
     assert!(
-        analysis.is_line_reachable(20),
+        analysis.is_line_reachable(dataflow_line("pub fn reachable_network() {")),
         "pub fn reachable_network should be reachable"
     );
     assert!(
-        !analysis.is_line_reachable(25),
+        !analysis.is_line_reachable(dataflow_line("fn unreachable_private() {")),
         "private fn unreachable_private should not be reachable"
     );
 
@@ -212,17 +216,17 @@ fn test_semantic_file_analysis_public_queries_match_existing_behavior() {
 
     // Reachability through the call pair: private fn fetch is reachable
     assert!(
-        analysis.is_line_reachable(5),
+        analysis.is_line_reachable(dataflow_line("fn fetch() {")),
         "the run → fetch call should keep private fn fetch reachable"
     );
 
-    // Reachability: pub fn at line 20 reachable, private fn at line 25 not
+    // Reachability: the pub fn is reachable, the uncalled private fn is not
     assert!(
-        analysis.is_line_reachable(20),
+        analysis.is_line_reachable(dataflow_line("pub fn reachable_network() {")),
         "pub fn reachable_network should be reachable"
     );
     assert!(
-        !analysis.is_line_reachable(25),
+        !analysis.is_line_reachable(dataflow_line("fn unreachable_private() {")),
         "private fn unreachable_private should not be reachable"
     );
 
@@ -252,8 +256,11 @@ fn test_call_graph_and_reachability_reuse_cached_state() {
     let count_after_first = ctx.file_setup_count();
 
     // Repeated queries on the cached analysis should not trigger file setup
-    let _reachable = analysis.is_line_reachable(20);
-    let _batch = analysis.check_reachability_batch(&[20, 25]);
+    let _reachable = analysis.is_line_reachable(dataflow_line("pub fn reachable_network() {"));
+    let _batch = analysis.check_reachability_batch(&[
+        dataflow_line("pub fn reachable_network() {"),
+        dataflow_line("fn unreachable_private() {"),
+    ]);
 
     // Second analyze_file call should hit cache
     let _analysis2 = ctx

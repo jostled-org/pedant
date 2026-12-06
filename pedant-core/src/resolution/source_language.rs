@@ -40,14 +40,14 @@ pub(crate) trait SourceLanguage: ByteCeilings {
 
     /// Where one repository-relative request lands beneath `root`.
     ///
-    /// The one deliberate difference between the two languages: a Rust request
-    /// the filesystem cannot resolve is unreadable rather than absent, while a
-    /// Go request the root does not hold yet falls through to the read, which
-    /// reports it with the filesystem's own reason.
+    /// Only a confined answer reaches the read, so a request the root does not
+    /// hold is refused here in each language's own words, never handed on as an
+    /// unconfined path: a link created there before the open would otherwise be
+    /// followed wherever it points.
     fn confine(&self, root: &Path, relative: &str) -> Result<PathBuf, Self::Fault>;
 
-    /// This language's own fault for one refused read.
-    fn refusal(&self, fault: ReadFault) -> Self::Fault;
+    /// This language's own fault for one refused read of `relative`.
+    fn refusal(&self, fault: ReadFault, relative: &str) -> Self::Fault;
 
     /// The text those bytes state, or this language's own fault for bytes that
     /// state none.

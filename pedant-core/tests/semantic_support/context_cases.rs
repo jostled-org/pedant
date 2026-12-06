@@ -3,9 +3,7 @@ use std::path::PathBuf;
 use std::process::{Child, Command, ExitStatus};
 use std::time::{Duration, Instant};
 
-use pedant_core::SemanticContext;
-
-use crate::fixtures::fixture_workspace_root;
+use crate::fixtures::{fixture_source, fixture_workspace_root, line_of};
 
 const TARGET_DIR_CHILD: &str = "PEDANT_SEMANTIC_TARGET_DIR_CHILD";
 const TARGET_DIR_WORKSPACE: &str = "PEDANT_SEMANTIC_TARGET_DIR_WORKSPACE";
@@ -152,10 +150,10 @@ fn test_resolve_type_through_alias() {
     let lib_path = root.join("src").join("lib.rs");
     let file = lib_path.to_str().expect("path should be valid UTF-8");
 
-    // Line 11 (1-based): `pub fn foo() -> MyArc {`
-    // MyArc starts at column 16 (0-based).
+    // `pub fn foo() -> MyArc {`: MyArc starts at column 16 (0-based).
     // resolve_type should resolve through the alias to Arc<String>.
-    let resolved = ctx.resolve_type(file, 11, 16);
+    let line = line_of(&fixture_source(), "pub fn foo() -> MyArc {");
+    let resolved = ctx.resolve_type(file, line, 16);
     assert!(
         resolved.is_some(),
         "resolve_type should return Some for a type alias in return position"
@@ -174,25 +172,15 @@ fn test_resolve_type_unknown_position_returns_none() {
     let lib_path = root.join("src").join("lib.rs");
     let file = lib_path.to_str().expect("path should be valid UTF-8");
 
-    // Line 21 (1-based): `/// A comment line for testing unknown position.`
     // No type at a comment position.
-    let resolved = ctx.resolve_type(file, 21, 0);
+    let line = line_of(
+        &fixture_source(),
+        "// A comment line for testing unknown position.",
+    );
+    let resolved = ctx.resolve_type(file, line, 0);
     assert!(
         resolved.is_none(),
         "resolve_type should return None for a comment position"
-    );
-}
-
-#[test]
-fn test_is_copy_for_primitive() {
-    assert!(SemanticContext::is_copy("i32"), "i32 should implement Copy");
-}
-
-#[test]
-fn test_is_copy_for_string() {
-    assert!(
-        !SemanticContext::is_copy("String"),
-        "String should not implement Copy"
     );
 }
 

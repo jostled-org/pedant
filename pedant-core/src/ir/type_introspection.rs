@@ -86,9 +86,7 @@ pub(crate) fn is_refcounted_type(ty: &Type) -> bool {
         Type::Reference(r) => &r.elem,
         _ => ty,
     };
-    type_path_last_segment(ty)
-        .map(|seg| seg.ident == "Arc" || seg.ident == "Rc")
-        .unwrap_or(false)
+    type_path_last_segment(ty).is_some_and(|seg| seg.ident == "Arc" || seg.ident == "Rc")
 }
 
 pub(crate) fn contains_refcounted_type(ty: &Type) -> bool {
@@ -123,8 +121,7 @@ pub(crate) fn is_string_type(ty: &Type) -> bool {
             .path
             .segments
             .last()
-            .map(|seg| seg.ident == "String")
-            .unwrap_or(false),
+            .is_some_and(|seg| seg.ident == "String"),
         Type::Reference(r) => r.mutability.is_some() && is_string_type(&r.elem),
         _ => false,
     }
@@ -138,10 +135,19 @@ pub(crate) fn type_path_last_segment(ty: &Type) -> Option<&syn::PathSegment> {
 }
 
 pub(crate) fn first_type_arg(seg: &syn::PathSegment) -> Option<&Type> {
-    let syn::PathArguments::AngleBracketed(args) = &seg.arguments else {
-        return None;
+    type_args(seg).next()
+}
+
+/// The type arguments `seg` writes between angle brackets, in order.
+fn type_args(seg: &syn::PathSegment) -> impl Iterator<Item = &Type> {
+    let arguments = match &seg.arguments {
+        syn::PathArguments::AngleBracketed(arguments) => Some(arguments),
+        _ => None,
     };
-    args.args.iter().find_map(as_type_arg)
+    arguments
+        .into_iter()
+        .flat_map(|arguments| arguments.args.iter())
+        .filter_map(as_type_arg)
 }
 
 fn as_type_arg(arg: &syn::GenericArgument) -> Option<&Type> {
@@ -151,16 +157,69 @@ fn as_type_arg(arg: &syn::GenericArgument) -> Option<&Type> {
     None
 }
 
-fn has_exact_type_args(seg: &syn::PathSegment, expected: usize) -> bool {
-    let syn::PathArguments::AngleBracketed(angle) = &seg.arguments else {
-        return expected == 0;
-    };
-    angle
-        .args
+/// Each standard hashed collection, with the position of its hasher among
+/// its type parameters.
+const HASHED_COLLECTIONS: [(&str, usize); 2] = [("HashMap", 2), ("HashSet", 1)];
+
+/// Every path the standard library offers its default hasher under. A written
+/// path that ends one of them names it.
+const RANDOM_STATE_PATHS: [&[&str]; 2] = [
+    &["std", "collections", "hash_map", "RandomState"],
+    &["std", "hash", "RandomState"],
+];
+
+/// Whether `name` is a standard hashed collection: `HashMap` or `HashSet`.
+#[cfg(feature = "semantic")]
+pub(crate) fn is_hashed_collection(name: &str) -> bool {
+    HASHED_COLLECTIONS
         .iter()
-        .filter(|arg| matches!(arg, syn::GenericArgument::Type(_)))
-        .count()
-        == expected
+        .any(|(collection, _)| name == *collection)
+}
+
+/// Whether `seg` is a `HashMap` or `HashSet` that hashes with the standard
+/// default hasher: it writes its element types and leaves the hasher out, or
+/// writes the hasher as the std `RandomState`.
+///
+/// A bare `RandomState` counts as the std one; a path that qualifies it any
+/// other way, or a different hasher, does not.
+pub(crate) fn hashes_with_random_state(seg: &syn::PathSegment) -> bool {
+    let Some((_, position)) = HASHED_COLLECTIONS
+        .iter()
+        .find(|(collection, _)| seg.ident == collection)
+    else {
+        return false;
+    };
+    let arguments: Box<[&Type]> = type_args(seg).collect();
+    match arguments.get(*position) {
+        Some(hasher) => is_std_random_state(hasher),
+        None => arguments.len() == *position,
+    }
+}
+
+/// Whether `ty` names the standard library's `RandomState`.
+fn is_std_random_state(ty: &Type) -> bool {
+    match ty {
+        Type::Path(written) if written.qself.is_none() => RANDOM_STATE_PATHS
+            .iter()
+            .any(|std_path| ends_std_path(&written.path, std_path)),
+        _ => false,
+    }
+}
+
+/// Whether `path` is `std_path` or a tail of it, with no generic arguments.
+/// A path with a leading `::` names a crate, so it must be the whole of
+/// `std_path`.
+fn ends_std_path(path: &syn::Path, std_path: &[&str]) -> bool {
+    let Some(start) = std_path.len().checked_sub(path.segments.len()) else {
+        return false;
+    };
+    let anchored = path.leading_colon.is_none() || start == 0;
+    anchored
+        && std_path.get(start..).is_some_and(|tail| {
+            tail.iter()
+                .zip(&path.segments)
+                .all(|(name, segment)| segment.ident == name && segment.arguments.is_none())
+        })
 }
 
 /// Combined type-ref flags computed in a single type traversal.
@@ -207,11 +266,7 @@ fn classify_type_ref_from_segment(ty: &Type) -> TypeRefFlags {
 
     let is_vec_box_dyn = seg.ident == "Vec" && check_vec_box_dyn(seg);
 
-    let is_default_hasher = match () {
-        () if seg.ident == "HashMap" => has_exact_type_args(seg, 2),
-        () if seg.ident == "HashSet" => has_exact_type_args(seg, 1),
-        () => false,
-    };
+    let is_default_hasher = hashes_with_random_state(seg);
 
     TypeRefFlags {
         involves_dyn,

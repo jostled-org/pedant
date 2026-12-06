@@ -55,9 +55,16 @@ mod go;
 mod inline_path_cases;
 mod inline_path_fixtures;
 mod limits;
+/// Manifests the loader reaches through a link or a path that leaves the root.
+#[cfg(unix)]
+mod manifest_links;
 /// Reading a tracked Cargo manifest, shared by every structural claim that
 /// asks what a feature selects or what an edge declares.
 pub(crate) mod manifest_reader;
+/// Manifest keys holding a value of a type Cargo's schema does not give them.
+mod manifest_types;
+/// Which file a `mod` item selects when its path overrides are conditional.
+mod module_candidates;
 /// Which child modules one Rust source declares, and how. The one reading
 /// [`test_identity`] walks a module path with.
 pub(crate) mod module_scan;
@@ -96,6 +103,8 @@ mod syntactic_expectations;
 mod syntactic_fixtures;
 #[cfg(feature = "resolution-test-support")]
 mod syntactic_probe;
+/// Whether a target identity outlives a change to the targets Cargo discovers.
+mod target_revision;
 /// Which file a `--exact` filter selects a registered predicate from, and where
 /// a predicate is declared. Shared by the Go registration case and the
 /// code-intelligence hosted-filter case for the same reason [`body_scan`] is:
@@ -110,4 +119,6 @@ pub(crate) mod tracked_index;
 pub(crate) mod tracked_script;
 mod unit_asserts;
 mod unit_fixtures;
+/// Units and edges Cargo reaches through more than one declaration or path.
+mod unit_selection;
 mod views;

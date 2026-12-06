@@ -9,3 +9,4 @@ logs/
 docs/**
 !docs/migrating-from-flat-cli.md
 .mcp.json
+CLAUDE.md

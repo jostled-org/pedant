@@ -30,6 +30,29 @@ mod reindex_cases;
 #[path = "index_support/attribution_cases.rs"]
 mod attribution_cases;
 
+/// Which crate owns a file inside another package's directory. Same `#[path]`
+/// reason.
+#[path = "index_support/ownership_cases.rs"]
+mod ownership_cases;
+
+/// Which file is a crate's build script. Same `#[path]` reason.
+#[path = "index_support/build_script_cases.rs"]
+mod build_script_cases;
+
+/// The (language, execution context) groups a crate's gate verdicts are
+/// judged in. Same `#[path]` reason.
+#[path = "index_support/gate_grouping_cases.rs"]
+mod gate_grouping_cases;
+
+/// Recovery of a poisoned index lock. Same `#[path]` reason.
+#[path = "index_support/recovery_cases.rs"]
+mod recovery_cases;
+
+/// Directories a walk cannot read. Same `#[path]` reason.
+#[cfg(unix)]
+#[path = "index_support/unreadable_cases.rs"]
+mod unreadable_cases;
+
 use crate::committed_fixture::fixture_path;
 use crate::workspace_fixtures::{
     make_glob_workspace, make_nested_glob_workspace, make_single_crate_workspace,

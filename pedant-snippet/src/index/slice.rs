@@ -143,8 +143,9 @@ impl SliceFailure {
     /// State whether this refusal is an edit that landed during the build.
     ///
     /// It is when the loader parsed one version of a manifest and the snapshot
-    /// found another, so no tree ever held what this build read.
-    #[cfg(feature = "graph-rust")]
+    /// found another, or when a module boundary the build discovered moved
+    /// before the snapshot read it, so no tree ever held what this build read.
+    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
     pub(crate) fn edited_during_build(mut self, edited: bool) -> Self {
         self.edited = edited;
         self

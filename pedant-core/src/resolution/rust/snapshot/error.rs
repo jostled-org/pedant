@@ -233,7 +233,7 @@ pub enum RustSnapshotError {
     #[error("the package identity was issued by another repository root")]
     ForeignPackage,
     /// The package identity was issued for another revision of this repository.
-    #[error("the package identity was issued for another manifest revision")]
+    #[error("the package identity was issued for another revision of this project")]
     StalePackage,
     /// The package identity names a local index this project never issued.
     #[error("no package occupies local index {index}")]
@@ -245,7 +245,7 @@ pub enum RustSnapshotError {
     #[error("the target identity was issued by another repository root")]
     ForeignTarget,
     /// The identity was issued for another revision of this repository.
-    #[error("the target identity was issued for another manifest revision")]
+    #[error("the target identity was issued for another revision of this project")]
     StaleTarget,
     /// The identity names a local index this project never issued.
     #[error("no target occupies local index {index}")]

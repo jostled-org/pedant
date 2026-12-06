@@ -150,14 +150,12 @@ pub(super) fn process_method_call(
     let Some(func) = pf.sema.resolve_method_call(&mc) else {
         return;
     };
-    let name = Box::from(func.name(pf.db).as_str());
-    let hash = mc.arg_list().map(|al| hash_arg_text(&al)).unwrap_or(0);
+    let inputs = [
+        mc.receiver().map(|recv| recv.syntax().clone()),
+        mc.arg_list().map(|args| args.syntax().clone()),
+    ];
     let span = span_from_node(mc.syntax(), pf.line_index);
-    call_sites.push(CallSite {
-        callee: name,
-        args_hash: hash,
-        span,
-    });
+    call_sites.push(call_site(func, pf.db, &inputs, span));
     let sink_cap = classify_function_as_sink(func, pf.db);
     if let Some(cap) = sink_cap {
         sinks.push(CapabilitySink {
@@ -184,14 +182,9 @@ pub(super) fn process_call_expr(
     let resolved = resolve_call_to_function(&pf.sema, &call);
     let sink_cap = match resolved {
         Some(func) => {
-            let name = Box::from(func.name(pf.db).as_str());
-            let hash = call.arg_list().map(|al| hash_arg_text(&al)).unwrap_or(0);
+            let inputs = [call.arg_list().map(|args| args.syntax().clone())];
             let span = span_from_node(call.syntax(), pf.line_index);
-            call_sites.push(CallSite {
-                callee: name,
-                args_hash: hash,
-                span,
-            });
+            call_sites.push(call_site(func, pf.db, &inputs, span));
             classify_function_as_sink(func, pf.db)
         }
         // Fallback: resolve qualifier type for associated function calls
@@ -252,16 +245,44 @@ pub(super) fn process_return_expr(node: &SyntaxNode, returned: &mut BTreeSet<Box
     returned.insert(n);
 }
 
-/// Hash the text content of an argument list.
-pub(super) fn hash_arg_text(arg_list: &ast::ArgList) -> u64 {
+/// The call site of `func`, called with `inputs` at `span`.
+fn call_site(
+    func: ra_ap_hir::Function,
+    db: &RootDatabase,
+    inputs: &[Option<SyntaxNode>],
+    span: IrSpan,
+) -> CallSite {
+    CallSite {
+        target: func,
+        callee: Box::from(func.name(db).as_str()),
+        inputs_hash: hash_inputs(inputs),
+        changes_receiver: changes_receiver(func, db),
+        span,
+    }
+}
+
+/// Whether `func` takes `&mut self` or `self` by value.
+fn changes_receiver(func: ra_ap_hir::Function, db: &RootDatabase) -> bool {
+    func.self_param(db)
+        .is_some_and(|param| !matches!(param.access(db), ra_ap_hir::Access::Shared))
+}
+
+/// Hash the tokens of a call's inputs, in order, ignoring whitespace and
+/// comments. An absent input hashes as a marker of its own, so a receiver
+/// cannot pass for an argument list.
+fn hash_inputs(inputs: &[Option<SyntaxNode>]) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    for token in arg_list
-        .syntax()
-        .descendants_with_tokens()
-        .filter_map(|it| it.into_token())
-    {
-        token.text().hash(&mut hasher);
+    for input in inputs {
+        input.is_some().hash(&mut hasher);
+        let tokens = input
+            .iter()
+            .flat_map(|node| node.descendants_with_tokens())
+            .filter_map(|it| it.into_token())
+            .filter(|token| !token.kind().is_trivia());
+        for token in tokens {
+            token.text().hash(&mut hasher);
+        }
     }
     hasher.finish()
 }
@@ -406,7 +427,8 @@ pub(super) fn build_lock_acquisitions(
 ) -> Box<[LockAcquisition]> {
     stmts
         .iter()
-        .filter_map(|stmt| {
+        .enumerate()
+        .filter_map(|(stmt_index, stmt)| {
             let ast::Stmt::LetStmt(let_stmt) = stmt else {
                 return None;
             };
@@ -415,6 +437,7 @@ pub(super) fn build_lock_acquisitions(
             let guard_name = let_stmt.pat().and_then(|p| extract_binding_name(&p))?;
             let span = span_from_node(stmt.syntax(), line_index);
             Some(LockAcquisition {
+                stmt_index,
                 guard_name,
                 receiver_name,
                 span,

@@ -28,7 +28,7 @@ mod scope;
 /// One physical declaration site and the definition it states.
 mod structure;
 
-pub use declaration::ModuleDeclarationSite;
+pub use declaration::{DeclaredModulePath, ModuleDeclarationSite};
 pub use definition::DefinitionSite;
 pub use range::IrRange;
 pub use reference::ReferenceSite;

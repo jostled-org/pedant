@@ -67,19 +67,43 @@ pub(super) fn check_string_for_pem(value: &str) -> bool {
     value.contains("-----BEGIN ")
 }
 
+/// Key evidence longer than this many characters is truncated.
+const EVIDENCE_LIMIT: usize = 40;
+
+/// How many leading characters truncated evidence keeps.
+const EVIDENCE_HEAD: usize = 16;
+
+/// How many trailing characters truncated evidence keeps.
+const EVIDENCE_TAIL: usize = 4;
+
+/// Key evidence: the first 16 and the last 4 characters of a value over 40
+/// characters, joined by `…` as pedant-core joins them, so a finding names a
+/// key without leaking it.
+/// A shorter value shows whole. Every count is in characters, never bytes.
 pub(super) fn truncate_evidence(value: &str) -> Cow<'_, str> {
-    match value.len() <= 40 {
+    let char_count = value.chars().count();
+    match char_count <= EVIDENCE_LIMIT {
         true => Cow::Borrowed(value),
         false => {
-            let char_count = value.chars().count();
-            let tail_offset = char_count.saturating_sub(4);
-            let mut indices = value.char_indices();
-            let head_end = indices.nth(16).map_or(value.len(), |(index, _)| index);
-            let skip = tail_offset.saturating_sub(17);
-            let tail_start = indices.nth(skip).map_or(0, |(index, _)| index);
-            Cow::Owned(format!("{}...{}", &value[..head_end], &value[tail_start..]))
+            let head_end = char_offset(value, EVIDENCE_HEAD);
+            let tail_start = char_offset(value, char_count - EVIDENCE_TAIL);
+            Cow::Owned(format!("{}…{}", &value[..head_end], &value[tail_start..]))
         }
     }
+}
+
+/// The byte offset where character `index` of `value` starts, or the length of
+/// `value` when it has no such character.
+fn char_offset(value: &str, index: usize) -> usize {
+    value
+        .char_indices()
+        .nth(index)
+        .map_or(value.len(), |(offset, _)| offset)
+}
+
+/// Endpoint evidence: the literal as written.
+fn whole_evidence(value: &str) -> Cow<'_, str> {
+    Cow::Borrowed(value)
 }
 
 fn check_string_for_hex_key(value: &str) -> bool {
@@ -174,9 +198,16 @@ pub(super) const KEY_MATERIAL_CHECKS: &[fn(&str) -> bool] = &[
     check_string_for_credential_prefix,
 ];
 
-type StringLiteralCheck = (fn(&str) -> bool, Capability);
+/// A literal classifier, the capability it reports, and the evidence it shows.
+type StringLiteralCheck = (fn(&str) -> bool, Capability, fn(&str) -> Cow<'_, str>);
 
+/// Endpoints show whole. A PEM block is key material, so its evidence goes
+/// through the same truncation as every other key.
 pub(super) const STRING_LITERAL_CHECKS: &[StringLiteralCheck] = &[
-    (check_string_for_endpoint, Capability::Network),
-    (check_string_for_pem, Capability::Crypto),
+    (
+        check_string_for_endpoint,
+        Capability::Network,
+        whole_evidence,
+    ),
+    (check_string_for_pem, Capability::Crypto, truncate_evidence),
 ];

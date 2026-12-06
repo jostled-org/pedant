@@ -64,6 +64,7 @@ impl GoPackageContext {
 pub struct GoResolutionUnit {
     pub(super) id: GoSnapshotUnitId,
     pub(super) module: GoSnapshotModuleId,
+    pub(super) module_path: Arc<str>,
     pub(super) context: GoPackageContext,
     pub(super) import_path: Arc<str>,
     pub(super) package_name: Box<str>,
@@ -80,6 +81,16 @@ impl GoResolutionUnit {
     /// The module whose tree declares this unit's directory.
     pub fn module(&self) -> GoSnapshotModuleId {
         self.module
+    }
+
+    /// The declared path of the module whose tree declares this unit's
+    /// directory.
+    ///
+    /// Two modules can provide one import path — module `example.com/a`
+    /// through its `b` directory and module `example.com/a/b` through its
+    /// root — so this, beside the import path, is what tells their units apart.
+    pub fn module_path(&self) -> &str {
+        &self.module_path
     }
 
     /// Which compilation context this unit is.

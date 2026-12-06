@@ -37,6 +37,7 @@ const ROOT_MODULES: &[&str] = &[
 const INDEX_MODULES: &[&str] = &[
     "analysis.rs",
     "authority.rs",
+    "authority_record.rs",
     "build.rs",
     "claim.rs",
     "count.rs",
@@ -49,6 +50,9 @@ const INDEX_MODULES: &[&str] = &[
     "graph_budget.rs",
     "health.rs",
     "hex.rs",
+    "ignore_rules/matcher.rs",
+    "ignore_rules/mod.rs",
+    "ignore_rules/source.rs",
     "indexer.rs",
     "instance.rs",
     "issue.rs",
@@ -175,7 +179,7 @@ pub(crate) const PRODUCT_TREES: &[ProductionTree] = &[
         package: PRODUCT_PACKAGE,
         directory: "pedant-snippet/src/index",
         families: &[INDEX_MODULES],
-        subdirectories: &[],
+        subdirectories: &["ignore_rules"],
         delegated: &[],
     },
     ProductionTree {
@@ -223,4 +227,4 @@ pub(crate) const MODULE_ROOTS: &[&str] = &[
 /// moved both sides by one and the count stayed green over a smaller product.
 /// Written down, a tree that lost a family — and with it every claim over that
 /// family — fails here.
-pub(crate) const PRODUCT_MODULE_COUNT: usize = 112;
+pub(crate) const PRODUCT_MODULE_COUNT: usize = 116;

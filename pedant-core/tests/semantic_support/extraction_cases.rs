@@ -13,9 +13,17 @@ fn test_extract_with_semantic_resolves_binding_type() {
     let root = fixture_workspace_root();
     let ctx = crate::fixtures::load_semantic_context(&root).expect("workspace should load");
     let file_path = fixture_lib_path();
-    let syntax = parse_fixture();
+    let fixture = parse_fixture();
 
-    let enriched = ir::extract(&file_path, &syntax, Some(&ctx));
+    let mut enriched = ir::extract(&file_path, &fixture.syntax);
+    ir::enrich(
+        &mut enriched,
+        ir::SemanticInput {
+            context: &ctx,
+            source: &fixture.source,
+        },
+    )
+    .expect("the workspace should hold the extracted text");
 
     // Find the binding `h` from `binding_through_alias()`
     let binding = enriched
@@ -42,9 +50,9 @@ fn test_extract_with_semantic_resolves_binding_type() {
 #[test]
 fn test_extract_without_semantic_leaves_none() {
     let file_path = fixture_lib_path();
-    let syntax = parse_fixture();
+    let fixture = parse_fixture();
 
-    let plain = ir::extract(&file_path, &syntax, None);
+    let plain = ir::extract(&file_path, &fixture.syntax);
 
     let binding = plain
         .bindings
@@ -68,9 +76,17 @@ fn test_extract_resolves_type_ref() {
     let root = fixture_workspace_root();
     let ctx = crate::fixtures::load_semantic_context(&root).expect("workspace should load");
     let file_path = fixture_lib_path();
-    let syntax = parse_fixture();
+    let fixture = parse_fixture();
 
-    let enriched = ir::extract(&file_path, &syntax, Some(&ctx));
+    let mut enriched = ir::extract(&file_path, &fixture.syntax);
+    ir::enrich(
+        &mut enriched,
+        ir::SemanticInput {
+            context: &ctx,
+            source: &fixture.source,
+        },
+    )
+    .expect("the workspace should hold the extracted text");
 
     // bar() returns MyHashMap — find its return TypeRefFact
     let bar_fn_idx = enriched
@@ -96,9 +112,17 @@ fn test_extract_resolves_method_receiver() {
     let root = fixture_workspace_root();
     let ctx = crate::fixtures::load_semantic_context(&root).expect("workspace should load");
     let file_path = fixture_lib_path();
-    let syntax = parse_fixture();
+    let fixture = parse_fixture();
 
-    let enriched = ir::extract(&file_path, &syntax, Some(&ctx));
+    let mut enriched = ir::extract(&file_path, &fixture.syntax);
+    ir::enrich(
+        &mut enriched,
+        ir::SemanticInput {
+            context: &ctx,
+            source: &fixture.source,
+        },
+    )
+    .expect("the workspace should hold the extracted text");
 
     // Find clone() call in clone_string_in_loop — receiver is String
     let clone_fn_idx = enriched
@@ -128,9 +152,17 @@ fn test_extract_copy_receiver_detected() {
     let root = fixture_workspace_root();
     let ctx = crate::fixtures::load_semantic_context(&root).expect("workspace should load");
     let file_path = fixture_lib_path();
-    let syntax = parse_fixture();
+    let fixture = parse_fixture();
 
-    let enriched = ir::extract(&file_path, &syntax, Some(&ctx));
+    let mut enriched = ir::extract(&file_path, &fixture.syntax);
+    ir::enrich(
+        &mut enriched,
+        ir::SemanticInput {
+            context: &ctx,
+            source: &fixture.source,
+        },
+    )
+    .expect("the workspace should hold the extracted text");
 
     // Find clone() call in clone_copy_in_loop — receiver is i32
     let copy_fn_idx = enriched
@@ -159,9 +191,17 @@ fn test_receiver_type_enrichment_reuses_binding_types() {
     let root = fixture_workspace_root();
     let ctx = crate::fixtures::load_semantic_context(&root).expect("workspace should load");
     let file_path = fixture_lib_path();
-    let syntax = parse_fixture();
+    let fixture = parse_fixture();
 
-    let enriched = ir::extract(&file_path, &syntax, Some(&ctx));
+    let mut enriched = ir::extract(&file_path, &fixture.syntax);
+    ir::enrich(
+        &mut enriched,
+        ir::SemanticInput {
+            context: &ctx,
+            source: &fixture.source,
+        },
+    )
+    .expect("the workspace should hold the extracted text");
 
     let fn_idx = enriched
         .functions
@@ -196,10 +236,10 @@ fn test_receiver_type_enrichment_reuses_binding_types() {
 #[test]
 fn test_data_flow_fact_default_empty() {
     let file_path = fixture_lib_path();
-    let syntax = parse_fixture();
+    let fixture = parse_fixture();
 
     // Without semantic context, no data flow analysis runs.
-    let extracted = ir::extract(&file_path, &syntax, None);
+    let extracted = ir::extract(&file_path, &fixture.syntax);
 
     assert!(
         extracted.data_flows.is_empty(),

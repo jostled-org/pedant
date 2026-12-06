@@ -8,9 +8,9 @@
 
 use std::fs;
 use std::path::PathBuf;
-use std::process::Output;
 
-use crate::common;
+use crate::process_guard::Completed;
+use crate::subcommand::run_subcommand;
 
 /// The manifest a fixture crate declares when it names no build script.
 pub(crate) const PLAIN_MANIFEST: &str =
@@ -65,15 +65,15 @@ impl CrateFixture {
     }
 
     /// Run one `pedant` subcommand against a path inside the crate.
-    pub(crate) fn run(&self, subcommand: &str, relative: &str) -> Output {
+    pub(crate) fn run(&self, subcommand: &str, relative: &str) -> Completed {
         let argument = self.argument(relative);
-        common::run_subcommand(subcommand, &[argument.as_ref()], None)
+        run_subcommand(subcommand, &[argument.as_ref()], None)
     }
 
     /// Run `attestation` against a path inside the crate, naming the package.
-    pub(crate) fn attest(&self, relative: &str) -> Output {
+    pub(crate) fn attest(&self, relative: &str) -> Completed {
         let argument = self.argument(relative);
-        common::run_subcommand(
+        run_subcommand(
             "attestation",
             &[
                 argument.as_ref(),
@@ -88,11 +88,7 @@ impl CrateFixture {
 }
 
 /// Decode one successful CLI run, reporting the child's stderr on failure.
-pub(crate) fn decoded<T: serde::de::DeserializeOwned>(output: &Output) -> T {
-    assert!(
-        output.status.success(),
-        "stderr: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    serde_json::from_slice(&output.stdout).expect("the CLI should print the documented JSON")
+pub(crate) fn decoded<T: serde::de::DeserializeOwned>(output: &Completed) -> T {
+    assert!(output.success(), "stderr: {}", output.stderr);
+    serde_json::from_str(&output.stdout).expect("the CLI should print the documented JSON")
 }

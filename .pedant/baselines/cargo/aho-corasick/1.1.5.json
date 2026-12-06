@@ -4,7 +4,7 @@
   "crate_name": "aho-corasick",
   "crate_version": "1.1.5",
   "analysis_tier": "syntactic",
-  "timestamp": 1792725564,
+  "timestamp": 1796592854,
   "analysis_completeness": {
     "analyzed_files": 31,
     "skipped_files": 0

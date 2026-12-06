@@ -4,7 +4,7 @@
   "crate_name": "ra_ap_ide_completion",
   "crate_version": "0.0.369",
   "analysis_tier": "syntactic",
-  "timestamp": 1796506497,
+  "timestamp": 1796592892,
   "analysis_completeness": {
     "analyzed_files": 65,
     "skipped_files": 0

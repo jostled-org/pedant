@@ -25,13 +25,16 @@ use pedant_types::{
 
 use crate::attribution;
 use crate::string_analysis::{
-    CommentStyle, detect_call_sites, detect_string_literal_findings, scan_string_literals,
+    QuotedDialect, detect_call_sites, detect_string_literal_findings, matches_module_prefix,
+    scan_string_literals,
 };
 
-/// Import-level pattern: module name prefix mapped to capability.
+/// Import-level pattern: a module, whole or as the package of a submodule,
+/// mapped to capability.
 const IMPORT_PATTERNS: &[(&str, Capability)] = &[
     // Network
     ("socket", Capability::Network),
+    ("socketserver", Capability::Network),
     ("urllib", Capability::Network),
     ("requests", Capability::Network),
     ("httpx", Capability::Network),
@@ -99,8 +102,9 @@ pub(crate) fn analyze(path: &Arc<str>, source: &str) -> CapabilityAnalysis {
     }
 
     // Python ends a line at any unquoted `#`, including one with no space in
-    // front of it: `x=1#note` is a comment.
-    let literals = scan_string_literals(source, CommentStyle::Always);
+    // front of it: `x=1#note` is a comment. A tripled quote opens a string that
+    // spans lines.
+    let literals = scan_string_literals(source, QuotedDialect::Python);
     detect_string_literal_findings(path, &literals, Language::Python, &mut findings);
 
     #[cfg(feature = "ts-python")]
@@ -110,33 +114,54 @@ pub(crate) fn analyze(path: &Arc<str>, source: &str) -> CapabilityAnalysis {
     analysis
 }
 
-/// Check if a line is a Python import statement matching one of the known patterns.
+/// Python joins a module path's segments with `.`.
+const MODULE_SEPARATOR: u8 = b'.';
+
+/// The import pattern that names `module` whole or as its package.
 ///
-/// Matches `import <module>` and `from <module> import ...` / `from <module>.<sub> import ...`.
-fn match_import(line: &str, module: &str) -> bool {
+/// Both tiers and the alias resolver ask this one question, so one file gives
+/// one answer whichever tier reads it.
+fn import_pattern(module: &str) -> Option<(&'static str, Capability)> {
+    IMPORT_PATTERNS
+        .iter()
+        .copied()
+        .find(|&(pattern, _)| matches_module_prefix(module, pattern, MODULE_SEPARATOR))
+}
+
+/// The first word of an import clause: the module it names.
+fn leading_word(clause: &str) -> Option<&str> {
+    clause
+        .split(|character: char| character.is_whitespace() || character == ';')
+        .find(|word| !word.is_empty())
+}
+
+/// The rest of `line` after `keyword` and the whitespace that ends it, or
+/// `None` when `line` does not start with `keyword` as a whole word.
+fn keyword_clause<'line>(line: &'line str, keyword: &str) -> Option<&'line str> {
+    line.strip_prefix(keyword)
+        .filter(|rest| rest.starts_with(char::is_whitespace))
+}
+
+/// The modules a one-line import statement names: each module of
+/// `import a, b as c`, or the source module of `from a import b`.
+fn imported_modules(line: &str) -> Box<[&str]> {
     let trimmed = line.trim();
-    let (prefix, rest) = match (
-        trimmed.strip_prefix("import "),
-        trimmed.strip_prefix("from "),
+    match (
+        keyword_clause(trimmed, "import"),
+        keyword_clause(trimmed, "from"),
     ) {
-        (Some(r), _) => ("import", r),
-        (_, Some(r)) => ("from", r),
-        _ => return false,
-    };
-    let starts = rest.starts_with(module);
-    let delimiter = rest.as_bytes().get(module.len());
-    match prefix {
-        "import" => rest == module || (starts && delimiter == Some(&b'.')),
-        _ => starts && delimiter.is_some_and(|&b| b == b' ' || b == b'.'),
+        (Some(names), _) => names.split(',').filter_map(leading_word).collect(),
+        (_, Some(rest)) => leading_word(rest).into_iter().collect(),
+        _ => Box::new([]),
     }
 }
 
 fn detect_imports(path: &Arc<str>, source: &str, findings: &mut Vec<CapabilityFinding>) {
     for (line_num, line) in source.lines().enumerate() {
-        IMPORT_PATTERNS
+        imported_modules(line)
             .iter()
-            .filter(|&&(module, _)| match_import(line, module))
-            .for_each(|&(module, capability)| {
+            .filter_map(|module| import_pattern(module))
+            .for_each(|(pattern, capability)| {
                 findings.push(CapabilityFinding {
                     capability,
                     location: SourceLocation {
@@ -144,7 +169,7 @@ fn detect_imports(path: &Arc<str>, source: &str, findings: &mut Vec<CapabilityFi
                         line: line_num + 1,
                         column: 1,
                     },
-                    evidence: Arc::from(module),
+                    evidence: Arc::from(pattern),
                     origin: Some(FindingOrigin::Import),
                     language: Some(Language::Python),
                     execution_context: None,
@@ -260,26 +285,23 @@ fn emit_import_if_matches(
     path: &Arc<str>,
     findings: &mut Vec<CapabilityFinding>,
 ) {
-    let top_module = module_name.split('.').next().unwrap_or(module_name);
-    for &(pattern, capability) in IMPORT_PATTERNS {
-        if top_module == pattern || module_name.starts_with(pattern) {
-            let pos = node.start_position();
-            findings.push(CapabilityFinding {
-                capability,
-                location: SourceLocation {
-                    file: Arc::clone(path),
-                    line: pos.row + 1,
-                    column: pos.column + 1,
-                },
-                evidence: Arc::from(pattern),
-                origin: Some(FindingOrigin::Import),
-                language: Some(Language::Python),
-                execution_context: None,
-                reachable: None,
-            });
-            break;
-        }
-    }
+    let Some((pattern, capability)) = import_pattern(module_name) else {
+        return;
+    };
+    let pos = node.start_position();
+    findings.push(CapabilityFinding {
+        capability,
+        location: SourceLocation {
+            file: Arc::clone(path),
+            line: pos.row + 1,
+            column: pos.column + 1,
+        },
+        evidence: Arc::from(pattern),
+        origin: Some(FindingOrigin::Import),
+        language: Some(Language::Python),
+        execution_context: None,
+        reachable: None,
+    });
 }
 
 /// An `alias.method(...)` call whose receiver resolved to an imported module.
@@ -388,10 +410,7 @@ fn ts_detect_aliased_calls(
 
         // The module itself may also carry a capability: `r.get()` where `r` is
         // `requests` yields Network from the import, not just the call site.
-        let import = IMPORT_PATTERNS
-            .iter()
-            .find(|(pattern, _)| call.module.starts_with(pattern));
-        if let Some(&(_, capability)) = import {
+        if let Some((_, capability)) = import_pattern(call.module) {
             let evidence = format!("{}.{}", call.object_name, call.method);
             findings.push(aliased_finding(
                 &call,

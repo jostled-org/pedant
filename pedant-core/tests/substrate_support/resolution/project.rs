@@ -10,8 +10,8 @@ use pedant_core::resolution::rust::{
 
 use crate::resolution::fixture;
 use crate::resolution::project_fixtures::{
-    COMPLETE_PROJECT, EXPECTED_DEPENDENCIES, EXPECTED_PACKAGES, EXPECTED_TARGETS, MEMBER_PATTERNS,
-    REJECTION_CASES,
+    COMPLETE_PROJECT, ESCAPING_LIBRARY_PATH, EXPECTED_DEPENDENCIES, EXPECTED_PACKAGES,
+    EXPECTED_TARGETS, MEMBER_PATTERNS, REJECTION_CASES,
 };
 use crate::resolution::root_inventory::assert_exact_integration_roots;
 use crate::resolution::views::{activation_text, package_name};
@@ -56,7 +56,7 @@ fn render_targets(project: &RustProject) -> Vec<String> {
         .collect()
 }
 
-fn render_dependencies(project: &RustProject) -> Vec<String> {
+pub(crate) fn render_dependencies(project: &RustProject) -> Vec<String> {
     project
         .dependencies()
         .iter()
@@ -193,4 +193,42 @@ fn workspace_member_cases_run_from_substrate_root() {
 #[test]
 fn testing_contract_tracks_exact_34_root_transition() {
     assert_exact_integration_roots();
+}
+
+/// A declared target path that leaves the repository root has no
+/// repository-relative spelling, so the load refuses it as out of root.
+#[test]
+fn cargo_project_refuses_a_target_path_outside_the_root() {
+    let tmp = fixture::build_repository(ESCAPING_LIBRARY_PATH, false);
+    let loaded = fixture::load_project(&tmp, ResolutionLimits::default());
+    let targets = loaded.as_ref().ok().map(render_targets);
+    assert!(
+        matches!(loaded, Err(RustProjectError::OutOfRoot { .. })),
+        "a library path outside the root must be refused, but the load gave the targets {targets:?}"
+    );
+}
+
+/// A declared path that climbs out and back in stays inside the root, so the
+/// load keeps it; only a path that ends outside is refused.
+#[test]
+fn cargo_project_admits_a_target_path_that_climbs_back_inside_the_root() {
+    let tmp = fixture::build_repository(
+        &[
+            (
+                "repo/Cargo.toml",
+                "[package]\nname = \"inward\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[lib]\npath = \"src/../src/lib.rs\"\n",
+            ),
+            ("repo/src/lib.rs", "pub fn inward() {}\n"),
+        ],
+        false,
+    );
+    let project = fixture::load_project(&tmp, ResolutionLimits::default())
+        .unwrap_or_else(|error| panic!("a path that stays inside the root loads: {error}"));
+    let library = project
+        .targets()
+        .first()
+        .unwrap_or_else(|| panic!("the library target is discovered"));
+    project
+        .snapshot_target(library.id())
+        .unwrap_or_else(|error| panic!("the library entry is read inside the root: {error}"));
 }

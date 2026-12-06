@@ -4,7 +4,7 @@
   "crate_name": "rustc-literal-escaper",
   "crate_version": "0.0.8",
   "analysis_tier": "syntactic",
-  "timestamp": 1796506505,
+  "timestamp": 1796592901,
   "analysis_completeness": {
     "analyzed_files": 1,
     "skipped_files": 0

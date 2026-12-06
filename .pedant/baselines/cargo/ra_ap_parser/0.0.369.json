@@ -4,7 +4,7 @@
   "crate_name": "ra_ap_parser",
   "crate_version": "0.0.369",
   "analysis_tier": "syntactic",
-  "timestamp": 1796506498,
+  "timestamp": 1796592893,
   "analysis_completeness": {
     "analyzed_files": 30,
     "skipped_files": 0
@@ -38,6 +38,26 @@
           "file": "./src/tests.rs",
           "line": 19,
           "column": 24
+        },
+        "evidence": "std::fs::read_to_string",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/tests.rs",
+          "line": 177,
+          "column": 16
+        },
+        "evidence": "std::fs::read_to_string",
+        "origin": "import"
+      },
+      {
+        "capability": "file_read",
+        "location": {
+          "file": "./src/tests.rs",
+          "line": 189,
+          "column": 16
         },
         "evidence": "std::fs::read_to_string",
         "origin": "import"

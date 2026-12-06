@@ -4,7 +4,7 @@
   "crate_name": "tree-sitter",
   "crate_version": "0.27.2",
   "analysis_tier": "syntactic",
-  "timestamp": 1796506515,
+  "timestamp": 1796592910,
   "analysis_completeness": {
     "analyzed_files": 6,
     "skipped_files": 0

@@ -275,7 +275,7 @@ fn embedded_type(
     let outcome = match record.embedded_qualifier() {
         Some(qualifier) => imports
             .named(qualifier)
-            .map(|target| lookup::qualified(index, target, name))
+            .map(|target| lookup::qualified(index, &target, name))
             .unwrap_or(Outcome::Missing),
         None => lookup::bare(index, (site.unit, imports), name),
     };

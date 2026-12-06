@@ -4,7 +4,7 @@
   "crate_name": "ra-ap-rustc_parse_format",
   "crate_version": "0.180.0",
   "analysis_tier": "syntactic",
-  "timestamp": 1796506490,
+  "timestamp": 1796592885,
   "analysis_completeness": {
     "analyzed_files": 2,
     "skipped_files": 0

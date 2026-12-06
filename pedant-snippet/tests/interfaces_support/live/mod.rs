@@ -11,6 +11,7 @@ complete_profile_modules!(
     batches,
     failure,
     harness,
+    ignore_rules,
     probe,
     rediscovery,
     teardown,

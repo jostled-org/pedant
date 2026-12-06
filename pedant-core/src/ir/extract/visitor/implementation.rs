@@ -3,14 +3,14 @@ use syn::spanned::Spanned;
 use syn::visit::Visit;
 use syn::{ExprIf, Signature, Type};
 
-use crate::ir::type_introspection::{first_type_name, for_each_pat_ident, get_type_span_start};
+use crate::ir::type_introspection::{first_type_name, get_type_span_start};
 use pedant_types::SymbolKind;
 
 use crate::pattern::{extract_attribute_text, extract_macro_text};
 
 use crate::ir::facts::{
-    AttributeFact, BranchContext, ControlFlowKind, ElseInfo, ExternBlockFact, MacroFact,
-    ModuleFact, StringLitFact, TypeAliasFact, TypeDefKind, TypeRefContext,
+    AttributeFact, BranchContext, ControlFlowKind, ExternBlockFact, MacroFact, ModuleFact,
+    StringLitFact, TypeAliasFact, TypeDefKind, TypeRefContext,
 };
 
 use super::super::call_forms::{
@@ -20,22 +20,42 @@ use super::super::extent::DeclarationExtent;
 use super::super::extractor::{IrExtractor, TypeDefinition, ValueItem};
 use super::super::impls::impl_fact;
 use super::super::locals::record_binding;
+use super::super::nesting::{visit_for_loop, visit_if_chain};
 use super::super::site_visitor::{
     current_self_type, current_trait, enter_function, enter_module, leave_function,
     record_expression_path, record_implementation, record_import, record_macro, record_method_call,
     record_receiver, record_struct_literal, record_type_path, type_scope,
 };
 use super::super::syn_helpers::{
-    count_else_chain, is_cfg_test_attr, is_pure_forwarder, normalize_visibility, span_from,
+    is_cfg_test_attr, is_pure_forwarder, normalize_visibility, span_from,
 };
 use super::super::type_edges::{alias_edges, enum_edges, struct_edges, trait_edges, union_edges};
+use super::super::type_refs::{record_type, with_type_context};
 use super::super::unsafe_sites::{record_unsafe_block, record_unsafe_fn, record_unsafe_impl};
 
 impl<'ast> Visit<'ast> for IrExtractor {
+    /// Every type a parameter or the return type writes, nested ones
+    /// included, is recorded in that context. Generics and `where` clauses
+    /// are body types, as an item's generics are.
     fn visit_signature(&mut self, node: &'ast Signature) {
-        self.in_non_body_type = true;
-        syn::visit::visit_signature(self, node);
-        self.in_non_body_type = false;
+        if let Some(abi) = &node.abi {
+            self.visit_abi(abi);
+        }
+        self.visit_ident(&node.ident);
+        with_type_context(self, Some(TypeRefContext::Body), |this| {
+            this.visit_generics(&node.generics);
+        });
+        with_type_context(self, Some(TypeRefContext::Param), |this| {
+            for input in &node.inputs {
+                this.visit_fn_arg(input);
+            }
+            if let Some(variadic) = &node.variadic {
+                this.visit_variadic(variadic);
+            }
+        });
+        with_type_context(self, Some(TypeRefContext::Return), |this| {
+            this.visit_return_type(&node.output);
+        });
     }
 
     fn visit_item_fn(&mut self, node: &'ast syn::ItemFn) {
@@ -85,7 +105,6 @@ impl<'ast> Visit<'ast> for IrExtractor {
                 // exactly as a defaulted method's do.
                 None => {
                     let fn_index = this.push_fn(&node.sig, true);
-                    this.emit_signature_type_refs(&node.sig, fn_index);
                     let saved = this.fn_scope.enter(fn_index);
                     syn::visit::visit_trait_item_fn(this, node);
                     this.fn_scope.leave(saved);
@@ -96,27 +115,7 @@ impl<'ast> Visit<'ast> for IrExtractor {
     }
 
     fn visit_expr_if(&mut self, node: &'ast ExprIf) {
-        let span = span_from(node.if_token.span.start());
-
-        let else_info = node.else_branch.as_ref().map(|(else_token, _)| {
-            let chain_len = match self.branch_context {
-                Some(BranchContext::If) => None,
-                _ => Some(count_else_chain(node)),
-            };
-            ElseInfo {
-                chain_len,
-                span: Some(span_from(else_token.span.start())),
-            }
-        });
-
-        self.push_control_flow(ControlFlowKind::If, span, self.depth + 1, else_info);
-
-        self.depth += 1;
-        let old_context = self.branch_context;
-        self.branch_context = Some(BranchContext::If);
-        syn::visit::visit_expr_if(self, node);
-        self.branch_context = old_context;
-        self.depth -= 1;
+        visit_if_chain(self, node);
     }
 
     fn visit_expr_match(&mut self, node: &'ast syn::ExprMatch) {
@@ -133,16 +132,7 @@ impl<'ast> Visit<'ast> for IrExtractor {
     }
 
     fn visit_expr_for_loop(&mut self, node: &'ast syn::ExprForLoop) {
-        let span = span_from(node.for_token.span.start());
-        self.visit_loop_body(ControlFlowKind::ForLoop, span, |s| {
-            // Record pat names for naming check
-            for_each_pat_ident(&node.pat, &mut |name| {
-                s.push_binding_fact(name, None, false, false, false, None);
-            });
-            s.fn_scope
-                .record_refcounted_loop_bindings(&node.pat, &node.expr);
-            syn::visit::visit_expr_for_loop(s, node);
-        });
+        visit_for_loop(self, node);
     }
 
     fn visit_expr_while(&mut self, node: &'ast syn::ExprWhile) {
@@ -262,8 +252,12 @@ impl<'ast> Visit<'ast> for IrExtractor {
         );
     }
 
+    /// The import sites come from the one use-tree walk in `record_import`.
+    /// The default walk then reaches the item's attributes, doc comments
+    /// included; nothing in the tree or visibility records a second site.
     fn visit_item_use(&mut self, node: &'ast syn::ItemUse) {
         record_import(self, node);
+        syn::visit::visit_item_use(self, node);
     }
 
     fn visit_expr_call(&mut self, node: &'ast syn::ExprCall) {
@@ -296,9 +290,12 @@ impl<'ast> Visit<'ast> for IrExtractor {
         syn::visit::visit_type_path(self, node);
     }
 
+    /// A receiver records no type reference: `&self` writes no type.
     fn visit_receiver(&mut self, node: &'ast syn::Receiver) {
         record_receiver(self, node);
-        syn::visit::visit_receiver(self, node);
+        with_type_context(self, None, |this| {
+            syn::visit::visit_receiver(this, node);
+        });
     }
 
     fn visit_local(&mut self, node: &'ast syn::Local) {
@@ -338,24 +335,22 @@ impl<'ast> Visit<'ast> for IrExtractor {
         syn::visit::visit_attribute(self, node);
     }
 
+    /// Every type is recorded, nested ones included, in the context the
+    /// enclosing position sets.
     fn visit_type(&mut self, node: &'ast Type) {
-        if !self.in_non_body_type {
-            self.push_type_ref(node, TypeRefContext::Body, self.fn_scope.current());
-        }
         // Body type collection is scoped to items nested inside a function.
         match (self.item_depth, node) {
             (0, _) => {}
             (_, Type::Path(tp)) => self.fn_scope.collect_body_type(&tp.path),
             _ => {}
         }
-        syn::visit::visit_type(self, node);
+        record_type(self, node, |this| syn::visit::visit_type(this, node));
     }
 
     fn visit_field(&mut self, node: &'ast syn::Field) {
-        self.push_type_ref(&node.ty, TypeRefContext::Field, self.fn_scope.current());
-        self.in_non_body_type = true;
-        syn::visit::visit_field(self, node);
-        self.in_non_body_type = false;
+        with_type_context(self, Some(TypeRefContext::Field), |this| {
+            syn::visit::visit_field(this, node);
+        });
     }
 
     fn visit_expr_struct(&mut self, node: &'ast syn::ExprStruct) {

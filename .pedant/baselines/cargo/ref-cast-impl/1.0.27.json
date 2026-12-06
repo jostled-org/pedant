@@ -4,7 +4,7 @@
   "crate_name": "ref-cast-impl",
   "crate_version": "1.0.27",
   "analysis_tier": "syntactic",
-  "timestamp": 1792725603,
+  "timestamp": 1796592896,
   "analysis_completeness": {
     "analyzed_files": 1,
     "skipped_files": 0

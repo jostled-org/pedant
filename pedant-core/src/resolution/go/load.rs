@@ -217,6 +217,11 @@ impl<'a> Loader<'a> {
 
     /// Admit the in-root local module a replacement names, or return the one
     /// already admitted from that canonical directory.
+    ///
+    /// A directory admitted once is still held to the module path each later
+    /// requirement names. Its manifest declares one path, so a second
+    /// requirement for another path, or a requirement replaced with the main
+    /// module's own directory, is the same mismatch a fresh admission refuses.
     fn admit_local(
         &mut self,
         owner: u32,
@@ -224,11 +229,13 @@ impl<'a> Loader<'a> {
     ) -> Result<u32, GoProjectError> {
         let (_, requirement) = replacement;
         let canonical = self.canonical_target(replacement)?;
-        if let Some(admitted) = self.directories.get(&canonical) {
-            return Ok(*admitted);
+        let relative = paths::relative_shared(self.root, &canonical)?;
+        if let Some(admitted) = self.directories.get(&canonical).copied() {
+            let declared = Arc::clone(&admitted_module(&self.modules, admitted)?.path);
+            check_module_path(&declared, (&relative, &requirement.path))?;
+            return Ok(admitted);
         }
         let document = self.read_module_manifest(&canonical, replacement)?;
-        let relative = paths::relative_shared(self.root, &canonical)?;
         self.check_declared_module(&document, (&relative, &requirement.path))?;
         let module = LoadedModule {
             path: Arc::clone(&document.module),
@@ -279,14 +286,8 @@ impl<'a> Loader<'a> {
         document: &GoManifestDocument,
         site: (&str, &str),
     ) -> Result<(), GoProjectError> {
-        let (relative, expected) = site;
-        if document.module.as_ref() != expected {
-            return Err(GoProjectError::ReplacementModuleMismatch {
-                directory: relative.into(),
-                declared: document.module.as_ref().into(),
-                expected: expected.into(),
-            });
-        }
+        let (relative, _) = site;
+        check_module_path(&document.module, site)?;
         match self.declared.get(&document.module) {
             None => Ok(()),
             Some(admitted) => Err(GoProjectError::ConflictingLocalModules {
@@ -325,7 +326,7 @@ impl<'a> Loader<'a> {
     /// restart the replacement-depth count that `check_dependency_depth`
     /// bounds, so an unknown owner would widen the very ceiling it feeds.
     fn depth_of(&self, module: u32) -> Result<u32, GoProjectError> {
-        admitted(&self.modules, module).map(|held| held.depth)
+        admitted_module(&self.modules, module).map(|held| held.depth)
     }
 
     /// The repository-relative directory of an already-admitted module.
@@ -334,7 +335,7 @@ impl<'a> Loader<'a> {
     /// the repository root in a `ConflictingLocalModules` refusal, which names
     /// a directory the conflict is not in.
     fn directory_of(&self, module: u32) -> Result<&str, GoProjectError> {
-        admitted(&self.modules, module).map(|held| &*held.directory)
+        admitted_module(&self.modules, module).map(|held| &*held.directory)
     }
 
     /// Mint identities and seal the project.
@@ -395,10 +396,23 @@ impl<'a> Loader<'a> {
 /// is one `retain_module` returned, so a miss is the loader disagreeing with
 /// itself, and both readers of it would otherwise resolve that disagreement
 /// into a depth of zero or a directory that renders as the repository root.
-fn admitted(modules: &[LoadedModule], module: u32) -> Result<&LoadedModule, GoProjectError> {
+fn admitted_module(modules: &[LoadedModule], module: u32) -> Result<&LoadedModule, GoProjectError> {
     modules
         .get(index_of(module))
         .ok_or(GoProjectError::MissingAdmittedModule { index: module })
+}
+
+/// A replacement directory must declare the module path its requirement names.
+fn check_module_path(declared: &str, site: (&str, &str)) -> Result<(), GoProjectError> {
+    let (relative, expected) = site;
+    match declared == expected {
+        true => Ok(()),
+        false => Err(GoProjectError::ReplacementModuleMismatch {
+            directory: relative.into(),
+            declared: declared.into(),
+            expected: expected.into(),
+        }),
+    }
 }
 
 /// The published form of one loaded requirement.

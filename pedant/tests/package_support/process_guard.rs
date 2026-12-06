@@ -1,9 +1,10 @@
 //! Bounded ownership of every child a `pedant` test root spawns.
 //!
-//! Both child-spawning roots consume this exact wrapper: `pedant supply-chain`
-//! runs Cargo and Cargo runs whatever else it likes, and `pedant gate
-//! --project` reads a repository someone else wrote. A child here is therefore
-//! a process tree rather than a process. One guard owns that tree: the child
+//! Every root that starts a child consumes this exact wrapper, directly or
+//! through `pedant_run.rs`: `pedant supply-chain` runs Cargo and Cargo runs
+//! whatever else it likes, `pedant gate --project` reads a repository someone
+//! else wrote, and any other run may hang. A child here is therefore a process
+//! tree rather than a process. One guard owns that tree: the child
 //! starts in its own process group on Unix and in its own Job Object on
 //! Windows, both output pipes are drained for the tree's whole life, every wait
 //! is bounded, and teardown closes stdin, kills the group, reaps the child, and
@@ -33,6 +34,13 @@ use pedant_process_guard::{
 
 /// Budget for a run that is expected to finish on its own.
 pub(crate) const BUDGET: Duration = Duration::from_secs(120);
+
+/// How long a killed tree may take to leave the process table.
+///
+/// Teardown has already signalled the group and joined both drains, so this
+/// covers only the interval between a descendant's last write and its reaping
+/// by whichever process adopted it.
+pub(crate) const REAP_BUDGET: Duration = Duration::from_secs(5);
 
 /// Poll interval for every bounded wait.
 pub(crate) const POLL: Duration = Duration::from_millis(25);

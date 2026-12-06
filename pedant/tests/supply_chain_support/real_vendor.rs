@@ -6,8 +6,9 @@
 use tempfile::TempDir;
 
 use crate::baseline_store::{BaselineStore, VendoredWorkspace};
-use crate::fake_cargo::{generate_lockfile, run_pedant_in};
+use crate::fake_cargo::generate_lockfile;
 use crate::fixtures::write;
+use crate::pedant_run::run_pedant_in;
 use crate::process_guard::Completed;
 
 /// A workspace whose one real dependency is vendored by the real Cargo.
@@ -42,6 +43,6 @@ impl VendoredWorkspace for RealVendorFixture {
     /// Every child runs with the real Cargo on `PATH`, so `cargo vendor` does
     /// whatever it does to a real dependency.
     fn run(&self, args: &[&str]) -> Completed {
-        run_pedant_in(self.root.path(), args)
+        run_pedant_in(self.root.path(), args, None)
     }
 }

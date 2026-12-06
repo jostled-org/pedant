@@ -31,7 +31,7 @@ use crate::resolution::capacity::admits_one_more;
 use crate::resolution::identity::index_of;
 
 use super::limits::GoResolutionLimits;
-use super::paths;
+use super::paths::{self, PathFault};
 use super::snapshot_error::GoSnapshotError;
 
 /// The extension an admitted source has.
@@ -98,6 +98,21 @@ impl EntryBudget {
     }
 }
 
+/// What one module's walk found: its package directories, and the nested
+/// module directories it stopped at.
+pub(super) struct ModuleWalk {
+    /// Every package directory, in walk order.
+    pub(super) directories: Box<[GoPackageDirectory]>,
+    /// Every canonical subdirectory the walk did not enter because it holds
+    /// its own `go.mod`.
+    ///
+    /// The walk asks that question when it snapshots, so a caller that found
+    /// the repository's manifests earlier compares its own answer with this
+    /// one: a `go.mod` that appeared or vanished in between moves the module's
+    /// edge without changing any manifest the project read.
+    pub(super) boundaries: BTreeSet<PathBuf>,
+}
+
 /// Every package directory beneath one module, in walk order.
 ///
 /// The module's own directory comes first, then each admitted subdirectory in
@@ -107,7 +122,7 @@ pub(super) fn package_directories(
     root: &Path,
     module: &Path,
     budget: &mut EntryBudget,
-) -> Result<Box<[GoPackageDirectory]>, GoSnapshotError> {
+) -> Result<ModuleWalk, GoSnapshotError> {
     let mut walk = PackageWalk {
         root,
         module,
@@ -115,15 +130,19 @@ pub(super) fn package_directories(
         walked: BTreeSet::from([module.to_path_buf()]),
         pending: VecDeque::from([module.to_path_buf()]),
         found: Vec::new(),
+        boundaries: BTreeSet::new(),
     };
     while let Some(directory) = walk.pending.pop_front() {
         walk.descend(&directory)?;
     }
-    Ok(walk.found.into_boxed_slice())
+    Ok(ModuleWalk {
+        directories: walk.found.into_boxed_slice(),
+        boundaries: walk.boundaries,
+    })
 }
 
 /// One module's walk: where it is rooted, what it has spent, where it has been,
-/// what it has left to enter, and what it found.
+/// what it has left to enter, what it found, and where it stopped.
 struct PackageWalk<'a> {
     root: &'a Path,
     module: &'a Path,
@@ -131,6 +150,7 @@ struct PackageWalk<'a> {
     walked: BTreeSet<PathBuf>,
     pending: VecDeque<PathBuf>,
     found: Vec<GoPackageDirectory>,
+    boundaries: BTreeSet<PathBuf>,
 }
 
 impl PackageWalk<'_> {
@@ -237,10 +257,10 @@ impl PackageWalk<'_> {
     /// File one entry the listing reported as neither a file nor a directory.
     ///
     /// A link, whose target may sit anywhere, so it is canonicalized and
-    /// confined here: a link the root does not hold refuses the snapshot, and a
-    /// link the filesystem states nothing for is the absence it is. A link that
-    /// resolves inside the root is filed under the path it resolves to, so two
-    /// links to one source name one admitted source.
+    /// confined here: a link the root does not hold refuses the snapshot. A
+    /// link that resolves inside the root is filed under the path it resolves
+    /// to, so two links to one source name one admitted source. A link gone
+    /// between the listing and this resolution is the absence it is.
     fn sort_link(
         &mut self,
         entry: &ListedEntry,
@@ -248,13 +268,15 @@ impl PackageWalk<'_> {
         admitted: (&mut Vec<PathBuf>, &mut Vec<PathBuf>),
     ) -> Result<(), GoSnapshotError> {
         let (sources, subdirectories) = admitted;
-        let Some(canonical) = paths::canonical_in_root(self.root, &entry.path)? else {
-            return Ok(());
-        };
-        match (canonical.is_dir(), is_source_name(name)) {
-            (true, _) => subdirectories.extend(self.walkable(canonical)?),
-            (false, true) => sources.push(canonical),
-            (false, false) => (),
+        let source = is_source_name(name);
+        let resolved = read_link(paths::canonical_in_root(self.root, &entry.path), source)?;
+        match (resolved, source) {
+            (None, _) => (),
+            (Some(canonical), _) if canonical.is_dir() => {
+                subdirectories.extend(self.walkable(canonical)?);
+            }
+            (Some(canonical), true) => sources.push(canonical),
+            (Some(_), false) => (),
         }
         Ok(())
     }
@@ -262,16 +284,43 @@ impl PackageWalk<'_> {
     /// One subdirectory this walk may still enter, recorded as entered.
     ///
     /// A directory that declares its own module belongs to that module's tree,
-    /// and one this walk already entered yields nothing: a link inside the root
-    /// resolves to a directory the walk may already hold.
+    /// so it is recorded as a boundary and not entered. One this walk already
+    /// entered yields nothing: a link inside the root resolves to a directory
+    /// the walk may already hold.
     fn walkable(&mut self, canonical: PathBuf) -> Result<Option<PathBuf>, GoSnapshotError> {
-        match holds_manifest(self.root, &canonical)? || self.walked.contains(&canonical) {
-            true => Ok(None),
-            false => {
+        let bounded = holds_manifest(self.root, &canonical)?;
+        match (bounded, self.walked.contains(&canonical)) {
+            (true, _) => {
+                self.boundaries.insert(canonical);
+                Ok(None)
+            }
+            (false, true) => Ok(None),
+            (false, false) => {
                 self.walked.insert(canonical.clone());
                 Ok(Some(canonical))
             }
         }
+    }
+}
+
+/// Where one listed link lands, counting only a link the snapshot would read.
+///
+/// A link named as a source is read, so one the filesystem cannot resolve — a
+/// link to nothing, a loop, a denied permission — is reported. A link with any
+/// other name is read only when it resolves to a directory the walk enters, and
+/// a link that resolves to nothing resolves to no directory: the build reads
+/// nothing through it, as Go's own walk reads nothing, so it is skipped rather
+/// than refusing the snapshot. A link that resolves outside the root is refused
+/// whatever its name, because the walk cannot tell an escaping directory from
+/// an escaping file without following it.
+fn read_link(
+    resolved: Result<Option<PathBuf>, PathFault>,
+    source: bool,
+) -> Result<Option<PathBuf>, GoSnapshotError> {
+    match (resolved, source) {
+        (Ok(landing), _) => Ok(landing),
+        (Err(PathFault::Unreadable { .. }), false) => Ok(None),
+        (Err(fault), _) => Err(fault.into()),
     }
 }
 

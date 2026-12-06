@@ -5,15 +5,24 @@
 //! that another selected module replaces is not selected a second time as its
 //! own main module — while a nested module nobody replaces stays independent
 //! and gets its own slice.
+//!
+//! Where a module ends is decided twice: once when the build discovered the
+//! repository's `go.mod` files, and again when the snapshot's package walk asks
+//! each directory whether it holds one. A manifest that appears or vanishes in
+//! between moves a module's edge without changing any manifest the project
+//! parsed, so the two answers are compared, and a slice built across a moved
+//! edge is an edit that landed during the build.
 
 use std::sync::Arc;
 
 use pedant_core::resolution::go::{
-    GoProject, GoProjectError, GoResolutionError, GoResolver, GoSnapshotError, GoSourceFault,
+    GoProject, GoProjectError, GoResolutionError, GoResolutionSnapshot, GoResolver,
+    GoSnapshotError, GoSourceFault,
 };
 use pedant_syntax::go::GoFactError;
 use pedant_types::Language;
 
+use super::authority::ProjectAuthority;
 use super::coverage::StructureCoverage;
 use super::error::{CapacityCollection, CapacityOwner, CodeIntelligenceError};
 use super::graph_budget::GraphBudget;
@@ -26,20 +35,31 @@ use super::seal::AdmittedAuthority;
 use super::slice::{PendingSlice, Selection, SliceFailure, beneath, directory_of, graph_failure};
 use super::store::RepositorySourceStore;
 
+/// The `go.mod` file name a module boundary holds.
+const MANIFEST: &str = "go.mod";
+
 /// Load one Go authority and resolve the module graph it states.
+///
+/// `known` is every authority this build selected, which is where its
+/// discovered `go.mod` files are compared with the snapshot's own boundaries.
 pub(crate) fn select(
     store: &mut RepositorySourceStore,
     root: &CanonicalRoot,
     authority: &Arc<str>,
-    budget: &mut GraphBudget,
+    work: (&mut GraphBudget, &[ProjectAuthority]),
 ) -> Selection {
+    let (budget, known) = work;
     let limits = *store.limits();
     let directory = directory_of(authority);
     let project = match GoProject::load(&root.as_path().join(directory), limits.go) {
         Ok(project) => project,
         Err(error) => {
             let stated = project_capacity(&error);
-            return Selection::refused(SliceFailure::stated(IssueStage::Authority, stated, error));
+            let edited = vanished(&error);
+            return Selection::refused(
+                SliceFailure::stated(IssueStage::Authority, stated, error)
+                    .edited_during_build(edited),
+            );
         }
     };
 
@@ -59,11 +79,16 @@ pub(crate) fn select(
         Arc::clone(authority),
         Arc::from(project.root_module().path()),
     );
-    let (slices, failures) =
-        match resolve(store, &project, directory, key, budget, limits.graph_build) {
-            Ok(slice) => (vec![slice], Vec::new()),
-            Err(failure) => (Vec::new(), vec![failure]),
-        };
+    let scope = BuildScope {
+        root,
+        directory,
+        known,
+    };
+    let (slices, failures) = match resolve(store, &project, &scope, key, budget, limits.graph_build)
+    {
+        Ok(slice) => (vec![slice], Vec::new()),
+        Err(failure) => (Vec::new(), vec![failure]),
+    };
     Selection {
         slices,
         claimed,
@@ -72,15 +97,25 @@ pub(crate) fn select(
     }
 }
 
+/// Where one Go project sits in the build, and what the build discovered.
+struct BuildScope<'a> {
+    root: &'a CanonicalRoot,
+    /// The project's directory, repository-relative.
+    directory: &'a str,
+    /// Every authority the build selected.
+    known: &'a [ProjectAuthority],
+}
+
 /// Snapshot, resolve, and build one module graph through the shared store.
 fn resolve(
     store: &mut RepositorySourceStore,
     project: &GoProject,
-    directory: &str,
+    scope: &BuildScope<'_>,
     key: ProjectKey,
     budget: &mut GraphBudget,
     configured: pedant_graph::GraphLimits,
 ) -> Result<PendingSlice, SliceFailure> {
+    let directory = scope.directory;
     let mut scoped = ScopedSources::new(store, directory);
     let snapshot = match project.snapshot_resolution_with_provider(&mut scoped) {
         Ok(snapshot) => snapshot,
@@ -96,6 +131,9 @@ fn resolve(
         }
     };
     let sources = scoped.reached();
+    if let Some(moved) = moved_boundary(scope, project, &snapshot, &sources) {
+        return Err(SliceFailure::at(IssueStage::Snapshot, moved).edited_during_build(true));
+    }
     let resolution = GoResolver::resolve_syntactic(&snapshot).map_err(|error| {
         let stated = resolution_capacity(&error);
         SliceFailure::stated(IssueStage::Resolution, stated, error)
@@ -111,6 +149,95 @@ fn resolve(
         sources,
         graph: RetainedGraph::Direct(Arc::new(graph)),
     })
+}
+
+/// Whether a load refused because the discovered manifest is no longer there.
+///
+/// The build found this `go.mod` before it loaded it, so a root that holds no
+/// manifest now, a manifest that is gone when it is read, or one replaced while
+/// it was read, is an edit that landed during the build rather than a project
+/// that cannot load.
+fn vanished(error: &GoProjectError) -> bool {
+    match error {
+        GoProjectError::InvalidRoot { .. } | GoProjectError::ManifestReplaced { .. } => true,
+        GoProjectError::ManifestRead { source, .. } => {
+            source.kind() == std::io::ErrorKind::NotFound
+        }
+        GoProjectError::OutOfRoot { .. }
+        | GoProjectError::NonUtf8Path { .. }
+        | GoProjectError::PathRead { .. }
+        | GoProjectError::ManifestParse { .. }
+        | GoProjectError::MissingModuleDeclaration { .. }
+        | GoProjectError::DuplicateRequirement { .. }
+        | GoProjectError::DuplicateExclusion { .. }
+        | GoProjectError::DuplicateReplacement { .. }
+        | GoProjectError::InvalidVersion { .. }
+        | GoProjectError::ExcludedRequirement { .. }
+        | GoProjectError::MissingReplacementManifest { .. }
+        | GoProjectError::ReplacementModuleMismatch { .. }
+        | GoProjectError::ConflictingLocalModules { .. }
+        | GoProjectError::MissingAdmittedModule { .. }
+        | GoProjectError::ManifestLimitExceeded { .. }
+        | GoProjectError::DependencyDepthLimitExceeded { .. } => false,
+    }
+}
+
+/// The module edge that moved between discovery and the snapshot, if one did.
+///
+/// Two directions. A boundary the walk stopped at that the build did not
+/// discover, where the build's walk would have seen it, is a `go.mod` that
+/// appeared. A discovered `go.mod` beneath this project, in a directory that is
+/// none of its modules, with a source this slice reached beneath it, is one the
+/// walk crossed because it had vanished.
+fn moved_boundary(
+    scope: &BuildScope<'_>,
+    project: &GoProject,
+    snapshot: &GoResolutionSnapshot,
+    sources: &[Arc<str>],
+) -> Option<String> {
+    let discovered: Box<[&str]> = scope
+        .known
+        .iter()
+        .filter(|authority| authority.language() == Language::Go)
+        .map(ProjectAuthority::path)
+        .collect();
+    let appeared = snapshot
+        .module_boundaries()
+        .iter()
+        .map(|boundary| beneath(scope.directory, &format!("{boundary}/{MANIFEST}")))
+        .find(|manifest| {
+            !discovered.contains(&&**manifest) && super::discovery::reaches(scope.root, manifest)
+        });
+    let modules: Box<[Arc<str>]> = project
+        .modules()
+        .map(|module| beneath(scope.directory, module.directory()))
+        .collect();
+    let crossed = discovered
+        .iter()
+        .map(|manifest| directory_of(manifest))
+        .filter(|held| {
+            within(held, scope.directory) && !modules.iter().any(|module| &**module == *held)
+        })
+        .find(|held| sources.iter().any(|source| within(source, held)));
+    match (appeared, crossed) {
+        (Some(manifest), _) => Some(format!(
+            "{manifest} appeared after the build discovered this project's modules"
+        )),
+        (None, Some(held)) => Some(format!(
+            "{held}/{MANIFEST} vanished after the build discovered this project's modules"
+        )),
+        (None, None) => None,
+    }
+}
+
+/// Whether `path` lies strictly beneath `directory`, both repository-relative.
+fn within(path: &str, directory: &str) -> bool {
+    match directory.is_empty() {
+        true => !path.is_empty(),
+        false => path
+            .strip_prefix(directory)
+            .is_some_and(|rest| rest.starts_with('/')),
+    }
 }
 
 /// A Go provider refusal that crossed one of its own ceilings.
@@ -132,6 +259,7 @@ pub(crate) fn source_capacity(error: &GoSourceFault) -> Option<CodeIntelligenceE
         }
         GoSourceFault::FactExtraction(error) => fact_capacity(error),
         GoSourceFault::Unreadable(_)
+        | GoSourceFault::Replaced { .. }
         | GoSourceFault::OutOfRoot { .. }
         | GoSourceFault::NonUtf8Path { .. }
         | GoSourceFault::PathRead { .. }
@@ -160,6 +288,7 @@ fn project_capacity(error: &GoProjectError) -> Option<CodeIntelligenceError> {
         | GoProjectError::NonUtf8Path { .. }
         | GoProjectError::PathRead { .. }
         | GoProjectError::ManifestRead { .. }
+        | GoProjectError::ManifestReplaced { .. }
         | GoProjectError::ManifestParse { .. }
         | GoProjectError::MissingModuleDeclaration { .. }
         | GoProjectError::DuplicateRequirement { .. }

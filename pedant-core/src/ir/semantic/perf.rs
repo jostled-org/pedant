@@ -23,13 +23,19 @@ pub(super) fn detect(ctx: &FnContext<'_, '_>) -> Box<[DataFlowFact]> {
 // --- Repeated call detection ---
 
 /// Detect repeated calls from precomputed call sites.
+///
+/// A call repeats an earlier one when it names the same function with the
+/// same inputs: for a method, the same receiver expression and the same
+/// arguments. A method that takes `&mut self` or `self` by value never
+/// repeats: the first call changes or consumes the receiver, so its result
+/// cannot stand in for the second (`it.next()` twice is two items).
 fn detect_repeated_calls(ctx: &FnContext<'_, '_>, out: &mut Vec<DataFlowFact>) {
     use std::collections::BTreeMap;
 
     let mut seen: BTreeMap<(&str, u64), IrSpan> = BTreeMap::new();
 
-    for site in ctx.call_sites.iter() {
-        let key = (&*site.callee, site.args_hash);
+    for site in ctx.call_sites.iter().filter(|site| !site.changes_receiver) {
+        let key = (&*site.callee, site.inputs_hash);
         match seen.get(&key) {
             Some(first_span) => {
                 out.push(quality_fact(

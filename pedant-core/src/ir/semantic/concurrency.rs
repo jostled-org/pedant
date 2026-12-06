@@ -11,18 +11,20 @@ use ra_ap_syntax::{AstNode, SyntaxKind, ast};
 
 use super::super::facts::{DataFlowFact, DataFlowKind, IrSpan};
 use super::common::{
-    FnContext, LockAcquisition, lock_receiver_name, quality_fact, resolve_call_to_function,
+    FnContext, FnEntry, LockAcquisition, lock_receiver_name, quality_fact, resolve_call_to_function,
 };
 use super::function_summary::FunctionSummaryData;
 
 /// Detect inconsistent lock ordering across all functions in a file.
 ///
-/// Reads precomputed lock acquisitions from `fn_summaries` rather than
-/// rebuilding `FnContext` per function.
+/// Reads precomputed lock acquisitions from `fn_summaries`, index-aligned
+/// with `fn_entries`, rather than rebuilding `FnContext` per function. Every
+/// definition takes part, whatever names it shares with another.
 pub(super) fn detect_lock_ordering(
-    fn_summaries: &BTreeMap<Box<str>, FunctionSummaryData>,
+    fn_entries: &[FnEntry],
+    fn_summaries: &[FunctionSummaryData],
 ) -> Box<[DataFlowFact]> {
-    collect_lock_ordering_violations(fn_summaries)
+    collect_lock_ordering_violations(fn_entries, fn_summaries)
 }
 
 /// Detect per-function concurrency issues using precomputed context.
@@ -41,17 +43,15 @@ pub(super) fn detect(ctx: &FnContext<'_, '_>) -> Box<[DataFlowFact]> {
 
 /// Detect lock guards held across await points using precomputed lock
 /// acquisitions and shared statement list from `FnContext`.
+///
+/// A guard is live from the statement that takes it until a `drop` of it, so
+/// an await in an earlier statement holds no guard.
 fn detect_lock_across_await(ctx: &FnContext<'_, '_>, out: &mut Vec<DataFlowFact>) {
-    // Seed the guard map from precomputed lock acquisitions.
-    let mut guards: BTreeMap<Box<str>, IrSpan> = ctx
-        .lock_acquisitions
-        .iter()
-        .map(|acq| (Box::from(&*acq.guard_name), acq.span))
-        .collect();
+    let mut guards: BTreeMap<Box<str>, IrSpan> = BTreeMap::new();
 
-    // Walk statements checking for awaits with live guards.
-    for stmt in ctx.stmts.iter() {
+    for (index, stmt) in ctx.stmts.iter().enumerate() {
         let check = match stmt {
+            // A lock statement's own await acquires the guard; it holds nothing.
             ast::Stmt::LetStmt(let_stmt) => let_stmt
                 .initializer()
                 .is_none_or(|init| lock_receiver_name(&init).is_none()),
@@ -64,6 +64,12 @@ fn detect_lock_across_await(ctx: &FnContext<'_, '_>, out: &mut Vec<DataFlowFact>
         if check {
             check_await_with_live_guards(stmt.syntax(), &guards, ctx, out);
         }
+        guards.extend(
+            ctx.lock_acquisitions
+                .iter()
+                .filter(|acq| acq.stmt_index == index)
+                .map(|acq| (Box::from(&*acq.guard_name), acq.span)),
+        );
     }
 
     if let Some(tail) = &ctx.tail_expr {
@@ -229,33 +235,28 @@ fn is_known_spawn_call(ctx: &FnContext<'_, '_>, call: &ast::CallExpr) -> bool {
 
 // --- Lock ordering detection ---
 
-/// Borrowed function name + lock acquisition slice from a precomputed summary.
-type FnLockSequence<'a> = (&'a str, &'a [LockAcquisition]);
+/// Where one ordered lock pair was first taken: the function that took it,
+/// the span of its first lock, and the span of its second.
+type PairSite<'a> = (&'a str, IrSpan, IrSpan);
 
 /// Collect inconsistent lock ordering violations by borrowing directly
 /// from precomputed function summaries (no cloning of names or spans).
 fn collect_lock_ordering_violations(
-    fn_summaries: &BTreeMap<Box<str>, FunctionSummaryData>,
+    fn_entries: &[FnEntry],
+    fn_summaries: &[FunctionSummaryData],
 ) -> Box<[DataFlowFact]> {
     use std::collections::BTreeSet;
 
-    let sequences: Box<[FnLockSequence<'_>]> = fn_summaries
-        .iter()
-        .filter(|(_, summary)| !summary.lock_acquisitions.is_empty())
-        .map(|(name, summary)| (&**name, &*summary.lock_acquisitions))
-        .collect::<Vec<_>>()
-        .into_boxed_slice();
-
-    let mut first_seen: BTreeMap<(&str, &str), (usize, usize, usize)> = BTreeMap::new();
-    for (seq_idx, (_, locks)) in sequences.iter().enumerate() {
-        insert_lock_pairs(seq_idx, locks, &mut first_seen);
+    let mut first_seen: BTreeMap<(&str, &str), PairSite<'_>> = BTreeMap::new();
+    for (entry, summary) in fn_entries.iter().zip(fn_summaries) {
+        insert_lock_pairs(&entry.path, &summary.lock_acquisitions, &mut first_seen);
     }
 
     let mut facts = Vec::new();
     let mut reported: BTreeSet<(&str, &str)> = BTreeSet::new();
 
-    for (&(a, b), &(fwd_seq, fwd_ia, _)) in &first_seen {
-        let Some(&(rev_seq, _, rev_ib)) = first_seen.get(&(b, a)) else {
+    for (&(a, b), &(fwd_fn, fwd_span, _)) in &first_seen {
+        let Some(&(rev_fn, _, rev_span)) = first_seen.get(&(b, a)) else {
             continue;
         };
         let canonical = match a < b {
@@ -265,12 +266,10 @@ fn collect_lock_ordering_violations(
         if !reported.insert(canonical) {
             continue;
         }
-        let fwd_fn = sequences[fwd_seq].0;
-        let rev_fn = sequences[rev_seq].0;
         facts.push(quality_fact(
             DataFlowKind::InconsistentLockOrder,
-            sequences[fwd_seq].1[fwd_ia].span,
-            sequences[rev_seq].1[rev_ib].span,
+            fwd_span,
+            rev_span,
             format!("locks `{a}` and `{b}` acquired in different order: `{fwd_fn}` vs `{rev_fn}`")
                 .into_boxed_str(),
         ));
@@ -281,19 +280,19 @@ fn collect_lock_ordering_violations(
 
 /// Insert ordered lock pairs from a single function's lock acquisitions.
 fn insert_lock_pairs<'a>(
-    seq_idx: usize,
+    function: &'a str,
     locks: &'a [LockAcquisition],
-    first_seen: &mut BTreeMap<(&'a str, &'a str), (usize, usize, usize)>,
+    first_seen: &mut BTreeMap<(&'a str, &'a str), PairSite<'a>>,
 ) {
     for (i, acq_a) in locks.iter().enumerate() {
-        let distinct = locks[i + 1..]
+        let distinct = locks
             .iter()
-            .enumerate()
-            .filter(|(_, acq_b)| acq_a.receiver_name != acq_b.receiver_name);
-        for (j, acq_b) in distinct {
+            .skip(i + 1)
+            .filter(|acq_b| acq_a.receiver_name != acq_b.receiver_name);
+        for acq_b in distinct {
             first_seen
                 .entry((&acq_a.receiver_name, &acq_b.receiver_name))
-                .or_insert((seq_idx, i, i + 1 + j));
+                .or_insert((function, acq_a.span, acq_b.span));
         }
     }
 }

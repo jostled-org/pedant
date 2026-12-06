@@ -4,7 +4,7 @@
   "crate_name": "serde_derive_internals",
   "crate_version": "0.30.0",
   "analysis_tier": "syntactic",
-  "timestamp": 1792725610,
+  "timestamp": 1796592904,
   "analysis_completeness": {
     "analyzed_files": 11,
     "skipped_files": 0

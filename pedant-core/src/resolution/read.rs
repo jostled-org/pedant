@@ -9,10 +9,17 @@
 //! One owner, because a second copy of this read would be a second answer to
 //! "how many bytes may reach memory", and the language that kept the weaker
 //! answer would be the one an oversized source arrived through.
+//!
+//! The open itself belongs to [`pedant_types::open_confined`], which walks the
+//! confined path one entry at a time from held directory handles, so the handle
+//! is the file the root holds there. Opening that path by name here would
+//! follow a directory swapped for a link after confinement answered, wherever
+//! the link points.
 
-use std::fs::File;
 use std::io::Read;
 use std::path::Path;
+
+use pedant_types::{ConfinedOpenError, open_confined};
 
 /// The two byte ceilings one seam charges its sources against.
 ///
@@ -70,6 +77,16 @@ pub(crate) struct ReadBounds {
 pub(crate) enum ReadFault {
     /// The file could not be opened, or failed part-way through the read.
     Unreadable(std::io::Error),
+    /// The confined path, or a link on it, led outside the root.
+    Escaped {
+        /// Where the path landed, after every link was followed.
+        landing: Box<str>,
+    },
+    /// Once the file was open, its confined path named another file than the
+    /// one opened: it was replaced, or a directory on it swapped, during the
+    /// read. Only a platform whose confined open checks identity after an open
+    /// by name reports this.
+    Replaced,
     /// The bytes that arrived exceed the per-source ceiling.
     SourceBytes,
     /// The bytes that arrived would take the running total past its ceiling.
@@ -98,18 +115,51 @@ pub(crate) fn exceeded(bounds: ReadBounds, length: u64) -> Option<ReadFault> {
     }
 }
 
-/// Read one file, holding it to both ceilings by the length that arrived.
-pub(crate) fn bounded(path: &Path, bounds: ReadBounds) -> Result<Vec<u8>, ReadFault> {
+/// Read one file confined beneath `root`, holding it to both ceilings by the
+/// length that arrived.
+pub(crate) fn bounded(root: &Path, path: &Path, bounds: ReadBounds) -> Result<Vec<u8>, ReadFault> {
     let mut bytes = Vec::new();
-    File::open(path)
-        .and_then(|file| {
-            file.take(bounds.source_bytes.saturating_add(1))
-                .read_to_end(&mut bytes)
-        })
+    open_confined(root, path)
+        .map_err(opened)?
+        .take(bounds.source_bytes.saturating_add(1))
+        .read_to_end(&mut bytes)
         .map_err(ReadFault::Unreadable)?;
     match exceeded(bounds, byte_count(&bytes)) {
         Some(fault) => Err(fault),
         None => Ok(bytes),
+    }
+}
+
+/// Every byte of one confined file, opened through the one confined open.
+///
+/// The manifest readers' route: a manifest is read whole rather than under the
+/// source ceilings, but it is opened by the same proof a source is, so a
+/// directory swapped on its path cannot hand a loader a file the root never
+/// held.
+pub(crate) fn confined_bytes(root: &Path, path: &Path) -> Result<Vec<u8>, ConfinedOpenError> {
+    let mut bytes = Vec::new();
+    open_confined(root, path)?
+        .read_to_end(&mut bytes)
+        .map_err(ConfinedOpenError::Unreadable)?;
+    Ok(bytes)
+}
+
+/// The text of one confined file, refused as unreadable when it is not UTF-8,
+/// exactly as a read to a string refuses it.
+pub(crate) fn confined_text(root: &Path, path: &Path) -> Result<String, ConfinedOpenError> {
+    String::from_utf8(confined_bytes(root, path)?).map_err(|error| {
+        ConfinedOpenError::Unreadable(std::io::Error::new(std::io::ErrorKind::InvalidData, error))
+    })
+}
+
+/// One refused confined open, in the read's own vocabulary.
+fn opened(error: ConfinedOpenError) -> ReadFault {
+    match error {
+        ConfinedOpenError::Unreadable(source) => ReadFault::Unreadable(source),
+        ConfinedOpenError::Escaped { landing } => ReadFault::Escaped {
+            landing: super::paths::path_text(&landing),
+        },
+        ConfinedOpenError::Replaced => ReadFault::Replaced,
     }
 }
 

@@ -8,7 +8,10 @@ use super::harness::{
     assert_sorted, go_module, indexed, paths, project_key_rows, project_keys, required,
     rust_manifest,
 };
-use super::sources::{MIXED_REPOSITORY, MIXED_SOURCES};
+use super::sources::{
+    MIXED_REPOSITORY, MIXED_SOURCES, NESTED_BOUNDARIES, NESTED_BOUNDARY_SOURCES, NESTED_REPOSITORY,
+    NESTED_SOURCES,
+};
 
 /// The corpus is the exact union of every project closure and the loose walk,
 /// with one physical record per source, and it does not depend on where the
@@ -74,6 +77,43 @@ fn code_intelligence_build_discovers_projects_and_loose_sources_deterministicall
     assert_eq!(paths(&again), paths(&state), "and the same corpus");
 
     permutations_state_one_corpus(&state);
+}
+
+/// A nested repository answers to its own ignore rules, as it does in git.
+///
+/// Git reads a repository's `.gitignore` files from that repository's own
+/// root down, and its `.git/info/exclude` for that repository alone. An outer
+/// repository's rules stop where a directory holds its own `.git`. The outer
+/// rules still apply at the outer root, and the nested repository's own
+/// `.gitignore` still applies inside it, so the corpus is exactly the two
+/// nested sources that no rule of their own repository excludes.
+#[test]
+fn a_nested_repository_answers_to_its_own_ignore_rules_not_the_outer_ones() {
+    let repository = Repository::of(NESTED_REPOSITORY);
+    assert_eq!(
+        &*paths(&indexed(&repository)),
+        NESTED_SOURCES,
+        "the outer .gitignore and .git/info/exclude stop at the nested .git, and the nested \
+         .gitignore applies beneath it"
+    );
+}
+
+/// Where each rule source reaches, at a root that is not a checkout.
+///
+/// Git's rules stop at a nested `.git` even when that `.git` is a file, and the
+/// root's own `.gitignore` applies although the root holds no `.git`. A
+/// `.ignore` file is not git's and reaches into the nested checkout. A
+/// `.ignore` rule outranks a `.gitignore` one, and no rule reaches into a
+/// directory the walk does not enter.
+#[test]
+fn every_rule_source_reaches_exactly_as_far_as_its_owner_reads_it() {
+    let repository = Repository::of(NESTED_BOUNDARIES);
+    assert_eq!(
+        &*paths(&indexed(&repository)),
+        NESTED_BOUNDARY_SOURCES,
+        "the root .gitignore stops at the linked .git file, the root .ignore reaches past it, \
+         the linked exclude file applies inside it, and an ignored directory stays unentered"
+    );
 }
 
 /// The same repository, laid down and asked for in other orders, is one index.

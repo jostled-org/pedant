@@ -155,7 +155,7 @@ Review the commits between the two hashes before merging. Dependabot and Renovat
 
 | Output | Description |
 |--------|-------------|
-| `status` | `clean`, `new-dependency`, `new-capability`, or `hash-mismatch` |
+| `status` | `hash-mismatch`, `new-capability`, `new-dependency`, `analysis-incomplete`, or `clean` |
 | `report` | Path to a JSON file with all findings |
 
 Use outputs in subsequent steps:

@@ -4,7 +4,7 @@
   "crate_name": "hashbrown",
   "crate_version": "0.15.5",
   "analysis_tier": "syntactic",
-  "timestamp": 1792804173,
+  "timestamp": 1796592862,
   "analysis_completeness": {
     "analyzed_files": 23,
     "skipped_files": 0

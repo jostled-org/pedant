@@ -16,9 +16,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use ignore::IncrementalIgnore;
-
-use crate::index::CanonicalRoot;
+use crate::index::{CanonicalRoot, IgnoreRules};
 
 use super::change::{ChangeKind, ChangeRole, ObservedChange, SourceChange};
 use super::fold::Folded;
@@ -41,24 +39,25 @@ pub struct EventBatch {
 impl EventBatch {
     /// The batch one sequence of reported changes normalizes to.
     ///
-    /// The ignore matcher is borrowed mutably because it caches a compiled
-    /// matcher per directory it reaches. The first batch naming a directory
-    /// reads the ignore files above it; every later batch naming the same
-    /// directory reads nothing.
+    /// The ignore rules are borrowed mutably because they cache the rules of
+    /// every directory they reach. The first batch naming a
+    /// directory reads the rule files above it; every later batch naming the
+    /// same directory reads nothing.
     pub(super) fn normalized(
         root: &CanonicalRoot,
-        ignored: &mut Option<IncrementalIgnore>,
+        rules: &mut IgnoreRules,
         observed: &[ObservedChange],
     ) -> Self {
         let mut folded: BTreeMap<Arc<str>, Folded> = BTreeMap::new();
         let mut unkeyable = 0_u32;
         for change in observed {
-            match keyed(root, ignored, change.path()) {
+            match keyed(root, rules, change.path()) {
                 Keyed::Discarded => (),
                 Keyed::Unkeyable => unkeyable = unkeyable.saturating_add(1),
                 Keyed::Admitted { relative, role } => {
                     admit(&mut folded, &relative, role, change.settled());
                 }
+                Keyed::Boundary { relative } => bounded(&mut folded, &relative, change),
             }
         }
         let mut changes: Vec<SourceChange> = folded
@@ -109,17 +108,32 @@ impl EventBatch {
         self.changes.is_empty() && self.unkeyable == 0
     }
 
-    /// Whether this batch changes a file the corpus walk reads its rules from.
+    /// Whether this batch changes what the corpus walk reads its rules from.
     ///
-    /// A matcher answers from the ignore files as they were when it first
-    /// reached each directory, so the one change that can make its answers
-    /// wrong is a change to those files. Reported here rather than inspected by
+    /// The rules answer from the rule files as they were when they first
+    /// reached each directory, so the one change that can make their answers
+    /// wrong is a change to those files, or to a `.git` entry that decides
+    /// where a repository's rules stop. Reported here rather than inspected by
     /// the caller, because the caller would be reading the role vocabulary this
     /// module owns to ask a question this module can answer.
     pub(super) fn restates_rules(&self) -> bool {
         self.changes
             .iter()
             .any(|change| change.role() == ChangeRole::Ignore)
+    }
+}
+
+/// Fold one report about a `.git` entry, where it states a rule change.
+///
+/// The entry's presence is the rule: a repository's git rules stop where one
+/// appears and reach on where one goes. A `.git` directory's own modification
+/// is every git command's write inside it — a kqueue host reports exactly that
+/// — and it changes no rule, so it is dropped. A `.git` *file* names the
+/// repository's real directory, so a rewrite of one is a rule change.
+fn bounded(folded: &mut BTreeMap<Arc<str>, Folded>, relative: &str, change: &ObservedChange) {
+    match change.settled() {
+        ChangeKind::Modified if !change.path().is_file() => (),
+        kind => admit(folded, relative, ChangeRole::Ignore, kind),
     }
 }
 

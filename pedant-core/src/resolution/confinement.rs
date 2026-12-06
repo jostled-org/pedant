@@ -11,6 +11,10 @@
 //! Go tree reports as absence and the Rust tree folds back into the not-found
 //! read it is. That fold lives here as [`canonical_present`], so the two Rust
 //! seams cannot disagree about what a missing candidate is called.
+//!
+//! Absence means no entry at all. A link that resolves to nothing is an entry
+//! the tree holds, so [`absent_or_dangling`] reports it, and so does every seam
+//! that asks either question here.
 
 use std::path::{Path, PathBuf};
 
@@ -38,18 +42,23 @@ pub(crate) enum ConfinementFault {
 /// confinement rule that existed twice could hold for the seam that asked and
 /// not for the seam that read.
 ///
-/// Only "no such file" is absence. Every other read failure — a denied
-/// permission, a symlink loop, a dangling link, an over-long name — is reported,
-/// so a source nobody may read cannot be reported as one the repository never
-/// held. A path that resolves outside the root is refused here rather than
-/// reported as absent, so a symlink cannot widen what a caller goes on to read.
+/// Only "no such file" with no entry there is absence. Every other read
+/// failure — a denied permission, a symlink loop, a dangling link, an
+/// over-long name — is reported, so a source nobody may read cannot be
+/// reported as one the repository never held. A path that resolves outside the
+/// root is refused here rather than reported as absent, so a symlink cannot
+/// widen what a caller goes on to read.
 pub(crate) fn canonical_inside(
     root: &Path,
     path: &Path,
 ) -> Result<Option<PathBuf>, ConfinementFault> {
     let canonical = match std::fs::canonicalize(path) {
         Ok(canonical) => canonical,
-        Err(source) if source.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
+            return absent_or_dangling(path)
+                .map(|()| None)
+                .map_err(ConfinementFault::Unreadable);
+        }
         Err(source) => return Err(ConfinementFault::Unreadable(source)),
     };
     match canonical.starts_with(root) {
@@ -67,4 +76,36 @@ pub(crate) fn canonical_present(root: &Path, path: &Path) -> Result<PathBuf, Con
     canonical_inside(root, path)?.ok_or_else(|| {
         ConfinementFault::Unreadable(std::io::Error::from(std::io::ErrorKind::NotFound))
     })
+}
+
+/// Whether a "no such file" answer for `path` is absence or a dangling link.
+///
+/// Resolving a path says "no such file" both when nothing is there and when a
+/// link on the way points at nothing. Only the first is absence. The nearest
+/// entry that does exist, walking up from `path`, tells them apart: when it is a
+/// link that resolves nowhere, the tree holds a broken entry, and that is
+/// reported rather than read as a path the repository never held. A link to a
+/// directory that exists but lacks the rest of `path` is absence.
+pub(crate) fn absent_or_dangling(path: &Path) -> Result<(), std::io::Error> {
+    let nearest = path
+        .ancestors()
+        .map(|entry| (entry, std::fs::symlink_metadata(entry)))
+        .find(|(_, found)| !matches!(found, Err(error) if error.kind() == std::io::ErrorKind::NotFound));
+    match nearest {
+        Some((entry, Ok(metadata))) if metadata.file_type().is_symlink() => resolves(entry),
+        Some((_, Err(error))) => Err(error),
+        Some((_, Ok(_))) | None => Ok(()),
+    }
+}
+
+/// Whether one existing link resolves; a link to nothing is a reported fault.
+fn resolves(link: &Path) -> Result<(), std::io::Error> {
+    match std::fs::metadata(link) {
+        Ok(_) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Err(std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            format!("{} is a symbolic link to nothing", link.display()),
+        )),
+        Err(error) => Err(error),
+    }
 }

@@ -1,12 +1,12 @@
 {
   "spec_version": "0.1.0",
-  "source_hash": "ca616f9965039fbf046eb74da4fc60c307e89ba7fe09fb4e343d0454d3ba746b",
+  "source_hash": "3fb691fdd79f9344275ff56f80cf97429736cf4ad179fb3d64c55440749e68ed",
   "crate_name": "time",
   "crate_version": "0.3.55",
   "analysis_tier": "syntactic",
-  "timestamp": 1792804180,
+  "timestamp": 1796592909,
   "analysis_completeness": {
-    "analyzed_files": 100,
+    "analyzed_files": 102,
     "skipped_files": 0
   },
   "rust_version": "1.88.0",
@@ -2091,6 +2091,16 @@
         },
         "evidence": "#[link]",
         "origin": "attribute"
+      },
+      {
+        "capability": "unsafe_code",
+        "location": {
+          "file": "./src/sys/refresh_tz/imp.rs",
+          "line": 5,
+          "column": 12
+        },
+        "evidence": "unsafe fn",
+        "origin": "code_site"
       },
       {
         "capability": "unsafe_code",

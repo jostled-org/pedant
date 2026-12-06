@@ -162,7 +162,7 @@ fn emit_import_findings(
     findings: &mut Vec<CapabilityFinding>,
 ) {
     for &(pattern, capability) in IMPORT_PATTERNS {
-        if matches_module_prefix(pkg, pattern) {
+        if matches_module_prefix(pkg, pattern, b'/') {
             findings.push(CapabilityFinding {
                 capability,
                 location: SourceLocation {

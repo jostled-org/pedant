@@ -144,24 +144,38 @@ pub(super) fn canonical_in_root(root: &Path, path: &Path) -> Result<Option<PathB
 }
 
 /// Resolve one directory's module manifest beneath the repository root.
+///
+/// A manifest that resolved and is gone when its type is read is absent: the
+/// canonical path follows no link, so "no such file" there is a manifest
+/// removed between the two questions, not one the filesystem cannot answer
+/// for.
 pub(super) fn confined_manifest(
     root: &Path,
     directory: &Path,
 ) -> Result<Option<ConfinedManifest>, PathFault> {
     let request = directory.join(MANIFEST);
-    let Some(manifest) = canonical_in_root(root, &request)? else {
-        return Ok(None);
-    };
-    let metadata = manifest
-        .metadata()
-        .map_err(|source| PathFault::Unreadable {
-            path: path_text(&request),
+    match canonical_in_root(root, &request)? {
+        None => Ok(None),
+        Some(manifest) => manifest_entry(manifest, &request),
+    }
+}
+
+/// The type of one resolved manifest, or absence when it was removed since.
+fn manifest_entry(
+    manifest: PathBuf,
+    request: &Path,
+) -> Result<Option<ConfinedManifest>, PathFault> {
+    match manifest.metadata() {
+        Ok(metadata) => Ok(Some(ConfinedManifest {
+            regular: metadata.is_file(),
+            canonical: manifest,
+        })),
+        Err(source) if source.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(source) => Err(PathFault::Unreadable {
+            path: path_text(request),
             source,
-        })?;
-    Ok(Some(ConfinedManifest {
-        canonical: manifest,
-        regular: metadata.is_file(),
-    }))
+        }),
+    }
 }
 
 /// The last segment of a normalized repository-relative path.

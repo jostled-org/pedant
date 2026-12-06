@@ -13,7 +13,10 @@
 //! body: the same fields, the same three accessors, and the same redacted
 //! rendering.
 
-/// The root fingerprint and manifest revision that scope every issued identity.
+/// The root fingerprint and project revision that scope every issued identity.
+///
+/// Each language states what its revision covers: at least the manifest bytes,
+/// and whatever else decides which record a local index selects.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct ProjectAuthority {
     root: [u8; 32],
@@ -21,7 +24,7 @@ pub(crate) struct ProjectAuthority {
 }
 
 impl ProjectAuthority {
-    /// Bind a canonical-root fingerprint to a manifest revision.
+    /// Bind a canonical-root fingerprint to a project revision.
     pub(crate) fn new(root: [u8; 32], revision: [u8; 32]) -> Self {
         Self { root, revision }
     }
@@ -31,7 +34,7 @@ impl ProjectAuthority {
         self.root == other.root
     }
 
-    /// Whether both authorities describe the same manifest revision.
+    /// Whether both authorities describe the same project revision.
     pub(crate) fn same_revision(&self, other: &Self) -> bool {
         self.revision == other.revision
     }

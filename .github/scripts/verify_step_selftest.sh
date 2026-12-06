@@ -93,30 +93,55 @@ test_generic_route_is_nonempty_and_locked() {
     done <<< "$(matching_lines "${listing}" 'cargo (test|clippy) ')"
 }
 
-test_changed_file_routing_is_not_vacuous() {
+# Require the last row to have selected the workspace route with commands.
+expect_workspace_route() {
+    local subject="$1"
+    [ "${ROW_STATUS}" -eq 0 ] || fail "${subject}: listing must pass, got ${ROW_STATUS}"
+    case "${ROW_OUTPUT}" in
+        *"route: generic (workspace, no scope)"*) ;;
+        *) fail "${subject} must select workspace verification" ;;
+    esac
+    [ -n "$(commands_of "${ROW_OUTPUT}")" ] || fail "${subject} must list verification commands"
+}
+
+# List the route a step after the first selects for one changed path.
+route_for_changed_path() {
     local changed="${TEST_ROOT}/changed-files"
-    printf 'README.md\n' > "${changed}" || {
-        fail "cannot create documentation change fixture"
-        return
-    }
+    printf '%s\n' "$1" > "${changed}" || return 1
     ROW_CHANGED_FILES="${changed}"
     run_verifier "${SYNTHETIC_PLAN}" 2 VERIFY_STEP_LIST_ONLY=1
-    case "${ROW_OUTPUT}" in
-        *"route: generic (nothing to verify)"*) ;;
-        *) fail "documentation-only change must select nothing-to-verify" ;;
-    esac
+}
 
-    printf 'pedant/src/main.rs\n' > "${changed}" || {
+test_rust_change_selects_workspace_verification() {
+    route_for_changed_path pedant/src/main.rs || {
         fail "cannot create Rust change fixture"
         return
     }
-    ROW_CHANGED_FILES="${changed}"
-    run_verifier "${SYNTHETIC_PLAN}" 2 VERIFY_STEP_LIST_ONLY=1
-    case "${ROW_OUTPUT}" in
-        *"route: generic (workspace, no scope)"*) ;;
-        *) fail "Rust change must select workspace verification" ;;
-    esac
-    [ -n "$(commands_of "${ROW_OUTPUT}")" ] || fail "Rust change must list verification commands"
+    expect_workspace_route "Rust change"
+}
+
+# An empty scope means no narrowing, so it must never select zero tests
+# (docs/testing.md, Verification Contract item 3). "Documentation" is no class
+# the router can prove untested: `README.md` is read by a pedant-core test.
+test_empty_scope_never_selects_nothing() {
+    local path
+    for path in README.md CHANGELOG.md; do
+        route_for_changed_path "${path}" || {
+            fail "cannot create documentation change fixture for ${path}"
+            return
+        }
+        expect_workspace_route "documentation-only change to ${path}"
+    done
+}
+
+# `test-support/` holds the process guard every package's tests run under. It
+# is outside the workspace, but a change to it changes what those tests do.
+test_test_support_change_selects_workspace_verification() {
+    route_for_changed_path test-support/process-guard/src/lib.rs || {
+        fail "cannot create test-support change fixture"
+        return
+    }
+    expect_workspace_route "test-support change"
 }
 
 test_scoped_route_is_locked() {
@@ -135,19 +160,29 @@ test_scoped_route_is_locked() {
     esac
 }
 
-install_unavailable_cargo() {
-    local bin="${TEST_ROOT}/bin"
+# Install a fake Cargo in its own directory that prints the transcript read
+# from standard input to stderr and exits with one status. The transcript is
+# the caller's evidence, so it is replayed through a quoted heredoc, verbatim.
+install_fake_cargo() {
+    local bin="$1" status="$2" transcript
+    transcript="$(cat)" || return 1
     mkdir -p -- "${bin}" || return 1
-    printf '%s\n' \
-        '#!/usr/bin/env bash' \
-        'echo "error: No space left on device (os error 28)" >&2' \
-        'exit 1' > "${bin}/cargo" || return 1
+    {
+        printf '%s\n' '#!/usr/bin/env bash' "cat >&2 <<'TRANSCRIPT'"
+        printf '%s\n' "${transcript}" 'TRANSCRIPT' "exit ${status}"
+    } > "${bin}/cargo" || return 1
     chmod +x "${bin}/cargo" || return 1
 }
 
+install_unavailable_cargo() {
+    install_fake_cargo "$1" 1 <<'TRANSCRIPT'
+error: No space left on device (os error 28)
+TRANSCRIPT
+}
+
 test_cargo_failures_are_classified() {
-    local bin="${TEST_ROOT}/bin"
-    install_unavailable_cargo || {
+    local bin="${TEST_ROOT}/bin-unavailable"
+    install_unavailable_cargo "${bin}" || {
         fail "cannot install fake Cargo"
         return
     }
@@ -160,10 +195,57 @@ test_cargo_failures_are_classified() {
     [ "${ROW_STATUS}" -eq 75 ] || fail "scope validation must classify infrastructure as 75, got ${ROW_STATUS}"
 }
 
+# Exit 64 means the plan named a crate the workspace does not have, and the
+# refusal names that entry alone. The real workspace answers: its member list
+# is what the scope is checked against, and reading it builds nothing.
+#
+# A dependency is no workspace crate. Cargo resolves `-p tokio` to the locked
+# registry package, so a check that asked Cargo whether the name resolves would
+# accept it, scope the step to a crate this repository does not own, and pass.
+test_unknown_scope_crate_is_a_plan_error() {
+    local scope
+    for scope in no-such-crate tokio "pedant-snippet tokio"; do
+        ROW_SCOPE="${scope}"
+        run_verifier "${SYNTHETIC_PLAN}" 2 VERIFY_STEP_LIST_ONLY=1
+        [ "${ROW_STATUS}" -eq 64 ] || fail "scope [${scope}] names a non-member and must exit 64, got ${ROW_STATUS}"
+        case "${ROW_OUTPUT}" in
+            *"names unknown Rust crate(s): ${scope##* }"$'\n'*) ;;
+            *) fail "scope [${scope}] must be refused for ${scope##* } alone" ;;
+        esac
+        [ -z "$(commands_of "${ROW_OUTPUT}")" ] || fail "scope [${scope}] must list no command before the refusal"
+    done
+}
+
+# A workspace the step broke is a verification failure, not a plan that named
+# a crate wrongly. Exit 64 here blames the plan's frontmatter for the code.
+test_broken_workspace_is_not_an_unknown_crate() {
+    local bin="${TEST_ROOT}/bin-broken-manifest"
+    install_fake_cargo "${bin}" 101 <<'TRANSCRIPT' || {
+error: unclosed table, expected `]`
+ --> pedant-snippet/Cargo.toml:5:14
+error: failed to load manifest for workspace member `pedant-snippet`
+TRANSCRIPT
+        fail "cannot install fake Cargo"
+        return
+    }
+    ROW_SCOPE="pedant-snippet"
+    run_verifier "${SYNTHETIC_PLAN}" 2 VERIFY_STEP_LIST_ONLY=1 "PATH=${bin}:${PATH}"
+    case "${ROW_STATUS}" in
+        0 | 64 | 75) fail "a broken workspace must be a verification failure, got ${ROW_STATUS}" ;;
+    esac
+    case "${ROW_OUTPUT}" in
+        *"names unknown Rust crate"*) fail "a broken workspace must not be reported as an unknown crate" ;;
+    esac
+}
+
 test_generic_route_is_nonempty_and_locked
-test_changed_file_routing_is_not_vacuous
+test_rust_change_selects_workspace_verification
+test_empty_scope_never_selects_nothing
+test_test_support_change_selects_workspace_verification
 test_scoped_route_is_locked
 test_cargo_failures_are_classified
+test_unknown_scope_crate_is_a_plan_error
+test_broken_workspace_is_not_an_unknown_crate
 
 if [ "${failures}" -ne 0 ]; then
     printf 'verify_step_selftest: %s row(s) failed\n' "${failures}" >&2

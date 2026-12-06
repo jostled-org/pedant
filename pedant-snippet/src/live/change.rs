@@ -45,8 +45,8 @@ impl ChangeKind {
 /// What a changed path is to the corpus this index admits.
 ///
 /// Ordered by precedence, and that order is the reason the variants sit in it.
-/// An authority decides which sources a compilation closure reaches and an
-/// ignore file decides which of the rest are loose, so both redefine what the
+/// An authority decides which sources a compilation closure reaches and a
+/// rule source decides which of the rest are loose, so both redefine what the
 /// corpus *is*; a source only changes what one admitted member of it holds. A
 /// batch sorted by this order therefore states the changes that redefine the
 /// corpus before the changes inside it.
@@ -54,7 +54,9 @@ impl ChangeKind {
 pub enum ChangeRole {
     /// A conventionally named project manifest.
     Authority,
-    /// An ignore file the corpus walk reads.
+    /// A rule source the corpus walk reads its ignore rules from: an ignore
+    /// file, a repository's exclude file, or the `.git` entry that decides
+    /// where a repository's rules stop.
     Ignore,
     /// A source this build links a structure inventory for.
     Source,

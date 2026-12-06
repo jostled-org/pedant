@@ -3,7 +3,11 @@
 use std::fs;
 use std::path::Path;
 
-mod common;
+#[path = "package_support/process_guard.rs"]
+mod process_guard;
+
+#[path = "package_support/pedant_run.rs"]
+mod pedant_run;
 
 /// Trips `nested-match` twice and `max-depth` once at `-d 2`.
 const NESTED: &str = concat!(
@@ -37,10 +41,10 @@ fn annotations_for(stdout: &str, needle: &str) -> usize {
         .count()
 }
 
-fn check_github(paths: &[&str], cwd: &Path) -> std::process::Output {
+fn check_github(paths: &[&str], cwd: &Path) -> process_guard::Completed {
     let mut args = vec!["check", "--config", "/dev/null", "-d", "2", "-f", "github"];
     args.extend_from_slice(paths);
-    common::run_pedant_in(cwd, &args, None)
+    pedant_run::run_pedant_in(cwd, &args, None)
 }
 
 #[test]
@@ -50,7 +54,7 @@ fn test_check_directory_recurses_into_subdirectories() {
     write(&dir.path().join("src/a/b/deep.rs"), NESTED);
 
     let output = check_github(&["src"], dir.path());
-    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stdout = output.stdout.to_string();
 
     assert!(
         annotations_for(&stdout, "src/top.rs") > 0,
@@ -70,7 +74,7 @@ fn test_check_directory_is_not_a_silent_no_op() {
     let output = check_github(&["src"], dir.path());
 
     assert_eq!(
-        output.status.code(),
+        output.code(),
         Some(1),
         "a directory holding violations must fail, not silently pass"
     );
@@ -84,8 +88,8 @@ fn test_check_overlapping_roots_do_not_double_report() {
     let once = check_github(&["src"], dir.path());
     let twice = check_github(&["src", "src/inner"], dir.path());
 
-    let once_out = String::from_utf8_lossy(&once.stdout);
-    let twice_out = String::from_utf8_lossy(&twice.stdout);
+    let once_out = once.stdout.to_string();
+    let twice_out = twice.stdout.to_string();
 
     assert_eq!(
         annotations_for(&once_out, "src/inner/deep.rs"),
@@ -102,8 +106,8 @@ fn test_check_duplicate_file_arguments_do_not_double_report() {
     let once = check_github(&["src/top.rs"], dir.path());
     let twice = check_github(&["src/top.rs", "src/top.rs"], dir.path());
 
-    let once_out = String::from_utf8_lossy(&once.stdout);
-    let twice_out = String::from_utf8_lossy(&twice.stdout);
+    let once_out = once.stdout.to_string();
+    let twice_out = twice.stdout.to_string();
 
     assert_eq!(
         annotations_for(&once_out, "src/top.rs"),
@@ -117,10 +121,10 @@ fn test_check_nonexistent_path_errors() {
     let dir = tempfile::tempdir().unwrap();
 
     let output = check_github(&["nope"], dir.path());
-    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stderr = output.stderr.to_string();
 
     assert_eq!(
-        output.status.code(),
+        output.code(),
         Some(2),
         "a nonexistent path must be an error, not a silent pass"
     );
@@ -136,10 +140,10 @@ fn test_check_directory_with_no_analyzable_files_errors() {
     write(&dir.path().join("src/README.md"), "# not source\n");
 
     let output = check_github(&["src"], dir.path());
-    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stderr = output.stderr.to_string();
 
     assert_eq!(
-        output.status.code(),
+        output.code(),
         Some(2),
         "finding nothing to analyze must be an error, not a silent pass"
     );
@@ -164,7 +168,7 @@ fn test_check_recursion_skips_cachedir_tagged_and_hidden_and_node_modules() {
     write(&dir.path().join("src/node_modules/bad.rs"), NESTED);
 
     let output = check_github(&["src"], dir.path());
-    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stdout = output.stdout.to_string();
 
     assert!(
         annotations_for(&stdout, "src/real.rs") > 0,
@@ -186,7 +190,7 @@ fn test_check_target_named_module_is_not_skipped() {
     write(&dir.path().join("src/target/mod.rs"), NESTED);
 
     let output = check_github(&["src"], dir.path());
-    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stdout = output.stdout.to_string();
 
     assert!(
         annotations_for(&stdout, "src/target/mod.rs") > 0,
@@ -204,7 +208,7 @@ fn test_check_explicit_file_under_skipped_dir_is_honored() {
     );
 
     let output = check_github(&["build_out/bad.rs"], dir.path());
-    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stdout = output.stdout.to_string();
 
     assert!(
         annotations_for(&stdout, "build_out/bad.rs") > 0,
@@ -219,11 +223,11 @@ fn test_check_explicit_file_list_still_works() {
     write(&dir.path().join("src/two.rs"), NESTED);
 
     let output = check_github(&["src/one.rs", "src/two.rs"], dir.path());
-    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stdout = output.stdout.to_string();
 
     assert!(annotations_for(&stdout, "src/one.rs") > 0);
     assert!(annotations_for(&stdout, "src/two.rs") > 0);
-    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(output.code(), Some(1));
 }
 
 #[test]
@@ -242,8 +246,9 @@ fn test_capabilities_directory_recurses_across_languages() {
         "#!/bin/bash\ncurl https://example.com\n",
     );
 
-    let output = common::run_pedant_in(dir.path(), &["capabilities", "proj"], None);
-    let stdout = String::from_utf8_lossy(&output.stdout);
+    let output = pedant_run::run_pedant_in(dir.path(), &["capabilities", "proj"], None);
+    assert!(output.success(), "{}", output.transcript());
+    let stdout = output.stdout.to_string();
 
     for expected in ["lib.rs", "tool.py", "deploy.sh"] {
         assert!(

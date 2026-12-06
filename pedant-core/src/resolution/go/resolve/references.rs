@@ -103,6 +103,10 @@ fn of_file(
 }
 
 /// One import specification, which names the package it imports.
+///
+/// An import path several modules provide names every one of their packages as
+/// possible and states `Ambiguous`: Go refuses that import, so no package is
+/// its target, and the rest of the resolution is unaffected.
 fn imported(
     index: &Index,
     corpus: &Corpus<'_>,
@@ -110,21 +114,27 @@ fn imported(
     import: &GoImportRecord,
 ) -> Denotation {
     let found = target(corpus, import);
-    let package = found
-        .unit
-        .and_then(|unit| index.unit(unit))
-        .map(|tables| tables.package);
+    let packages: Box<[usize]> = found
+        .provided
+        .units()
+        .iter()
+        .filter_map(|unit| index.unit(*unit))
+        .map(|tables| tables.package)
+        .collect();
+    let ambiguous = found.provided.is_ambiguous();
     Denotation {
         kind: ReferenceKind::Import,
         text: Arc::from(import.path()),
         span: index::site(site.path, import.span()),
         enclosing: None,
-        candidates: package.into_iter().collect(),
-        gap: package
-            .is_none()
-            .then_some(ResolutionGap::ExternalDefinition),
+        gap: match (packages.is_empty(), ambiguous) {
+            (true, _) => Some(ResolutionGap::ExternalDefinition),
+            (false, true) => Some(ResolutionGap::Ambiguous),
+            (false, false) => None,
+        },
+        candidates: packages,
         conditional: site.conditional,
-        possible_only: false,
+        possible_only: ambiguous,
     }
 }
 
@@ -230,7 +240,7 @@ fn qualified(
     let bound = binding_of(site, fact, qualifier);
     match package_target(site, bound, qualifier) {
         Some(package) => {
-            let answer = from_outcome(lookup::qualified(index, package, fact.name()));
+            let answer = from_outcome(lookup::qualified(index, &package, fact.name()));
             stated(index, site, fact, classified(index, answer, default))
         }
         None => member(index, implementations, site, (fact, bound), default),
@@ -333,6 +343,7 @@ fn from_outcome(outcome: Outcome) -> (Box<[usize]>, Option<ResolutionGap>) {
         Outcome::Found(found) => (found, None),
         Outcome::External => (Box::from([]), Some(ResolutionGap::ExternalDefinition)),
         Outcome::Missing => (Box::from([]), Some(ResolutionGap::MissingDefinition)),
+        Outcome::Ambiguous(found) => (found, Some(ResolutionGap::Ambiguous)),
     }
 }
 

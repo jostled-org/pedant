@@ -200,7 +200,7 @@ Directories are searched recursively for any file pedant recognizes. Build direc
 | `system_time` | `SystemTime`, `chrono`, `time` |
 | `proc_macro` | `#[proc_macro]`, `#[proc_macro_derive]` |
 
-Gate rules evaluate per language group by default. Use `--cross-language` to merge all findings for combined evaluation.
+Capability-combination rules evaluate per group: one language in one execution context (runtime, build hook, install hook, or generator). A build script, an npm install hook, and the library they ship are three groups, so their findings never combine into one rule. `--cross-language` merges languages only; execution contexts stay apart. The gate judges Rust data flows in the Rust runtime group. The MCP server groups each crate the same way.
 
 See [examples/capability-detection.md](examples/capability-detection.md) for the full guide: output format, all 24 gate rules, multi-language details, string literal analysis, attestation, and diffing.
 
@@ -340,7 +340,9 @@ enabled = false
 
 Thresholds also have CLI flags (`--max-function-body`, `--max-methods`, `--max-source-file-lines`, `--warn-source-file-lines`), and passing one enables its check. Fifteen checks carry a `--no-<check>` flag that turns them off; `pedant check --help` lists them.
 
-Config loads from `.pedant.toml` (project) or `~/.config/pedant/config.toml` (global). Project wins. See [examples/](examples/) for full configs.
+CLI flags win over the config file and over every `[overrides]` entry. A `--no-<check>` flag wins over that check's threshold flag. When several override globs match a file, only the longest applies; overrides do not merge, so a narrow entry restates any setting it shares with a broader one. A `build.rs` that pedant finds next to a crate is judged by its own override.
+
+Config loads from `.pedant.toml` (project) or the global config, `$XDG_CONFIG_HOME/pedant/config.toml`. When `XDG_CONFIG_HOME` is unset, empty, or relative, the global config is `~/.config/pedant/config.toml`. Project wins. See [examples/](examples/) for full configs.
 
 ## License
 

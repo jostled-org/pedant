@@ -1,23 +1,25 @@
 //! The one corpus walk: what this repository holds that the index may admit.
 //!
 //! The walk never enters `.git`, `target`, or `node_modules`, follows no
-//! symlink, and applies the repository's own ignore files in directory order. A
-//! project loader may still admit an ignored source when that source is part of
-//! its compilation closure — the ignore rules decide what the *loose* corpus
-//! is, not what a compiler sees.
+//! symlink, and applies the repository's own ignore rules as
+//! [`IgnoreRules`] states them: each nested repository answers to its own git
+//! rules, as git does. A project loader may still admit an ignored source when
+//! that source is part of its compilation closure — the ignore rules decide
+//! what the *loose* corpus is, not what a compiler sees.
 //!
 //! Candidates come back sorted rather than in enumeration order, because the
 //! order the filesystem hands entries back is the one thing an identity must
 //! not depend on.
 
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use ignore::{IncrementalIgnore, WalkBuilder};
+use ignore::{DirEntry, WalkBuilder};
 use pedant_syntax::{FileClassification, Language, classify_path};
 
 use super::authority::ProjectAuthority;
 use super::error::{CapacityCollection, CapacityOwner, CodeIntelligenceError, capacity};
+use super::ignore_rules::IgnoreRules;
 use super::issue::{IndexIssue, IssueCode, IssueScope, IssueStage};
 use super::limits::RepositoryLimits;
 use super::path::CanonicalRoot;
@@ -29,14 +31,6 @@ use super::profile;
 /// vendored trees that dwarf the repository, and a caller that could switch one
 /// off would be asking for a walk whose cost has nothing to do with the code.
 pub(crate) const EXCLUDED_DIRECTORIES: [&str; 3] = [".git", "target", "node_modules"];
-
-/// The ignore files this walk reads, in the configuration [`builder`] states.
-///
-/// Named here because the walk is what reads them: `parents(false)` and
-/// `git_global(false)` leave exactly the repository's own two names, and a live
-/// update that recognized a third would rediscover the corpus for a file the
-/// walk never consults.
-pub(crate) const IGNORE_FILES: [&str; 2] = [".gitignore", ".ignore"];
 
 /// Everything one walk found, already ordered.
 pub(crate) struct Discovery {
@@ -59,7 +53,8 @@ pub(crate) fn walk(
     let mut visited = 0_u64;
     let ceiling = u64::from(limits.max_directory_entries);
 
-    for entry in builder(root.as_path()).build() {
+    let rules = Arc::new(Mutex::new(IgnoreRules::opened(root.as_path())));
+    for entry in builder(root.as_path(), &rules).build() {
         let entry = match entry {
             Ok(entry) => entry,
             Err(error) => {
@@ -102,6 +97,11 @@ pub(crate) fn walk(
         classify(&relative, entry.path(), &mut authorities, &mut sources);
     }
 
+    held(&rules)
+        .refusals()
+        .iter()
+        .for_each(|refusal| walk_issues(root, refusal, &mut issues));
+
     authorities.sort();
     authorities.dedup();
     sources.sort();
@@ -137,6 +137,21 @@ fn classify(
     if let Some(language) = recognized(path) {
         sources.push((Arc::from(relative), language));
     }
+}
+
+/// Whether the corpus walk reaches one repository-relative file.
+///
+/// The same two questions [`entered`] asks of every entry on the way down —
+/// a hard exclusion by name, then the repository's ignore rules — asked of one
+/// path after the walk is over. A caller comparing a later reader's answer
+/// with this walk's asks it before treating a path the walk did not report as
+/// one that changed: a path the walk never looks at was never reported.
+#[cfg(feature = "graph-go")]
+pub(crate) fn reaches(root: &CanonicalRoot, relative: &str) -> bool {
+    let excluded = relative
+        .split('/')
+        .any(|segment| EXCLUDED_DIRECTORIES.contains(&segment));
+    !excluded && !IgnoreRules::opened(root.as_path()).ignores(Path::new(relative), false)
 }
 
 /// The manifests automatic discovery recognizes, and nothing else.
@@ -201,43 +216,50 @@ pub(crate) fn recognized(path: &Path) -> Option<Language> {
 }
 
 /// The walk, configured once.
-fn builder(root: &Path) -> WalkBuilder {
+///
+/// The crate's own ignore handling is switched off whole, and the entry filter
+/// asks [`IgnoreRules`] instead: the one owner of which files a repository
+/// ignores, which a live update asks too.
+fn builder(root: &Path, rules: &Arc<Mutex<IgnoreRules>>) -> WalkBuilder {
     let mut builder = WalkBuilder::new(root);
+    let rules = Arc::clone(rules);
+    let root = root.to_path_buf();
     builder
+        .standard_filters(false)
         .follow_links(false)
-        .hidden(false)
-        .parents(false)
-        .require_git(false)
-        .git_global(false)
-        .filter_entry(|entry| {
-            !entry
-                .file_name()
-                .to_str()
-                .is_some_and(|name| EXCLUDED_DIRECTORIES.contains(&name))
-        });
+        .filter_entry(move |entry| entered(&root, &rules, entry));
     builder
 }
 
-/// The walk's own ignore rules, asked one path at a time.
+/// Whether the walk reaches one entry, and enters it where it is a directory.
 ///
-/// Built from [`builder`], so a caller that admits a single path and the walk
-/// that admits the whole corpus read the same `.gitignore` and `.ignore` files
-/// under the same configuration. Reimplementing the rules beside the walk was
-/// the alternative, and a second copy of git's precedence order is a second
-/// answer to "is this file part of this repository".
+/// The hard exclusions are a string comparison and are asked first, so a build
+/// directory costs no rule read. An entry the walker reports outside its own
+/// root is passed on rather than judged here, because admission's confinement
+/// test is the one that refuses a path outside the root.
+fn entered(root: &Path, rules: &Mutex<IgnoreRules>, entry: &DirEntry) -> bool {
+    let excluded = entry
+        .file_name()
+        .to_str()
+        .is_some_and(|name| EXCLUDED_DIRECTORIES.contains(&name));
+    let is_dir = entry.file_type().is_some_and(|kind| kind.is_dir());
+    match (excluded, entry.path().strip_prefix(root)) {
+        (true, _) => false,
+        (false, Ok(relative)) => !held(rules).ignores(relative, is_dir),
+        (false, Err(_)) => true,
+    }
+}
+
+/// The walk's rules, whatever a panic elsewhere left the lock saying.
 ///
-/// The entry predicate is not part of it — `build_matchers` applies no rule that
-/// needs traversal state — so a caller still owes [`EXCLUDED_DIRECTORIES`]
-/// itself. That costs nothing: the exclusion is a string comparison and this is
-/// a file read.
-///
-/// A matcher is a snapshot of the ignore files as they were when each directory
-/// was first reached, so a caller that outlives an edit to one owes itself a
-/// fresh matcher.
-///
-/// Absent only where the builder states no root, which no caller here does.
-pub(crate) fn ignore_matcher(root: &Path) -> Option<IncrementalIgnore> {
-    builder(root).build_matchers().into_iter().next()
+/// The walk is single-threaded and the filter is the only other holder, so a
+/// poisoned lock means the walk itself is already unwinding: the value inside
+/// is still the rules as far as they were read.
+fn held(rules: &Mutex<IgnoreRules>) -> MutexGuard<'_, IgnoreRules> {
+    match rules.lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => PoisonError::into_inner(poisoned),
+    }
 }
 
 /// One entry beneath the root whose name this index cannot key.

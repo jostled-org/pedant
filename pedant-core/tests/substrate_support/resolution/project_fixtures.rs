@@ -268,3 +268,13 @@ exclude = ["crates/fs-util"]
     ),
     ("repo/crates/no-manifest/src/lib.rs", "pub fn absent() {}\n"),
 ];
+
+/// A package whose declared library entry climbs out of the repository root
+/// to a file that exists there.
+pub const ESCAPING_LIBRARY_PATH: &[FixtureFile] = &[
+    (
+        "repo/Cargo.toml",
+        "[package]\nname = \"escaping\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[lib]\npath = \"../outside.rs\"\n",
+    ),
+    ("outside.rs", "pub fn outside() {}\n"),
+];

@@ -297,7 +297,9 @@ workspace_metadata() {
 # and the new member's edge then reads as clean. Every closure row therefore
 # states what it may reach and derives the rest here. This is the one deriver:
 # `check_tree_closure` calls it for the forbid set and, with no exclusions at
-# all, for the member list a `member:` specification is validated against.
+# all, for the member list a `member:` specification is validated against, and
+# `verify_step.sh` calls it the same way for the list a plan's `test_scope:`
+# entries are validated against.
 #
 # The document is loaded before jq reads it, so a `cargo metadata` that failed
 # propagates with cargo's own message rather than emptying the forbid set

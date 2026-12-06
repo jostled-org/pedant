@@ -6,6 +6,15 @@ use pedant_types::{AnalysisTier, AttestationContent, Capability, CapabilityProfi
 
 mod common;
 
+#[path = "package_support/process_guard.rs"]
+mod process_guard;
+
+#[path = "package_support/pedant_run.rs"]
+mod pedant_run;
+
+#[path = "package_support/subcommand.rs"]
+mod subcommand;
+
 /// One temporary crate on disk and the CLI runs a case makes against it.
 ///
 /// The `#[path]` is required. Default resolution would place the file in
@@ -76,13 +85,13 @@ fn test_source_hash_empty() {
 
 #[test]
 fn test_attestation_cli_missing_args() {
-    let output = common::run_subcommand("attestation", &["--stdin"], None);
-    assert!(!output.status.success());
+    let output = subcommand::run_subcommand("attestation", &["--stdin"], None);
+    assert!(!output.success());
 }
 
 #[test]
 fn test_attestation_cli_output_structure() {
-    let output = common::run_subcommand(
+    let output = subcommand::run_subcommand(
         "attestation",
         &[
             "--stdin",
@@ -94,14 +103,10 @@ fn test_attestation_cli_output_structure() {
         Some("fn main() {}\n"),
     );
 
-    assert!(
-        output.status.success(),
-        "stderr: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.success(), "stderr: {}", output.stderr);
 
     let attestation: AttestationContent =
-        serde_json::from_slice(&output.stdout).expect("should parse as AttestationContent");
+        serde_json::from_str(&output.stdout).expect("should parse as AttestationContent");
 
     assert_eq!(attestation.spec_version.as_ref(), "0.1.0");
     assert_eq!(attestation.analysis_tier, AnalysisTier::Syntactic);
@@ -119,15 +124,12 @@ fn test_attestation_cli_output_structure() {
         "`fn main() {{}}` exercises no capability: {:?}",
         attestation.profile.findings
     );
-    common::assert_no_symbol_fields(
-        &String::from_utf8_lossy(&output.stdout),
-        "the attestation payload",
-    );
+    common::assert_no_symbol_fields(&output.stdout, "the attestation payload");
 }
 
 #[test]
 fn test_attestation_has_findings() {
-    let output = common::run_subcommand(
+    let output = subcommand::run_subcommand(
         "attestation",
         &[
             "--stdin",
@@ -139,13 +141,9 @@ fn test_attestation_has_findings() {
         Some("use std::net::TcpStream;\n"),
     );
 
-    assert!(
-        output.status.success(),
-        "stderr: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.success(), "stderr: {}", output.stderr);
 
-    let attestation: AttestationContent = serde_json::from_slice(&output.stdout).unwrap();
+    let attestation: AttestationContent = serde_json::from_str(&output.stdout).unwrap();
 
     assert!(
         attestation
@@ -158,15 +156,15 @@ fn test_attestation_has_findings() {
 
 #[test]
 fn test_capabilities_flag_unchanged() {
-    let output = common::run_subcommand(
+    let output = subcommand::run_subcommand(
         "capabilities",
         &["--stdin"],
         Some("use std::net::TcpStream;\n"),
     );
 
-    assert!(output.status.success());
+    assert!(output.success());
 
-    let profile: CapabilityProfile = serde_json::from_slice(&output.stdout)
+    let profile: CapabilityProfile = serde_json::from_str(&output.stdout)
         .expect("--capabilities should output CapabilityProfile, not AttestationContent");
 
     let rendered: Vec<(pedant_types::Capability, &str, usize, usize)> = profile
@@ -191,15 +189,12 @@ fn test_capabilities_flag_unchanged() {
         )],
         "the capability CLI prints exactly the flat profile it always did"
     );
-    common::assert_no_symbol_fields(
-        &String::from_utf8_lossy(&output.stdout),
-        "the capability payload",
-    );
+    common::assert_no_symbol_fields(&output.stdout, "the capability payload");
 }
 
 #[test]
 fn test_attestation_timestamp_reasonable() {
-    let output = common::run_subcommand(
+    let output = subcommand::run_subcommand(
         "attestation",
         &[
             "--stdin",
@@ -211,7 +206,7 @@ fn test_attestation_timestamp_reasonable() {
         Some("fn main() {}\n"),
     );
 
-    let attestation: AttestationContent = serde_json::from_slice(&output.stdout).unwrap();
+    let attestation: AttestationContent = serde_json::from_str(&output.stdout).unwrap();
 
     // 2024-01-01 to 2030-01-01 in unix seconds
     let min_ts: u64 = 1_704_067_200;
@@ -344,7 +339,7 @@ fn test_semantic_attestation_tier() {
     fixture.write("src/lib.rs", "pub fn f() {}\n");
     let lib_argument = fixture.argument("src/lib.rs");
 
-    let output = common::run_subcommand(
+    let output = subcommand::run_subcommand(
         "attestation",
         &[
             lib_argument.as_ref(),
@@ -368,7 +363,7 @@ fn test_semantic_attestation_tier() {
 
 #[test]
 fn attestation_cli_omits_rust_version_for_regular_cli_attestations() {
-    let output = common::run_subcommand(
+    let output = subcommand::run_subcommand(
         "attestation",
         &[
             "--stdin",
@@ -380,15 +375,11 @@ fn attestation_cli_omits_rust_version_for_regular_cli_attestations() {
         Some("fn main() {}\n"),
     );
 
-    assert!(
-        output.status.success(),
-        "stderr: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    assert!(output.success(), "stderr: {}", output.stderr);
 
-    let raw = String::from_utf8(output.stdout).expect("stdout should be UTF-8");
+    let raw = &output.stdout;
     let attestation: AttestationContent =
-        serde_json::from_str(&raw).expect("should parse as AttestationContent");
+        serde_json::from_str(raw).expect("should parse as AttestationContent");
 
     assert!(
         attestation.rust_version.is_none(),
@@ -402,7 +393,7 @@ fn attestation_cli_omits_rust_version_for_regular_cli_attestations() {
 
 #[test]
 fn test_nonsemantic_attestation_tier_unchanged() {
-    let output = common::run_subcommand(
+    let output = subcommand::run_subcommand(
         "attestation",
         &[
             "--stdin",
@@ -414,10 +405,10 @@ fn test_nonsemantic_attestation_tier_unchanged() {
         Some("fn main() {}\n"),
     );
 
-    assert!(output.status.success());
+    assert!(output.success());
 
     let attestation: AttestationContent =
-        serde_json::from_slice(&output.stdout).expect("should parse as AttestationContent");
+        serde_json::from_str(&output.stdout).expect("should parse as AttestationContent");
 
     assert_eq!(
         attestation.analysis_tier,

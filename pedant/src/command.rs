@@ -1,6 +1,7 @@
 use std::io::{self, Write};
 use std::process::ExitCode;
 
+use pedant_core::SemanticContext;
 use pedant_core::check_config::{CheckConfig, ConfigFile, find_config_file, load_config_file};
 
 use crate::analysis::{AnalysisAccumulator, AnalysisContext, AnalysisRequest, run_analysis};
@@ -8,8 +9,19 @@ use crate::config::{
     AttestationArgs, CapabilitiesArgs, CheckArgs, Command, GateArgs, SupplyChainCommand,
 };
 
+/// Loads the semantic tier for one run's input files, warning on `W`.
+pub(crate) type SemanticLoader<W> = fn(&[String], &mut W) -> Option<SemanticContext>;
+
+/// The one place a command's arguments meet the `semantic` feature.
+///
+/// Without the feature the arguments hold no `--semantic` flag and the binary
+/// holds no loader, so each method answers from `self` alone.
 pub(crate) trait SemanticArgs {
+    /// Whether the operator asked for the semantic tier.
     fn semantic_enabled(&self) -> bool;
+
+    /// The semantic-tier loader, present only when the operator asked for it.
+    fn semantic_loader<W: Write>(&self) -> Option<SemanticLoader<W>>;
 }
 
 #[cfg(feature = "semantic")]
@@ -19,6 +31,11 @@ macro_rules! impl_semantic_args {
             impl SemanticArgs for $ty {
                 fn semantic_enabled(&self) -> bool {
                     self.semantic
+                }
+
+                fn semantic_loader<W: Write>(&self) -> Option<SemanticLoader<W>> {
+                    self.semantic
+                        .then_some(crate::analysis::load_workspace_semantic::<W> as SemanticLoader<W>)
                 }
             }
         )+
@@ -32,6 +49,10 @@ macro_rules! impl_semantic_args {
             impl SemanticArgs for $ty {
                 fn semantic_enabled(&self) -> bool {
                     false
+                }
+
+                fn semantic_loader<W: Write>(&self) -> Option<SemanticLoader<W>> {
+                    None
                 }
             }
         )+
@@ -55,6 +76,17 @@ pub(crate) fn run(command: Command, stderr: &mut impl Write) -> ExitCode {
 
 pub(crate) fn semantic_enabled(args: &impl SemanticArgs) -> bool {
     args.semantic_enabled()
+}
+
+/// The semantic context for `files`, when the operator asked for one and it
+/// loaded.
+pub(crate) fn load_semantic<W: Write>(
+    args: &impl SemanticArgs,
+    files: &[String],
+    stderr: &mut W,
+) -> Option<SemanticContext> {
+    args.semantic_loader::<W>()
+        .and_then(|load| load(files, stderr))
 }
 
 /// Expand the caller's path arguments into the concrete file list to analyze.
@@ -107,11 +139,11 @@ fn run_check(args: CheckArgs, stderr: &mut impl Write) -> ExitCode {
         Err(exit) => return exit,
     };
     let mut acc = AnalysisAccumulator::with_capacity(files.len());
-    let semantic =
-        crate::analysis::load_semantic_if_requested(semantic_enabled(&args), &files, stderr);
+    let semantic = load_semantic(&args, &files, stderr);
     let ctx = AnalysisContext {
         base_config: &base_config,
         file_config: file_config.as_ref(),
+        flags: Some(&args.config),
         semantic: semantic.as_ref(),
     };
     let request = AnalysisRequest {
@@ -147,11 +179,11 @@ fn run_capabilities(args: CapabilitiesArgs, stderr: &mut impl Write) -> ExitCode
         Err(exit) => return exit,
     };
     let mut acc = AnalysisAccumulator::with_capacity(files.len());
-    let semantic =
-        crate::analysis::load_semantic_if_requested(semantic_enabled(&args), &files, stderr);
+    let semantic = load_semantic(&args, &files, stderr);
     let ctx = AnalysisContext {
         base_config: &base_config,
         file_config: None,
+        flags: None,
         semantic: semantic.as_ref(),
     };
     let request = AnalysisRequest {
@@ -174,11 +206,11 @@ fn run_attestation(args: AttestationArgs, stderr: &mut impl Write) -> ExitCode {
         Err(exit) => return exit,
     };
     let mut acc = AnalysisAccumulator::with_capacity(files.len());
-    let semantic =
-        crate::analysis::load_semantic_if_requested(semantic_enabled(&args), &files, stderr);
+    let semantic = load_semantic(&args, &files, stderr);
     let ctx = AnalysisContext {
         base_config: &base_config,
         file_config: None,
+        flags: None,
         semantic: semantic.as_ref(),
     };
     let request = AnalysisRequest {
@@ -208,13 +240,11 @@ pub(crate) fn load_file_config(
     stderr: &mut impl Write,
 ) -> Result<Option<ConfigFile>, ExitCode> {
     let explicit = explicit_config.is_some();
-    let config_path = match (explicit_config, find_config_file()) {
-        (Some(path), _) => Some(std::path::PathBuf::from(path)),
-        (None, Ok(path)) => path,
-        (None, Err(error)) => {
-            crate::report_error(stderr, format_args!("warning: {error}"));
-            return Ok(None);
-        }
+    // Discovery runs only without an explicit file, which is the only source
+    // when it is given.
+    let config_path = match explicit_config {
+        Some(path) => Some(std::path::PathBuf::from(path)),
+        None => discovered_config_path(stderr),
     };
 
     let Some(config_path) = config_path else {
@@ -230,6 +260,18 @@ pub(crate) fn load_file_config(
         (Err(error), false) => {
             crate::report_error(stderr, format_args!("warning: {error}"));
             Ok(None)
+        }
+    }
+}
+
+/// The project or global config file discovery finds, warning when the
+/// search itself fails.
+fn discovered_config_path(stderr: &mut impl Write) -> Option<std::path::PathBuf> {
+    match find_config_file() {
+        Ok(path) => path,
+        Err(error) => {
+            crate::report_error(stderr, format_args!("warning: {error}"));
+            None
         }
     }
 }

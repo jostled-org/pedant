@@ -4,7 +4,7 @@
   "crate_name": "ra_ap_hir",
   "crate_version": "0.0.369",
   "analysis_tier": "syntactic",
-  "timestamp": 1796506491,
+  "timestamp": 1796592886,
   "analysis_completeness": {
     "analyzed_files": 15,
     "skipped_files": 0

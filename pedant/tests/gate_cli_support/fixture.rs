@@ -14,14 +14,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use crate::process_guard::{BUDGET, Completed, Run, execute};
-
-/// How long a killed tree may take to leave the process table.
-///
-/// Teardown has already signalled the group and joined both drains, so this
-/// covers only the interval between a descendant's last write and its reaping
-/// by whichever process adopted it.
-const REAP_BUDGET: Duration = Duration::from_secs(5);
+use crate::process_guard::{BUDGET, Completed, REAP_BUDGET, Run, execute};
 
 /// The manifest a single-package fixture library declares.
 pub(crate) const ROOT_MANIFEST: &str =

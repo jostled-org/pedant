@@ -6,7 +6,7 @@
 use std::path::Path;
 
 use pedant_lang::analyze_manifest;
-use pedant_types::{Capability, ExecutionContext, SymbolAttributionStatus};
+use pedant_types::{Capability, ExecutionContext, Language, SymbolAttributionStatus};
 
 use crate::language_probe::capabilities;
 
@@ -176,6 +176,59 @@ fn justfile_hook_entrypoint() {
             finding.execution_context,
             Some(ExecutionContext::BuildHook),
             "all justfile findings should have BuildHook context"
+        );
+    }
+}
+
+/// Every hook finding states the language its hook is written in, so no
+/// consumer has to infer it from the file name, and no hook shares a group
+/// with Rust findings, which carry no language.
+///
+/// An npm install hook is a JavaScript package's script; the other manifest
+/// formats state their own language. One row per recognized hook format.
+#[test]
+fn manifest_hook_findings_carry_their_language() {
+    let cases = [
+        (
+            "package.json",
+            PACKAGE_JSON_POSTINSTALL,
+            Language::JavaScript,
+        ),
+        (
+            "setup.py",
+            "setup(name='foo', cmdclass={'build': MyBuild})",
+            Language::Python,
+        ),
+        (
+            "pyproject.toml",
+            "[build-system]\nbuild-backend = \"custom\"\nbackend-path = [\".\"]",
+            Language::Python,
+        ),
+        ("Makefile", MAKEFILE_CURL_INSTALL, Language::Bash),
+        (
+            "justfile",
+            "setup:\n    wget https://example.com/x.sh",
+            Language::Bash,
+        ),
+        (
+            "main.go",
+            "package main\n//go:generate stringer -type=Foo\n",
+            Language::Go,
+        ),
+    ];
+    for (path, source, expected) in cases {
+        let findings = analyze_manifest(Path::new(path), source)
+            .into_profile()
+            .findings;
+        assert!(
+            !findings.is_empty(),
+            "{path} must report a hook finding for this case to judge"
+        );
+        let languages: Box<[Option<Language>]> =
+            findings.iter().map(|finding| finding.language).collect();
+        assert!(
+            languages.iter().all(|&language| language == Some(expected)),
+            "every {path} hook finding must carry {expected:?}, got {languages:?}"
         );
     }
 }

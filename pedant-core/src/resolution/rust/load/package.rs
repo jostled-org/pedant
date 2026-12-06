@@ -1,10 +1,15 @@
 //! Package fields, including the values a workspace may supply.
+//!
+//! Every field is read through [`Scope`], so a value of the wrong TOML type is
+//! refused rather than read as an absent key: `edition = 2021` must not
+//! compile a package as Rust 2015, and `version = 1` must not report a package
+//! that declares no version.
 
 use std::sync::Arc;
 
 use crate::resolution::rust::edition::CargoEdition;
 use crate::resolution::rust::error::RustProjectError;
-use crate::resolution::rust::toml_view;
+use crate::resolution::rust::toml_view::{Field, Scope};
 use crate::resolution::rust::version::CargoPackageVersion;
 
 /// The package fields the project view exposes.
@@ -17,48 +22,42 @@ pub(super) struct PackageFacts {
 
 /// What a package may inherit, and from which manifest.
 pub(super) struct WorkspaceSource<'a> {
-    pub(super) package: Option<&'a toml::Table>,
+    /// `[workspace.package]`, when the workspace declares one.
+    pub(super) package: Option<Scope<'a, 'a>>,
     pub(super) manifest_path: &'a str,
 }
 
-/// Read one package's name, validated version, and optional MSRV.
+/// Read one package's name, validated version, edition, and optional MSRV.
 pub(super) fn package_facts(
-    package: &toml::Table,
-    manifest_path: &str,
+    package: Scope<'_, '_>,
     workspace: &WorkspaceSource<'_>,
 ) -> Result<PackageFacts, RustProjectError> {
-    let name =
-        toml_view::string(package, "name").ok_or_else(|| RustProjectError::ManifestParse {
-            path: Box::from(manifest_path),
-            message: Box::from("[package] declares no name"),
-        })?;
     Ok(PackageFacts {
-        name: Arc::from(name),
-        version: resolve_version(package, manifest_path, workspace)?,
-        rust_version: resolve_rust_version(package, workspace),
-        edition: resolve_edition(package, manifest_path, workspace)?,
+        name: Arc::from(resolve_name(package)?),
+        version: resolve_version(package, workspace)?,
+        rust_version: resolve_rust_version(package, workspace)?,
+        edition: resolve_edition(package, workspace)?,
     })
 }
 
-fn resolve_edition(
-    package: &toml::Table,
-    manifest_path: &str,
-    workspace: &WorkspaceSource<'_>,
-) -> Result<CargoEdition, RustProjectError> {
-    match toml_view::string(package, "edition") {
-        Some(text) => parse_edition(text, manifest_path),
-        None => inherited_or_default_edition(package, manifest_path, workspace),
-    }
+/// Cargo requires a stated package name; no workspace supplies one.
+fn resolve_name<'a>(package: Scope<'a, '_>) -> Result<&'a str, RustProjectError> {
+    package
+        .string("name")?
+        .ok_or_else(|| RustProjectError::ManifestParse {
+            path: Box::from(package.manifest()),
+            message: Box::from("[package] declares no name"),
+        })
 }
 
-fn inherited_or_default_edition(
-    package: &toml::Table,
-    manifest_path: &str,
+fn resolve_edition(
+    package: Scope<'_, '_>,
     workspace: &WorkspaceSource<'_>,
 ) -> Result<CargoEdition, RustProjectError> {
-    match toml_view::inherits(package, "edition") {
-        true => workspace_edition(manifest_path, workspace),
-        false => Ok(CargoEdition::default()),
+    match package.field("edition")? {
+        Field::Stated(text) => parse_edition(text, package.manifest()),
+        Field::Absent => Ok(CargoEdition::default()),
+        Field::Inherited => workspace_edition(package.manifest(), workspace),
     }
 }
 
@@ -66,10 +65,7 @@ fn workspace_edition(
     manifest_path: &str,
     workspace: &WorkspaceSource<'_>,
 ) -> Result<CargoEdition, RustProjectError> {
-    let declared = workspace
-        .package
-        .and_then(|table| toml_view::string(table, "edition"));
-    match declared {
+    match workspace_value(workspace, "edition")? {
         Some(text) => parse_edition(text, manifest_path),
         None => Err(RustProjectError::MissingWorkspacePackageEdition {
             path: Box::from(manifest_path),
@@ -86,26 +82,15 @@ fn parse_edition(text: &str, manifest_path: &str) -> Result<CargoEdition, RustPr
 }
 
 fn resolve_version(
-    package: &toml::Table,
-    manifest_path: &str,
+    package: Scope<'_, '_>,
     workspace: &WorkspaceSource<'_>,
 ) -> Result<CargoPackageVersion, RustProjectError> {
-    match toml_view::string(package, "version") {
-        Some(text) => parse_version(text, manifest_path),
-        None => inherited_version(package, manifest_path, workspace),
-    }
-}
-
-fn inherited_version(
-    package: &toml::Table,
-    manifest_path: &str,
-    workspace: &WorkspaceSource<'_>,
-) -> Result<CargoPackageVersion, RustProjectError> {
-    match toml_view::inherits(package, "version") {
-        true => workspace_version(manifest_path, workspace),
-        false => Err(RustProjectError::MissingPackageVersion {
-            path: Box::from(manifest_path),
+    match package.field("version")? {
+        Field::Stated(text) => parse_version(text, package.manifest()),
+        Field::Absent => Err(RustProjectError::MissingPackageVersion {
+            path: Box::from(package.manifest()),
         }),
+        Field::Inherited => workspace_version(package.manifest(), workspace),
     }
 }
 
@@ -113,10 +98,7 @@ fn workspace_version(
     manifest_path: &str,
     workspace: &WorkspaceSource<'_>,
 ) -> Result<CargoPackageVersion, RustProjectError> {
-    let declared = workspace
-        .package
-        .and_then(|table| toml_view::string(table, "version"));
-    match declared {
+    match workspace_value(workspace, "version")? {
         Some(text) => parse_version(text, manifest_path),
         None => Err(RustProjectError::MissingWorkspacePackageVersion {
             path: Box::from(manifest_path),
@@ -133,25 +115,28 @@ fn parse_version(text: &str, manifest_path: &str) -> Result<CargoPackageVersion,
     })
 }
 
+/// The MSRV is optional, so an absent key, or an inheritance the workspace
+/// does not answer, is no MSRV.
 fn resolve_rust_version(
-    package: &toml::Table,
+    package: Scope<'_, '_>,
     workspace: &WorkspaceSource<'_>,
-) -> Option<Arc<str>> {
-    match toml_view::string(package, "rust-version") {
-        Some(text) => Some(Arc::from(text)),
-        None => inherited_rust_version(package, workspace),
-    }
+) -> Result<Option<Arc<str>>, RustProjectError> {
+    let text = match package.field("rust-version")? {
+        Field::Stated(text) => Some(text),
+        Field::Absent => None,
+        Field::Inherited => workspace_value(workspace, "rust-version")?,
+    };
+    Ok(text.map(Arc::from))
 }
 
-fn inherited_rust_version(
-    package: &toml::Table,
-    workspace: &WorkspaceSource<'_>,
-) -> Option<Arc<str>> {
-    match toml_view::inherits(package, "rust-version") {
-        true => workspace
-            .package
-            .and_then(|table| toml_view::string(table, "rust-version"))
-            .map(Arc::from),
-        false => None,
+/// The string `[workspace.package]` states for one key: `None` when the
+/// workspace has no such table or the table has no such key.
+fn workspace_value<'a>(
+    workspace: &WorkspaceSource<'a>,
+    key: &str,
+) -> Result<Option<&'a str>, RustProjectError> {
+    match workspace.package {
+        Some(table) => table.string(key),
+        None => Ok(None),
     }
 }

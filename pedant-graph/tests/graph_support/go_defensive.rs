@@ -226,7 +226,12 @@ fn drafted(snapshot: &GoResolutionSnapshot, kinds: &[SymbolKind]) -> ResolutionR
     let handle = builder
         .add_unit(
             Language::Go,
-            Arc::from(format!("{}#{}", unit.import_path(), unit.context().token())),
+            Arc::from(format!(
+                "{}#{}#{}",
+                unit.import_path(),
+                unit.context().token(),
+                unit.module_path()
+            )),
             Arc::from(unit.import_path()),
         )
         .unwrap_or_else(|error| panic!("the draft states one unit: {error}"));

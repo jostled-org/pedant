@@ -4,7 +4,7 @@
   "crate_name": "bytes",
   "crate_version": "1.12.2",
   "analysis_tier": "syntactic",
-  "timestamp": 1796506460,
+  "timestamp": 1796592856,
   "analysis_completeness": {
     "analyzed_files": 19,
     "skipped_files": 0

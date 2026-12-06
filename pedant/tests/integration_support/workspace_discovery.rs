@@ -21,11 +21,11 @@ fn test_project_checks_report_workspace_discovery_errors() {
     .unwrap();
     std::fs::write(&source, "pub fn checked() {}\n").unwrap();
 
-    let output = common::run_subcommand("check", &[source.to_str().unwrap()], None);
-    let stderr = String::from_utf8_lossy(&output.stderr);
+    let output = subcommand::run_subcommand("check", &[source.to_str().unwrap()], None);
+    let stderr = output.stderr.to_string();
 
     assert_eq!(
-        output.status.code(),
+        output.code(),
         Some(2),
         "workspace discovery errors must fail the run, stderr:\n{stderr}"
     );
@@ -39,8 +39,8 @@ fn test_project_checks_report_workspace_discovery_errors() {
 #[cfg(feature = "semantic")]
 #[test]
 fn test_semantic_cli_flag_exists() {
-    let output = common::run_pedant(&["capabilities", "--help"], None);
-    let stdout = String::from_utf8_lossy(&output.stdout);
+    let output = subcommand::run_subcommand("capabilities", &["--help"], None);
+    let stdout = output.stdout.to_string();
     assert!(
         stdout.contains("--semantic"),
         "expected capabilities --help to list --semantic flag, got:\n{stdout}"
@@ -62,14 +62,14 @@ fn test_semantic_cli_with_workspace() {
     fs::write(root.join("src/lib.rs"), "pub fn f() -> i32 { 42 }\n").unwrap();
 
     let lib_path = root.join("src/lib.rs");
-    let output = common::run_subcommand(
+    let output = subcommand::run_subcommand(
         "capabilities",
         &[lib_path.to_str().unwrap(), "--semantic"],
         None,
     );
 
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(output.status.success(), "stderr: {stderr}");
+    let stderr = output.stderr.to_string();
+    assert!(output.success(), "stderr: {stderr}");
     assert!(
         stderr.contains("semantic: loaded workspace"),
         "expected semantic loading message in stderr, got:\n{stderr}"
@@ -99,7 +99,7 @@ fn test_semantic_cli_discovers_workspace_from_any_requested_file() {
     .unwrap();
 
     let workspace_file = workspace.join("src/lib.rs");
-    let output = common::run_subcommand(
+    let output = subcommand::run_subcommand(
         "capabilities",
         &[
             outside_path.to_str().unwrap(),
@@ -109,8 +109,8 @@ fn test_semantic_cli_discovers_workspace_from_any_requested_file() {
         None,
     );
 
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(output.status.success(), "stderr: {stderr}");
+    let stderr = output.stderr.to_string();
+    assert!(output.success(), "stderr: {stderr}");
     assert!(
         stderr.contains("semantic: loaded workspace"),
         "expected semantic loading message in stderr, got:\n{stderr}"
@@ -151,7 +151,7 @@ fn test_semantic_cli_does_not_mask_workspace_discovery_errors() {
     fs::write(&broken_source, "pub fn broken() {}\n").unwrap();
     fs::write(&valid_source, "pub fn valid() {}\n").unwrap();
 
-    let output = common::run_subcommand(
+    let output = subcommand::run_subcommand(
         "capabilities",
         &[
             broken_source.to_str().unwrap(),
@@ -160,9 +160,9 @@ fn test_semantic_cli_does_not_mask_workspace_discovery_errors() {
         ],
         None,
     );
-    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stderr = output.stderr.to_string();
 
-    assert!(output.status.success(), "stderr:\n{stderr}");
+    assert!(output.success(), "stderr:\n{stderr}");
     assert!(
         stderr.contains("failed to discover workspace root for")
             && stderr.contains("broken-package/src/lib.rs"),
@@ -197,12 +197,12 @@ fn test_self_analysis_semantic() {
 
     // Run without --semantic to get baseline capabilities.
     let base_args: Vec<&str> = files.iter().map(String::as_str).collect();
-    let base_output = common::run_subcommand("capabilities", &base_args, None);
-    let base_stdout = String::from_utf8_lossy(&base_output.stdout);
+    let base_output = subcommand::run_subcommand("capabilities", &base_args, None);
+    let base_stdout = base_output.stdout.to_string();
     assert!(
-        base_output.status.code() != Some(2),
+        base_output.code() != Some(2),
         "base analysis failed, stderr: {}",
-        String::from_utf8_lossy(&base_output.stderr)
+        base_output.stderr
     );
     let base_profile: pedant_types::CapabilityProfile =
         serde_json::from_str(&base_stdout).expect("should parse base capabilities");
@@ -210,12 +210,12 @@ fn test_self_analysis_semantic() {
     // Run with --semantic.
     let mut sem_args: Vec<&str> = files.iter().map(String::as_str).collect();
     sem_args.push("--semantic");
-    let sem_output = common::run_subcommand("capabilities", &sem_args, None);
+    let sem_output = subcommand::run_subcommand("capabilities", &sem_args, None);
 
-    let sem_stdout = String::from_utf8_lossy(&sem_output.stdout);
-    let stderr = String::from_utf8_lossy(&sem_output.stderr);
+    let sem_stdout = sem_output.stdout.to_string();
+    let stderr = sem_output.stderr.to_string();
     assert!(
-        sem_output.status.code() != Some(2),
+        sem_output.code() != Some(2),
         "semantic analysis failed, stderr: {stderr}"
     );
 
@@ -244,17 +244,17 @@ fn test_cli_capabilities_shows_reachable() {
         .to_path_buf();
     let lib_path = workspace_root.join("pedant-core/tests/fixtures/dataflow_workspace/src/lib.rs");
 
-    let output = common::run_subcommand(
+    let output = subcommand::run_subcommand(
         "capabilities",
         &[lib_path.to_str().unwrap(), "--semantic"],
         None,
     );
 
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stdout = output.stdout.to_string();
+    let stderr = output.stderr.to_string();
     // Exit code 1 is expected when the fixture intentionally triggers style violations.
     assert!(
-        output.status.code() != Some(2),
+        output.code() != Some(2),
         "expected no error exit, stderr:\n{stderr}"
     );
 
@@ -282,9 +282,10 @@ fn test_cli_gate_shows_flow_verdicts() {
         .to_path_buf();
     let lib_path = workspace_root.join("pedant-core/tests/fixtures/dataflow_workspace/src/lib.rs");
 
-    let output = common::run_subcommand("gate", &[lib_path.to_str().unwrap(), "--semantic"], None);
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let stderr = String::from_utf8_lossy(&output.stderr);
+    let output =
+        subcommand::run_subcommand("gate", &[lib_path.to_str().unwrap(), "--semantic"], None);
+    let stdout = output.stdout.to_string();
+    let stderr = output.stderr.to_string();
 
     // The fixture has an env-to-network flow in leak_env().
     assert!(
@@ -303,9 +304,10 @@ fn test_cli_gate_shows_quality_verdicts() {
         .to_path_buf();
     let lib_path = workspace_root.join("pedant-core/tests/fixtures/dataflow_workspace/src/lib.rs");
 
-    let output = common::run_subcommand("gate", &[lib_path.to_str().unwrap(), "--semantic"], None);
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let stderr = String::from_utf8_lossy(&output.stderr);
+    let output =
+        subcommand::run_subcommand("gate", &[lib_path.to_str().unwrap(), "--semantic"], None);
+    let stdout = output.stdout.to_string();
+    let stderr = output.stderr.to_string();
 
     // The fixture has a dead store in dead_store().
     assert!(
@@ -339,10 +341,10 @@ fn test_self_analysis_clean() {
 
     let mut args: Vec<&str> = files.iter().map(String::as_str).collect();
     args.push("--semantic");
-    let output = common::run_subcommand("gate", &args, None);
+    let output = subcommand::run_subcommand("gate", &args, None);
 
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stdout = output.stdout.to_string();
+    let stderr = output.stderr.to_string();
     // Quality rules default to warn, performance to info, concurrency to deny.
     let new_deny_rules = ["lock-across-await", "inconsistent-lock-order"];
     for rule in new_deny_rules {
@@ -378,9 +380,9 @@ fn test_self_analysis_dataflow() {
     // Gate mode must remain free of deny-level flow verdicts.
     let mut gate_args: Vec<&str> = files.iter().map(String::as_str).collect();
     gate_args.push("--semantic");
-    let gate_output = common::run_subcommand("gate", &gate_args, None);
-    let gate_stdout = String::from_utf8_lossy(&gate_output.stdout);
-    let gate_stderr = String::from_utf8_lossy(&gate_output.stderr);
+    let gate_output = subcommand::run_subcommand("gate", &gate_args, None);
+    let gate_stdout = gate_output.stdout.to_string();
+    let gate_stderr = gate_output.stderr.to_string();
 
     assert!(
         !gate_stdout.contains("deny"),
@@ -390,11 +392,11 @@ fn test_self_analysis_dataflow() {
     // Capabilities mode must preserve reachability annotations.
     let mut cap_args: Vec<&str> = files.iter().map(String::as_str).collect();
     cap_args.push("--semantic");
-    let cap_output = common::run_subcommand("capabilities", &cap_args, None);
-    let cap_stdout = String::from_utf8_lossy(&cap_output.stdout);
-    let cap_stderr = String::from_utf8_lossy(&cap_output.stderr);
+    let cap_output = subcommand::run_subcommand("capabilities", &cap_args, None);
+    let cap_stdout = cap_output.stdout.to_string();
+    let cap_stderr = cap_output.stderr.to_string();
     assert!(
-        cap_output.status.code() != Some(2),
+        cap_output.code() != Some(2),
         "semantic capabilities analysis failed, stderr:\n{cap_stderr}"
     );
 
@@ -417,17 +419,69 @@ fn test_semantic_cli_no_workspace_warns() {
 
     let file_path = root.join("test.rs");
     let output =
-        common::run_subcommand("check", &[file_path.to_str().unwrap(), "--semantic"], None);
+        subcommand::run_subcommand("check", &[file_path.to_str().unwrap(), "--semantic"], None);
 
     assert!(
-        output.status.success(),
+        output.success(),
         "expected exit 0 on graceful degradation, stderr: {}",
-        String::from_utf8_lossy(&output.stderr)
+        output.stderr
     );
 
-    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stderr = output.stderr.to_string();
     assert!(
         stderr.contains("falling back"),
         "expected fallback warning in stderr, got:\n{stderr}"
+    );
+}
+
+/// A package whose default feature set enables a feature its config forbids
+/// there.
+fn default_enabled_feature_package() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::fs::create_dir(root.join("src")).unwrap();
+    std::fs::write(
+        root.join("Cargo.toml"),
+        concat!(
+            "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n",
+            "[features]\ndefault = [\"extra\"]\nextra = []\n",
+        ),
+    )
+    .unwrap();
+    std::fs::write(root.join("src/lib.rs"), "pub fn f() {}\n").unwrap();
+    std::fs::write(
+        root.join(".pedant.toml"),
+        "[[feature_boundaries]]\npackage = \"demo\"\nfeature = \"extra\"\nrule = \"no-default\"\n",
+    )
+    .unwrap();
+    dir
+}
+
+/// A relative path with no leading `./` still names a workspace root Cargo can
+/// run in, so the feature-boundary check runs for `pedant check src` and
+/// `pedant check src/lib.rs` exactly as it does for `pedant check .`.
+///
+/// `src` is the `pedant-check` action's default input. The `.` run is the
+/// control: it proves the fixture violates the rule and Cargo answers here.
+#[test]
+fn test_feature_boundary_runs_for_a_bare_relative_source_path() {
+    let dir = default_enabled_feature_package();
+    let broken: Vec<String> = [".", "src", "src/lib.rs"]
+        .into_iter()
+        .filter_map(|input| {
+            let output =
+                pedant_run::run_pedant_in(dir.path(), &["check", input, "-f", "github"], None);
+            let judged = output.stdout.contains("title=feature-boundary")
+                && !output.stderr.contains("`cargo metadata` unavailable");
+            match judged {
+                true => None,
+                false => Some(format!("{input}: {}", output.transcript())),
+            }
+        })
+        .collect();
+    assert_eq!(
+        broken,
+        Vec::<String>::new(),
+        "Cargo must run in the root discovered from every input"
     );
 }

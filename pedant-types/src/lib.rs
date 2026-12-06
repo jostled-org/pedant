@@ -3,6 +3,7 @@
 mod attestation;
 mod capability;
 mod capability_analysis;
+mod confined;
 mod diff;
 mod error;
 mod execution_context;
@@ -20,6 +21,7 @@ pub use capability_analysis::{
     CapabilityAnalysis, CapabilitySymbol, CapabilitySymbolKind, SymbolAttributionStatus,
     SymbolCapabilityProfile,
 };
+pub use confined::{ConfinedOpenError, open_confined, open_confined_stepwise};
 pub use diff::CapabilityDiff;
 pub use error::ParseCapabilityError;
 pub use execution_context::ExecutionContext;

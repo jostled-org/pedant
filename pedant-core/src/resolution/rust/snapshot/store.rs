@@ -282,7 +282,7 @@ impl SnapshotRules for RustSnapshotRules {
     }
 
     fn oversized(&self, fault: ReadFault, at: (&ClosureSite, &str)) -> SourceClosureFailure {
-        refusal(RustSourceFault::of_read(fault, self.limits), at)
+        refusal(RustSourceFault::of_read(fault, at.1, self.limits), at)
     }
 }
 
@@ -340,6 +340,15 @@ fn refusal(fault: RustSourceFault, at: (&ClosureSite, &str)) -> SourceClosureFai
     match fault {
         RustSourceFault::Unreadable(source) => read_failure(site, relative, source),
         RustSourceFault::OutOfRoot { path, landing } => outside_root(site, Some(path), &landing),
+        // A source replaced under the open is one this site could not read:
+        // the bytes that arrived are not the file the root holds there.
+        RustSourceFault::Replaced { path } => at_path(
+            site.read_kind(),
+            at,
+            format!(
+                "{path} was replaced while it was read, so the file opened is not the one the root holds"
+            ),
+        ),
         RustSourceFault::SourceFiles { ceiling } => {
             crossed(ResolutionLimit::SourceFiles, ceiling, at)
         }

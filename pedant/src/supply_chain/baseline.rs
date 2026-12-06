@@ -84,11 +84,12 @@ fn prune_crate_dir(
     crate_dir: &Path,
     current_versions: &BTreeMap<&str, BTreeSet<&str>>,
 ) -> Result<(), SupplyChainError> {
-    let crate_name = crate_dir
+    // A directory whose name is not UTF-8 names no crate in the tree.
+    let current = crate_dir
         .file_name()
         .and_then(OsStr::to_str)
-        .unwrap_or_default();
-    let Some(current) = current_versions.get(crate_name) else {
+        .and_then(|crate_name| current_versions.get(crate_name));
+    let Some(current) = current else {
         return remove_dir_all(crate_dir);
     };
 
@@ -111,11 +112,10 @@ fn stale_baseline_version(version_path: &Path, current: &BTreeSet<&str>) -> bool
     if version_path.extension() != Some(OsStr::new("json")) {
         return false;
     }
-    let version = version_path
-        .file_stem()
-        .and_then(OsStr::to_str)
-        .unwrap_or_default();
-    !current.contains(version)
+    match utf8_file_stem(version_path) {
+        Some(version) => !current.contains(version),
+        None => true,
+    }
 }
 
 fn remove_dir_all(path: &Path) -> Result<(), SupplyChainError> {
@@ -138,48 +138,61 @@ fn delete_error(path: &Path) -> impl Fn(std::io::Error) -> SupplyChainError {
     }
 }
 
+/// A baseline an upgraded dependency is compared against.
+pub(super) struct PriorBaseline {
+    /// The version the baseline's file stem names.
+    pub(super) version: Version,
+    /// The baseline file.
+    pub(super) path: PathBuf,
+}
+
 /// The newest baseline strictly older than `current_version`, if any.
 ///
-/// Unparseable versions sort by filename and are only chosen when the current
-/// version itself does not parse as semver.
+/// Only a file whose stem parses as SemVer is a candidate, so every candidate
+/// orders by version alone. Any other `.json` file in the directory names no
+/// version this store wrote and never enters the comparison.
 pub(super) fn best_prior_baseline(
     baseline_dir: &Path,
     current_version: &str,
-) -> Result<Option<PathBuf>, SupplyChainError> {
+) -> Result<Option<PriorBaseline>, SupplyChainError> {
     if !baseline_dir.is_dir() {
         return Ok(None);
     }
 
-    let current = Version::parse(current_version).ok();
-    let mut candidates = baseline_candidates(baseline_dir)?;
-    candidates.sort_by(|(left_version, left_path), (right_version, right_path)| {
-        match (left_version, right_version) {
-            (Some(left), Some(right)) => left.cmp(right),
-            _ => left_path.cmp(right_path),
-        }
-    });
-
-    for (version, path) in candidates.into_iter().rev() {
-        match (&current, version) {
-            (Some(current), Some(version)) if version < *current => return Ok(Some(path)),
-            (None, _) => return Ok(Some(path)),
-            _ => {}
-        }
-    }
-    Ok(None)
+    let current =
+        Version::parse(current_version).map_err(|source| SupplyChainError::CrateVersion {
+            version: Box::from(current_version),
+            source,
+        })?;
+    Ok(baseline_candidates(baseline_dir)?
+        .into_iter()
+        .filter(|candidate| candidate.version < current)
+        .max_by(|left, right| left.version.cmp(&right.version)))
 }
 
-fn baseline_candidates(
-    baseline_dir: &Path,
-) -> Result<Vec<(Option<Version>, PathBuf)>, SupplyChainError> {
-    let mut candidates = Vec::new();
-    for entry in read_dir_sorted(baseline_dir)? {
-        let path = entry.path();
-        if path.extension() != Some(OsStr::new("json")) {
-            continue;
-        }
-        let stem = path.file_stem().and_then(OsStr::to_str).unwrap_or_default();
-        candidates.push((Version::parse(stem).ok(), path));
-    }
+/// Every `<version>.json` file whose stem parses as SemVer.
+fn baseline_candidates(baseline_dir: &Path) -> Result<Vec<PriorBaseline>, SupplyChainError> {
+    let candidates = read_dir_sorted(baseline_dir)?
+        .into_iter()
+        .filter_map(|entry| semver_baseline(entry.path()))
+        .collect();
     Ok(candidates)
+}
+
+/// The baseline at `path`, when it is a `.json` file with a SemVer stem.
+fn semver_baseline(path: PathBuf) -> Option<PriorBaseline> {
+    if path.extension() != Some(OsStr::new("json")) {
+        return None;
+    }
+    let version = match Version::parse(utf8_file_stem(&path)?) {
+        Ok(version) => version,
+        Err(_) => return None,
+    };
+    Some(PriorBaseline { version, path })
+}
+
+/// A path's file stem, when it is UTF-8. A stem that is not names no version
+/// this store wrote.
+fn utf8_file_stem(path: &Path) -> Option<&str> {
+    path.file_stem().and_then(OsStr::to_str)
 }

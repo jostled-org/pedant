@@ -23,8 +23,8 @@ use crate::config::Cli;
 pub(crate) enum ProcessError {
     #[error("failed to read stdin: {0}")]
     StdinRead(#[source] std::io::Error),
-    #[error("parse error: {0}")]
-    Parse(#[from] pedant_core::ParseError),
+    #[error(transparent)]
+    Analyze(#[from] pedant_core::AnalyzeError),
     #[error("failed to read diff input {path}: {source}")]
     DiffRead {
         path: Box<str>,

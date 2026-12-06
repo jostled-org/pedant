@@ -69,8 +69,13 @@ find_pedant_config() {
         fi
         dir=$(dirname "$dir")
     done
-    # Fall back to global config
-    local global="${XDG_CONFIG_HOME:-$HOME/.config}/pedant/config.toml"
+    # Fall back to global config. Like pedant, ignore an XDG_CONFIG_HOME that
+    # is unset, empty, or relative.
+    local config_home="$HOME/.config"
+    case "${XDG_CONFIG_HOME:-}" in
+        /*) config_home="$XDG_CONFIG_HOME" ;;
+    esac
+    local global="$config_home/pedant/config.toml"
     [ -f "$global" ] && echo "$global"
 }
 

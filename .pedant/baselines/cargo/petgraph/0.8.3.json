@@ -4,7 +4,7 @@
   "crate_name": "petgraph",
   "crate_version": "0.8.3",
   "analysis_tier": "syntactic",
-  "timestamp": 1792725590,
+  "timestamp": 1796592883,
   "analysis_completeness": {
     "analyzed_files": 64,
     "skipped_files": 0

@@ -113,8 +113,8 @@ impl SourceLanguage for RustSourceRules {
         })
     }
 
-    fn refusal(&self, fault: ReadFault) -> RustSourceFault {
-        RustSourceFault::of_read(fault, self.limits)
+    fn refusal(&self, fault: ReadFault, relative: &str) -> RustSourceFault {
+        RustSourceFault::of_read(fault, relative, self.limits)
     }
 
     fn decode(&self, bytes: Vec<u8>) -> Result<String, RustSourceFault> {

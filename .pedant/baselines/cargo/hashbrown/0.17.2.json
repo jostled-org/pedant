@@ -4,7 +4,7 @@
   "crate_name": "hashbrown",
   "crate_version": "0.17.2",
   "analysis_tier": "syntactic",
-  "timestamp": 1796506465,
+  "timestamp": 1796592860,
   "analysis_completeness": {
     "analyzed_files": 24,
     "skipped_files": 0
@@ -578,6 +578,16 @@
           "file": "./src/map.rs",
           "line": 6993,
           "column": 30
+        },
+        "evidence": "libc::munmap",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/map.rs",
+          "line": 7002,
+          "column": 31
         },
         "evidence": "libc::munmap",
         "origin": "import"

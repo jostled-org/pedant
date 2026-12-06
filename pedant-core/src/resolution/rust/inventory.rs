@@ -54,7 +54,7 @@ impl RustFileInventory {
         within_depth(depth, max_syntax_depth)?;
         let parsed = extract::parse_source_for_edition(path, text, true)
             .map_err(|error| unparsed(&error))?;
-        let ir = extract::extract(path, &parsed.file, None);
+        let ir = extract::extract(path, &parsed.file);
         let (structures, definitions) = retained_structures(&ir, text);
         Ok(Self {
             structures,

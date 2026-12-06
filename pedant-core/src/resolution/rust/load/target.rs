@@ -7,7 +7,7 @@ use std::sync::Arc;
 use crate::resolution::rust::error::RustProjectError;
 use crate::resolution::rust::paths;
 use crate::resolution::rust::target::CargoTargetKind;
-use crate::resolution::rust::toml_view;
+use crate::resolution::rust::toml_view::Scope;
 
 use super::entry::ScannedEntry;
 
@@ -22,6 +22,12 @@ const AUTO_FAMILIES: &[(&str, &str, CargoTargetKind)] = &[
     ("bench", "benches", CargoTargetKind::Benchmark),
 ];
 
+/// Where `[lib]` sits in a manifest.
+const LIB_PATH: &[&str] = &["lib"];
+
+/// Where each `[[bin]]` table sits in a manifest.
+const BIN_PATH: &[&str] = &["bin"];
+
 /// One target before the project can issue it an identity.
 pub(super) struct TargetDraft {
     pub(super) name: Arc<str>,
@@ -33,9 +39,10 @@ pub(super) struct TargetDraft {
 pub(super) struct TargetContext<'a> {
     pub(super) root: &'a Path,
     pub(super) directory: &'a Path,
-    pub(super) manifest: &'a toml::Table,
-    pub(super) manifest_path: &'a str,
-    pub(super) package: &'a toml::Table,
+    /// The whole manifest, for the declared target tables.
+    pub(super) manifest: Scope<'a, 'a>,
+    /// `[package]`, for the `auto*` and `build` keys.
+    pub(super) package: Scope<'a, 'a>,
     pub(super) package_name: &'a str,
 }
 
@@ -61,23 +68,41 @@ fn push_library(
     context: &TargetContext<'_>,
     drafts: &mut Vec<TargetDraft>,
 ) -> Result<(), RustProjectError> {
-    let declared = toml_view::table(context.manifest, "lib");
-    let name = declared
-        .and_then(|table| toml_view::string(table, "name"))
-        .map(Arc::from)
-        .unwrap_or_else(|| Arc::from(context.package_name.replace('-', "_").as_str()));
-    let declared_path = declared.and_then(|table| toml_view::string(table, "path"));
-    let entry = library_entry(context, declared_path);
+    let declared = context
+        .manifest
+        .table("lib")?
+        .map(|table| Scope::new(context.manifest.manifest(), table, LIB_PATH));
+    let (name, path) = match declared {
+        Some(table) => (table.string("name")?, table.string("path")?),
+        None => (None, None),
+    };
+    let name = match name {
+        Some(name) => Arc::from(name),
+        None => Arc::from(context.package_name.replace('-', "_").as_str()),
+    };
+    let entry = library_entry(context, path)?;
     push_optional_draft(context, entry, (name, CargoTargetKind::Library), drafts)
 }
 
 /// A declared library path is authoritative; otherwise `src/lib.rs` must exist.
-fn library_entry(context: &TargetContext<'_>, declared: Option<&str>) -> Option<PathBuf> {
+fn library_entry(
+    context: &TargetContext<'_>,
+    declared: Option<&str>,
+) -> Result<Option<PathBuf>, RustProjectError> {
     let default = context.directory.join("src/lib.rs");
-    let inferred = toml_view::flag(context.package, "autolib", true) && default.is_file();
-    match declared {
+    let automatic = auto_discovery(context, "autolib")?;
+    Ok(match declared {
         Some(path) => Some(context.directory.join(path)),
-        None => inferred.then_some(default),
+        None => (automatic && default.is_file()).then_some(default),
+    })
+}
+
+/// Whether one `auto*` key leaves automatic discovery on, as Cargo's default
+/// does when the key is absent.
+fn auto_discovery(context: &TargetContext<'_>, key: &str) -> Result<bool, RustProjectError> {
+    match context.package.flag(key)? {
+        Some(set) => Ok(set),
+        None => Ok(true),
     }
 }
 
@@ -85,10 +110,11 @@ fn push_binaries(
     context: &TargetContext<'_>,
     drafts: &mut Vec<TargetDraft>,
 ) -> Result<(), RustProjectError> {
-    for declared in toml_view::tables(context.manifest, "bin") {
+    for declared in context.manifest.tables("bin")? {
+        let declared = Scope::new(context.manifest.manifest(), declared, BIN_PATH);
         push_declared_binary(context, declared, drafts)?;
     }
-    match toml_view::flag(context.package, "autobins", true) {
+    match auto_discovery(context, "autobins")? {
         true => push_auto_binaries(context, drafts),
         false => Ok(()),
     }
@@ -96,11 +122,12 @@ fn push_binaries(
 
 fn push_declared_binary(
     context: &TargetContext<'_>,
-    declared: &toml::Table,
+    declared: Scope<'_, '_>,
     drafts: &mut Vec<TargetDraft>,
 ) -> Result<(), RustProjectError> {
-    let name = declared_name(context, declared, "bin")?;
-    let inferred = toml_view::string(declared, "path")
+    let name = declared_name(declared, "bin")?;
+    let inferred = declared
+        .string("path")?
         .map(|path| context.directory.join(path))
         .or_else(|| inferred_binary_entry(context, name));
     let entry = declared_entry(context, inferred, ("bin", name))?;
@@ -149,10 +176,12 @@ fn push_family(
     drafts: &mut Vec<TargetDraft>,
 ) -> Result<(), RustProjectError> {
     let (key, directory, kind) = family;
-    for declared in toml_view::tables(context.manifest, key) {
+    let path = [key];
+    for declared in context.manifest.tables(key)? {
+        let declared = Scope::new(context.manifest.manifest(), declared, &path);
         push_declared_family(context, declared, family, drafts)?;
     }
-    match toml_view::flag(context.package, &format!("auto{directory}"), true) {
+    match auto_discovery(context, &format!("auto{directory}"))? {
         true => push_scanned(context, directory, kind, drafts),
         false => Ok(()),
     }
@@ -160,13 +189,14 @@ fn push_family(
 
 fn push_declared_family(
     context: &TargetContext<'_>,
-    declared: &toml::Table,
+    declared: Scope<'_, '_>,
     family: (&str, &str, CargoTargetKind),
     drafts: &mut Vec<TargetDraft>,
 ) -> Result<(), RustProjectError> {
     let (key, directory, kind) = family;
-    let name = declared_name(context, declared, key)?;
-    let inferred = toml_view::string(declared, "path")
+    let name = declared_name(declared, key)?;
+    let inferred = declared
+        .string("path")?
         .map(|path| context.directory.join(path))
         .or_else(|| inferred_family_entry(context, directory, name));
     let entry = declared_entry(context, inferred, (key, name))?;
@@ -205,7 +235,7 @@ fn push_build_script(
     context: &TargetContext<'_>,
     drafts: &mut Vec<TargetDraft>,
 ) -> Result<(), RustProjectError> {
-    let entry = build_script_entry(context);
+    let entry = build_script_entry(context)?;
     push_optional_draft(
         context,
         entry,
@@ -214,25 +244,28 @@ fn push_build_script(
     )
 }
 
-fn build_script_entry(context: &TargetContext<'_>) -> Option<PathBuf> {
+/// `build` names a script, turns the build script off with `false`, or leaves
+/// Cargo's `build.rs` lookup on, absent or `true`. Any other value is refused.
+fn build_script_entry(context: &TargetContext<'_>) -> Result<Option<PathBuf>, RustProjectError> {
     let default = context.directory.join("build.rs");
-    match context.package.get("build") {
-        Some(toml::Value::String(path)) => Some(context.directory.join(path)),
-        Some(toml::Value::Boolean(false)) => None,
-        _ => default.is_file().then_some(default),
+    match context.package.entry("build") {
+        Some(toml::Value::String(path)) => Ok(Some(context.directory.join(path))),
+        Some(toml::Value::Boolean(false)) => Ok(None),
+        Some(toml::Value::Boolean(true)) | None => Ok(default.is_file().then_some(default)),
+        Some(value) => Err(context
+            .package
+            .mismatch("build", value, "a string or a boolean")),
     }
 }
 
 /// Cargo refuses a declared target table that carries no `name`.
-fn declared_name<'a>(
-    context: &TargetContext<'_>,
-    declared: &'a toml::Table,
-    key: &str,
-) -> Result<&'a str, RustProjectError> {
-    toml_view::string(declared, "name").ok_or_else(|| RustProjectError::ManifestParse {
-        path: Box::from(context.manifest_path),
-        message: format!("[[{key}]] declares no name").into_boxed_str(),
-    })
+fn declared_name<'a>(declared: Scope<'a, '_>, key: &str) -> Result<&'a str, RustProjectError> {
+    declared
+        .string("name")?
+        .ok_or_else(|| RustProjectError::ManifestParse {
+            path: Box::from(declared.manifest()),
+            message: format!("[[{key}]] declares no name").into_boxed_str(),
+        })
 }
 
 /// A declared target states its entry point or Cargo infers one from the layout.
@@ -244,7 +277,7 @@ fn declared_entry(
 ) -> Result<PathBuf, RustProjectError> {
     let (key, name) = target;
     entry.ok_or_else(|| RustProjectError::ManifestParse {
-        path: Box::from(context.manifest_path),
+        path: Box::from(context.manifest.manifest()),
         message: format!("[[{key}]] target {name} declares no path and none was found")
             .into_boxed_str(),
     })
@@ -273,7 +306,7 @@ fn push_draft(
     drafts.push(TargetDraft {
         name,
         kind,
-        entry: paths::relative_shared(context.root, &entry)?,
+        entry: paths::declared_relative(context.root, &entry)?,
     });
     Ok(())
 }

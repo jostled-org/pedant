@@ -65,7 +65,7 @@ fn greet(name: &str) -> String {
 }
 "#;
     let syntax = syn::parse_file(source).unwrap();
-    let file_ir = ir::extract("test.rs", &syntax, None);
+    let file_ir = ir::extract("test.rs", &syntax);
 
     assert!(!file_ir.functions.is_empty());
     assert!(!file_ir.use_paths.is_empty());
@@ -82,7 +82,7 @@ fn connect() {
 }
 "#;
     let syntax = syn::parse_file(source).unwrap();
-    let file_ir = ir::extract("test.rs", &syntax, None);
+    let file_ir = ir::extract("test.rs", &syntax);
     let profile = detect_capabilities(&file_ir, None);
     let caps = profile.capabilities();
 
@@ -98,7 +98,7 @@ fn dyn_ret() -> Box<dyn std::error::Error> {
 }
 "#;
     let syntax = syn::parse_file(source).unwrap();
-    let file_ir = ir::extract("test.rs", &syntax, None);
+    let file_ir = ir::extract("test.rs", &syntax);
     let config = CheckConfig {
         check_dyn_return: true,
         ..permissive_config()

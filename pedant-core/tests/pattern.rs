@@ -95,3 +95,65 @@ fn test_glob_star_in_segment() {
     assert!(matches_glob("src/test_*.rs", "src/test_foo.rs"));
     assert!(!matches_glob("src/test_*.rs", "src/main.rs"));
 }
+
+#[test]
+fn test_glob_double_star_matches_zero_segments_in_a_path_suffix() {
+    assert!(matches_glob("a/**/b.rs", "a/b.rs"));
+    assert!(matches_glob("a/**/b.rs", "x/a/b.rs"));
+    assert!(matches_glob("src/**/*.rs", "/repo/src/main.rs"));
+    assert!(!matches_glob("a/**/b.rs", "x/c/b.rs"));
+}
+
+#[test]
+fn test_glob_segment_with_two_stars_matches_each_wildcard() {
+    assert!(matches_glob("*_for_*", "make_for_tests"));
+    assert!(matches_glob("src/test_*_*.rs", "src/test_a_b.rs"));
+    assert!(!matches_glob("*_for_*", "make_tests"));
+    assert!(!matches_glob("src/test_*_*.rs", "src/test_ab.rs"));
+}
+
+#[test]
+fn test_pattern_later_wildcard_part_may_follow_an_earlier_occurrence() {
+    assert!(matches_pattern("abab", "*a*b"));
+    assert!(matches_pattern("Box<dyn Error + Send>", "Box<dyn*Error*>"));
+    assert!(matches_pattern("make_for_tests", "*_for_*"));
+    assert!(!matches_pattern("abba", "*a*b"));
+}
+
+#[test]
+fn test_pattern_prefix_and_suffix_never_share_characters() {
+    assert!(!matches_pattern("ab", "ab*b"));
+    assert!(!matches_pattern("aba", "ab*ba"));
+    assert!(matches_pattern("abb", "ab*b"));
+    assert!(matches_pattern("abba", "ab*ba"));
+}
+
+#[test]
+fn test_pattern_star_matches_the_empty_run() {
+    assert!(matches_pattern("", "*"));
+    assert!(matches_pattern("", "**"));
+    assert!(matches_pattern("ab", "a*b"));
+    assert!(matches_pattern("ab", "a**b"));
+    assert!(!matches_pattern("", "a*"));
+}
+
+#[test]
+fn test_pattern_matches_multibyte_text() {
+    assert!(matches_pattern("née", "n*e"));
+    assert!(matches_pattern("ééé", "*é*é"));
+    assert!(!matches_pattern("né", "n*ée"));
+}
+
+#[test]
+fn test_glob_segment_star_never_crosses_a_slash() {
+    assert!(!matches_glob("src/*_*.rs", "src/a/b_c.rs"));
+    assert!(!matches_glob("/*", "/a/b"));
+    assert!(matches_glob("/*", "/a"));
+}
+
+#[test]
+fn test_glob_suffix_alignment_needs_a_whole_segment_boundary() {
+    assert!(matches_glob("b.rs", "a/b.rs"));
+    assert!(!matches_glob("b.rs", "a/ab.rs"));
+    assert!(!matches_glob("/a/b.rs", "x/a/b.rs"));
+}

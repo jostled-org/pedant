@@ -4,7 +4,7 @@
   "crate_name": "signal-hook-registry",
   "crate_version": "1.4.9",
   "analysis_tier": "syntactic",
-  "timestamp": 1796506509,
+  "timestamp": 1796592904,
   "analysis_completeness": {
     "analyzed_files": 3,
     "skipped_files": 0
@@ -276,6 +276,26 @@
         "capability": "ffi",
         "location": {
           "file": "./src/lib.rs",
+          "line": 227,
+          "column": 28
+        },
+        "evidence": "libc::signal",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/lib.rs",
+          "line": 239,
+          "column": 21
+        },
+        "evidence": "libc::sigaction",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/lib.rs",
           "line": 268,
           "column": 33
         },
@@ -296,6 +316,26 @@
         "capability": "ffi",
         "location": {
           "file": "./src/lib.rs",
+          "line": 282,
+          "column": 23
+        },
+        "evidence": "libc::SA_SIGINFO",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/lib.rs",
+          "line": 350,
+          "column": 28
+        },
+        "evidence": "libc::signal",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/lib.rs",
           "line": 359,
           "column": 17
         },
@@ -310,6 +350,16 @@
           "column": 17
         },
         "evidence": "libc::write",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/lib.rs",
+          "line": 411,
+          "column": 17
+        },
+        "evidence": "libc::abort",
         "origin": "import"
       },
       {
@@ -390,6 +440,26 @@
           "column": 19
         },
         "evidence": "libc::getpid",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/lib.rs",
+          "line": 817,
+          "column": 13
+        },
+        "evidence": "libc::raise",
+        "origin": "import"
+      },
+      {
+        "capability": "ffi",
+        "location": {
+          "file": "./src/lib.rs",
+          "line": 842,
+          "column": 13
+        },
+        "evidence": "libc::raise",
         "origin": "import"
       },
       {

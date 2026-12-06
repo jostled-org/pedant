@@ -29,9 +29,19 @@ mod fingerprints;
 #[path = "ir_extraction_support/call_forms.rs"]
 mod call_forms;
 
+#[path = "ir_extraction_support/check_reach.rs"]
+mod check_reach;
+
+#[path = "ir_extraction_support/dispatch_reach.rs"]
+mod dispatch_reach;
+
 #[cfg(feature = "semantic")]
 #[path = "ir_extraction_support/semantic_enrichment.rs"]
 mod semantic_enrichment;
+
+#[cfg(feature = "semantic")]
+#[path = "ir_extraction_support/semantic_single_file.rs"]
+mod semantic_single_file;
 
 /// One-parse, one-extraction observation of Rust symbol attribution. The probe
 /// exists only under the proof feature, so this module follows that gate.
@@ -44,7 +54,7 @@ use pedant_core::ir::extract;
 
 fn parse_and_extract(source: &str) -> pedant_core::ir::FileIr {
     let syntax = syn::parse_file(source).expect("parse failed");
-    extract("test.rs", &syntax, None)
+    extract("test.rs", &syntax)
 }
 
 fn permissive_config() -> CheckConfig {

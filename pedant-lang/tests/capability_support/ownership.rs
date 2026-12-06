@@ -33,6 +33,8 @@ const MODULE_INVENTORY: &[&str] = &[
     "string_analysis/c_family.rs",
     "string_analysis/evidence.rs",
     "string_analysis/findings.rs",
+    "string_analysis/heredoc.rs",
+    "string_analysis/literal.rs",
     "string_analysis/mod.rs",
     "string_analysis/quoted.rs",
     "string_analysis/validation.rs",

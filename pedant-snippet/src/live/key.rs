@@ -9,18 +9,19 @@
 //! because it selected nothing it triggered no rebuild that would have recorded
 //! it.
 //!
-//! The order of the tests is what makes them cheap. Confinement, the hard
-//! exclusions, and the corpus role are string comparisons over a path this
-//! index has already spelled, so a write inside a build directory costs no file
-//! read and no `stat`. Only a path that survives all three is measured against
-//! the ignore files.
+//! The order of the tests is what makes them cheap. Confinement, the rule
+//! sources, the hard exclusions, and the corpus role are string comparisons
+//! over a path this index has already spelled, so a write inside a build
+//! directory costs no file read and no `stat`. Only a source that survives all
+//! of them is measured against the ignore rules.
 
 use std::path::{Component, Path};
 
-use ignore::IncrementalIgnore;
+use pedant_types::Language;
 
 use crate::index::{
-    CanonicalRoot, EXCLUDED_DIRECTORIES, IGNORE_FILES, authority_language, recognized,
+    CanonicalRoot, EXCLUDED_DIRECTORIES, IgnoreRules, RuleSource, authority_language, recognized,
+    resolves, rule_source,
 };
 
 use super::change::ChangeRole;
@@ -29,7 +30,7 @@ use super::change::ChangeRole;
 pub(super) enum Keyed {
     /// Not this repository's, or not one this index admits: outside the root,
     /// inside a hard exclusion, of no interest to the corpus, or kept out of it
-    /// by the repository's own ignore files.
+    /// by the repository's own ignore rules.
     Discarded,
     /// A repository key and the role that path plays in the corpus.
     Admitted {
@@ -37,6 +38,13 @@ pub(super) enum Keyed {
         relative: Box<str>,
         /// What the path is to the corpus.
         role: ChangeRole,
+    },
+    /// A `.git` entry: where a repository's git rules stop. Whether a report
+    /// about it changes the rules depends on what the report says happened,
+    /// which only the batch settles.
+    Boundary {
+        /// The normalized repository spelling.
+        relative: Box<str>,
     },
     /// A name beneath the root, in a directory the walk enters, that this index
     /// has no repository spelling for at all.
@@ -46,21 +54,17 @@ pub(super) enum Keyed {
 /// The repository key and corpus role one reported path has, if it has one.
 ///
 /// Discarded for a path outside the root, one inside a hard exclusion, one this
-/// index would never admit, and one the repository's own ignore files keep out
+/// index would never admit, and one the repository's own ignore rules keep out
 /// of the corpus. Each of those is a path a rebuild would reach exactly the
 /// same conclusion about, and reaching it here costs no rebuild.
 ///
 /// A stated refusal is none of those. The `Result` is read rather than
 /// discarded, because a path escape and a name with no UTF-8 spelling are
 /// refusals this repository owns rather than facts about somebody else's tree.
-pub(super) fn keyed(
-    root: &CanonicalRoot,
-    ignored: &mut Option<IncrementalIgnore>,
-    path: &Path,
-) -> Keyed {
+pub(super) fn keyed(root: &CanonicalRoot, rules: &mut IgnoreRules, path: &Path) -> Keyed {
     match root.relative(path) {
         Ok(None) => Keyed::Discarded,
-        Ok(Some(relative)) => keyable(ignored, relative),
+        Ok(Some(relative)) => keyable(rules, relative),
         Err(_) => unkeyable(root, path),
     }
 }
@@ -71,11 +75,37 @@ pub(super) fn keyed(
 /// most paths more than once, and the shared key is taken only where the batch
 /// does not already hold the path — so a second report about one file costs a
 /// lookup rather than a second copy of its name.
-fn keyable(ignored: &mut Option<IncrementalIgnore>, relative: Box<str>) -> Keyed {
+fn keyable(rules: &mut IgnoreRules, relative: Box<str>) -> Keyed {
+    match rule_source(&relative) {
+        Some((source, directory)) => ruled(source, excluded(directory.split('/')), relative),
+        None => corpus_member(rules, relative),
+    }
+}
+
+/// What one rule source is to this batch.
+///
+/// Its directory, not its own name, is asked the hard exclusions: a `.git`
+/// entry is named by a segment those exclusions refuse, and it is still the
+/// entry that decides where the directory above it stops answering to outer
+/// rules. A rule source inside an excluded directory is one the walk never
+/// reads, so it is discarded with that directory.
+fn ruled(source: RuleSource, excluded: bool, relative: Box<str>) -> Keyed {
+    match (excluded, source) {
+        (true, _) => Keyed::Discarded,
+        (false, RuleSource::File) => Keyed::Admitted {
+            relative,
+            role: ChangeRole::Ignore,
+        },
+        (false, RuleSource::Boundary) => Keyed::Boundary { relative },
+    }
+}
+
+/// What one path that states no rule is to this batch.
+fn corpus_member(rules: &mut IgnoreRules, relative: Box<str>) -> Keyed {
     if excluded(relative.split('/')) {
         return Keyed::Discarded;
     }
-    match admitted(ignored, &relative) {
+    match admitted(rules, &relative) {
         Some(role) => Keyed::Admitted { relative, role },
         None => Keyed::Discarded,
     }
@@ -139,53 +169,46 @@ fn segment<'path>(component: Component<'path>) -> Option<&'path str> {
 /// the rules exist to select, and it is the role a generated tree produces by
 /// the thousand: without this test a build script writing into `dist/` admitted
 /// every file it wrote and rebuilt the whole repository for an index that came
-/// back byte-identical.
+/// back byte-identical. A source a project loader could compile is kept
+/// whatever the rules say; [`loose_and_ignored`] states which those are.
 ///
-/// An authority and an ignore file are admitted whatever the rules say, and the
+/// An authority and a rule source are admitted whatever the rules say, and the
 /// asymmetry is deliberate. Those two roles are what *redefine* the corpus, and
-/// the matcher is a snapshot of the rules as they stood: a rule change has to
-/// reach the index through the very change that reloads the matcher, so a
-/// matcher that had gone stale over its own reload trigger would leave this
-/// index following rules the repository has stopped using. Admitting them costs
-/// at most one rebuild that publishes the index it already had, and the two
-/// conventional authority names are far too few for that to be a storm.
-fn admitted(ignored: &mut Option<IncrementalIgnore>, relative: &str) -> Option<ChangeRole> {
-    let role = role_of(relative)?;
-    // The role test is first and the conjunction short-circuits, so an
-    // authority and an ignore file reach no ignore file of their own.
-    let refused = matches!(role, ChangeRole::Source) && ignores(ignored, relative);
-    match refused {
-        true => None,
-        false => Some(role),
-    }
-}
-
-/// Whether the walk's own ignore rules leave one source out of the corpus.
+/// the rules are a snapshot as they stood: a rule change has to reach the index
+/// through the very change that reopens the rules, so rules that had gone stale
+/// over their own reload trigger would leave this index following rules the
+/// repository has stopped using. Admitting them costs at most one rebuild that
+/// publishes the index it already had, and the two conventional authority names
+/// are far too few for that to be a storm.
 ///
-/// A build that states no matcher ignores nothing, which is what a repository
-/// with no ignore file already answers and the only reading that admits rather
-/// than discards.
-fn ignores(ignored: &mut Option<IncrementalIgnore>, relative: &str) -> bool {
-    ignored
-        .as_mut()
-        .is_some_and(|rules| rules.matched(relative, false).is_ignore())
-}
-
-/// What one repository path is to the corpus this index admits.
-///
-/// The three questions are the corpus walk's own, asked in the walk's own
-/// order: a manifest is an authority whatever its extension says, an ignore
-/// file is read before the sources beside it, and everything else is a source
-/// only if this build links an inventory for its language. A build without the
-/// Python feature therefore rebuilds nothing when a Python file is written,
-/// which is the same answer its corpus already gives.
-fn role_of(relative: &str) -> Option<ChangeRole> {
+/// The questions are the corpus walk's own, asked in the walk's own order: a
+/// manifest is an authority whatever its extension says, and everything else
+/// is a source only if this build links an inventory for its language. A build
+/// without the Python feature therefore rebuilds nothing when a Python file is
+/// written, which is the same answer its corpus already gives.
+fn admitted(rules: &mut IgnoreRules, relative: &str) -> Option<ChangeRole> {
     let name = relative.rsplit('/').next()?;
     if authority_language(name).is_some() {
         return Some(ChangeRole::Authority);
     }
-    if IGNORE_FILES.contains(&name) {
-        return Some(ChangeRole::Ignore);
+    let language = recognized(Path::new(relative))?;
+    match loose_and_ignored(rules, relative, language) {
+        true => None,
+        false => Some(ChangeRole::Source),
     }
-    recognized(Path::new(relative)).map(|_| ChangeRole::Source)
+}
+
+/// Whether one source is ignored and no project loader could admit it anyway.
+///
+/// The ignore rules decide the loose corpus, not what a compiler sees: a
+/// project loader admits an ignored source its compilation closure reaches, so
+/// a write to one is a write a rebuild reads. Which ignored sources a closure
+/// reaches is not something a path can say. A Rust module may sit anywhere a
+/// `#[path]` names, a declared module may not exist yet, and a Go package takes
+/// every file in its directory. So every ignored source in a language this
+/// build resolves projects for is kept, and only one in a language no project
+/// loader reads is left out — the one a rebuild would leave out exactly as the
+/// rules do. The language is asked first, because it costs no rule read.
+fn loose_and_ignored(rules: &mut IgnoreRules, relative: &str, language: Language) -> bool {
+    !resolves(language) && rules.ignores(Path::new(relative), false)
 }

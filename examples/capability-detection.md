@@ -67,10 +67,10 @@ Beyond Rust, pedant detects capabilities in Python, JavaScript/TypeScript, Go, a
 # Scan a mixed project
 pedant capabilities src/**/*.rs scripts/*.py *.sh
 
-# Gate rules evaluate per language group by default
+# Gate rules evaluate per language and execution context by default
 pedant gate src/**/*.rs scripts/*.py
 
-# Merge all languages for combined gate evaluation
+# Merge languages for combined gate evaluation (contexts stay apart)
 pedant gate --cross-language src/**/*.rs scripts/*.py
 ```
 
@@ -96,7 +96,15 @@ Package manifests are scanned for lifecycle hook capabilities:
 | `Makefile` / `justfile` | Recipe commands |
 | `.go` files | `//go:generate` directives |
 
-Gate rules evaluate per language group by default, preventing cross-language false positives (e.g., a Python script importing `crypto` and a JS file using `fetch` won't combine to trigger `crypto-network`). Use `--cross-language` to merge all findings for combined evaluation.
+Capability-combination rules evaluate per group: one language in one execution context. Each hook finding carries its own context:
+
+- `install_hook` for `package.json` hooks, which also carry the language `java_script`
+- `build_hook` for `setup.py`, `pyproject.toml`, `Makefile`, and `justfile`
+- `generator` for `//go:generate`
+
+A Rust file that reads an environment variable and a Python file that calls `requests` do not combine to trigger `env-access-network`. A Bash script and a `Makefile` recipe are both Bash. But one runs at runtime and one at build time, so they do not combine either.
+
+Use `--cross-language` to merge languages for combined evaluation. Execution contexts stay apart in that mode too: an npm `postinstall` hook never joins the rules that judge a Rust proc macro. With `--semantic`, the gate judges Rust data flows in the Rust runtime group, even when that group holds no capability finding. The MCP server judges each crate the same way, without `--cross-language`.
 
 ## String Literal Analysis
 
@@ -109,7 +117,7 @@ Beyond import scanning, pedant inspects string literals for:
 - **Known key prefixes** — `AGE-SECRET-KEY-1` (age encryption), `xprv` (BIP32 extended private keys), `ed25519:` (NEAR protocol), `0x` + 64 hex chars (Ethereum-style private keys). These produce `crypto` findings.
 - **Credential prefixes** — `AKIA` + 16 chars (AWS access key IDs), `ghp_`/`gho_`/`ghs_`/`ghr_` + 36 chars (GitHub tokens), `sk-`/`sk_live_`/`sk_test_` + 24+ chars (Stripe/OpenAI-style secrets). These produce `crypto` findings.
 
-Evidence for key material longer than 40 characters is truncated (first 16 chars + `…` + last 4 chars) to avoid leaking full secrets in pedant's output.
+Evidence for key material longer than 40 characters is truncated (first 16 characters + `…` + last 4 characters), so pedant's output does not leak a full secret. PEM blocks are key material and are truncated too. Endpoint evidence shows the full string.
 
 ## Gate Rules
 

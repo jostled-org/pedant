@@ -32,13 +32,12 @@ pub enum WatcherError {
     BackendStopped,
     /// A change to a directory, or a path that is gone, could not be handed to
     /// the thread that follows directories, because that thread has stopped.
-    #[error("{path} is not followed: the new-directory thread has stopped")]
-    NewDirectoryUnwatched {
+    #[error("{path} is not followed: the directories thread has stopped")]
+    Unfollowed {
         /// The path whose change stays unfollowed.
         path: Box<str>,
     },
-    /// The thread that watches directories created after startup could not
-    /// start.
-    #[error("failed to start the new-directory thread: {0}")]
+    /// The thread that follows directories could not start.
+    #[error("failed to start the directories thread: {0}")]
     Spawn(#[source] std::io::Error),
 }

@@ -5,7 +5,7 @@ use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
 use std::sync::RwLock;
 
-use notify::event::ModifyKind;
+use notify::event::{ModifyKind, RenameMode};
 use notify::{Event, EventKind};
 
 use super::{BackendSentinel, WatcherError};
@@ -62,7 +62,12 @@ pub(super) fn handle_notification(
 /// a directory an event names is announced as changed, and so is the parent
 /// of any path that was created, removed, or renamed; the thread reads each
 /// one itself. A path that is gone is announced as gone first, so a directory
-/// created again in its place is followed as a new one. Every path is applied
+/// created again in its place is followed as a new one. A directory a removal
+/// or rename names is announced as gone even when a directory stands at its
+/// path again: the one the report is about left, so the one there now is new.
+/// A directory whose link count changed is announced as relinked: on kqueue,
+/// notify then drops the watches at and below it and adds them again, and the
+/// thread reads that part of the tree once they are back. Every path is applied
 /// in delivery order, because skipping a later event can leave the index at an
 /// intermediate state.
 fn handle_fs_event(event: &Event, index: &RwLock<WorkspaceIndex>, sentinel: &BackendSentinel) {
@@ -80,11 +85,14 @@ fn handle_fs_event(event: &Event, index: &RwLock<WorkspaceIndex>, sentinel: &Bac
             return;
         }
     };
+    let report = report_on(event.kind);
     for path in &event.paths {
-        match (path.is_dir(), path.is_file()) {
-            (true, _) => sentinel.announce(path),
-            (false, true) => reindex_changed_file(path, &mut idx),
-            (false, false) => {
+        match (path.is_dir(), path.is_file(), report) {
+            (true, _, Report::Left) => sentinel.vanished(path),
+            (true, _, Report::Relinked) => sentinel.relinked(path),
+            (true, _, Report::Changed) => sentinel.announce(path),
+            (false, true, _) => reindex_changed_file(path, &mut idx),
+            (false, false, _) => {
                 idx.remove_file(path);
                 sentinel.vanished(path);
             }
@@ -92,6 +100,36 @@ fn handle_fs_event(event: &Event, index: &RwLock<WorkspaceIndex>, sentinel: &Bac
         if let Some(parent) = path.parent().filter(|_| entries_change) {
             sentinel.announce(parent);
         }
+    }
+}
+
+/// What an event says about one of its paths.
+#[derive(Debug, Clone, Copy)]
+enum Report {
+    /// What was at the path left it: removed, or renamed away. Whatever is
+    /// there now arrived later.
+    Left,
+    /// The path's link count changed. kqueue reports a directory this way when
+    /// a subdirectory comes or goes.
+    Relinked,
+    /// Anything else.
+    Changed,
+}
+
+/// What an event of `kind` says about its paths.
+///
+/// A rename away is the `From` end that inotify and Windows report. A rename
+/// that names both ends follows a report of each end alone. kqueue names no
+/// end, and its report is taken as a change: on kqueue, a directory that
+/// arrives where another left makes notify watch the parent's tree again, and
+/// the read of that tree finds it.
+fn report_on(kind: EventKind) -> Report {
+    match kind {
+        EventKind::Remove(_) | EventKind::Modify(ModifyKind::Name(RenameMode::From)) => {
+            Report::Left
+        }
+        EventKind::Modify(ModifyKind::Any) => Report::Relinked,
+        _ => Report::Changed,
     }
 }
 

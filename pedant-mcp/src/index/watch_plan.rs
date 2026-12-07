@@ -19,7 +19,8 @@
 //!
 //! A directory watched one level at a time does not cover a subdirectory
 //! created later. The watcher plans each new directory when it appears, with
-//! [`plan_new_directory`].
+//! [`plan_new_directory`], and each new file it finds, with
+//! [`plan_new_files`].
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -79,6 +80,26 @@ pub(super) fn plan_new_directory<'a>(
     plan
 }
 
+/// A watch for each of `files` that a crate in `layouts` gives a role. A file
+/// no crate holds, such as one in `target/`, gets none: a change to it
+/// matters to no result.
+pub(super) fn plan_new_files<'a>(
+    layouts: impl Iterator<Item = &'a CrateLayout>,
+    files: &[PathBuf],
+) -> WatchPlan {
+    let layouts: Vec<&CrateLayout> = layouts.collect();
+    let held: Vec<PathBuf> = files
+        .iter()
+        .filter(|file| layouts.iter().any(|layout| layout.role(file).is_some()))
+        .cloned()
+        .collect();
+    WatchPlan {
+        targets: held.iter().cloned().map(WatchTarget::File).collect(),
+        files: held,
+        unreadable: Vec::new(),
+    }
+}
+
 /// Plan `directory` and watch it whole when nothing below it is excluded.
 fn plan_root(layout: &CrateLayout, directory: &Path, plan: &mut WatchPlan) {
     if plan_directory(layout, directory, plan) {
@@ -92,10 +113,13 @@ fn plan_root(layout: &CrateLayout, directory: &Path, plan: &mut WatchPlan) {
 /// A subtree that does is left for the caller to watch as one tree. One that
 /// does not is watched here: the directory itself, each child subtree that
 /// does belong whole, and each indexed file directly inside it. A directory
-/// that cannot be read is recorded as unreadable and is never whole.
+/// that cannot be read is recorded as unreadable and is never whole. A
+/// directory gone before it is read is planned nothing: the report that it
+/// went drops what the index held there.
 fn plan_directory(layout: &CrateLayout, directory: &Path, plan: &mut WatchPlan) -> bool {
     let (subdirectories, files) = match read_entries(directory) {
         Ok(entries) => entries,
+        Err(error) if error.names_a_vanished_path() => return false,
         Err(error) => {
             plan.unreadable.push(Unreadable {
                 path: directory.to_path_buf(),

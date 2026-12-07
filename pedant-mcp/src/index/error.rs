@@ -1,3 +1,4 @@
+use std::io::ErrorKind;
 use std::path::PathBuf;
 
 use thiserror::Error;
@@ -37,6 +38,20 @@ pub enum IndexError {
         /// Why the analysis failed.
         source: pedant_core::AnalyzeError,
     },
+}
+
+impl IndexError {
+    /// Whether the path the read named, or a directory on the way to it, was
+    /// no longer there. Nothing at such a path is missing from the index, so
+    /// it is gone rather than unreadable.
+    pub fn names_a_vanished_path(&self) -> bool {
+        let kind = match self {
+            Self::Io { source, .. } => Some(source.kind()),
+            Self::Walk { source, .. } => source.io_error().map(std::io::Error::kind),
+            Self::Project { .. } | Self::RustAnalysis { .. } => None,
+        };
+        matches!(kind, Some(ErrorKind::NotFound | ErrorKind::NotADirectory))
+    }
 }
 
 /// A directory, or an entry inside one, that could not be read.

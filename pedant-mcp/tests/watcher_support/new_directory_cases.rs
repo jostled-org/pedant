@@ -15,21 +15,24 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::thread;
+use std::time::Duration;
 
 use notify::WatcherKind;
-use pedant_mcp::index::{WatchTarget, WorkspaceIndex};
+use pedant_mcp::index::{PlanScope, WatchTarget, WorkspaceIndex};
 use pedant_mcp::watcher::registrations;
 use pedant_types::Capability;
 
 use crate::guard::WatcherGuard;
 use crate::live_workspace::{
-    NETWORK_SCRIPT, QUIET_SCRIPT, TOOLS, check, edit_and_wait, key_of, move_out, place_directory,
-    place_file, prove_drain_finished, wait_dropped, wait_indexed,
+    NETWORK_SCRIPT, NOT_UTF8, QUIET_SCRIPT, TOOLS, check, edit_and_wait, key_of, move_out,
+    place_directory, place_file, prove_drain_finished, stage_outside, wait_dropped, wait_indexed,
 };
 use crate::{ADDED_SOURCE, EDITED_SOURCE, WATCH_ESTABLISH, project_fixture};
 
-/// Bytes no reader accepts as text, so the index marks the file degraded.
-const NOT_UTF8: &[u8] = b"\xff\xfe\n";
+/// How long after a new directory is placed a case places a file in it: long
+/// enough for the watcher to read the directory, and shorter than a backend
+/// can take to hold the directory's watch.
+const AFTER_THE_READ: Duration = Duration::from_millis(50);
 
 /// A new directory, the file it arrives with, and that file's first and
 /// edited contents with a capability only the edit carries.
@@ -79,13 +82,16 @@ fn observe_new_directories<W>(guard: &WatcherGuard<W>) -> Result<(), Box<str>> {
     Ok(())
 }
 
-/// Place a script directly in the root, beside the manifest, wait for it, then
-/// edit it.
+/// Place a script directly in the root, beside the manifest, and edit it as
+/// soon as the index holds it.
+///
+/// On kqueue the report names the manifest, so the script's watch is the one
+/// the watcher registers, and the edit is reported only if that watch is held
+/// before the index shows the script.
 fn observe_new_root_file<W>(guard: &WatcherGuard<W>) -> Result<(), Box<str>> {
     thread::sleep(WATCH_ESTABLISH);
     place_file(guard.root(), "gen.py", QUIET_SCRIPT.as_bytes())?;
     wait_indexed(guard, "gen.py", &key_of(guard.root(), "gen.py"))?;
-    prove_drain_finished(guard, (EDITED_SOURCE, Capability::ProcessExec))?;
     edit_and_wait(guard, "gen.py", (NETWORK_SCRIPT, Capability::Network))
 }
 
@@ -102,6 +108,28 @@ fn observe_unreadable_root_file<W>(guard: &WatcherGuard<W>) -> Result<(), Box<st
     })?;
     prove_drain_finished(guard, (EDITED_SOURCE, Capability::ProcessExec))?;
     edit_and_wait(guard, "gen.py", (NETWORK_SCRIPT, Capability::Network))
+}
+
+/// Place `tools`, then, once the watcher has read it and before its watch can
+/// be held, place another script in it.
+///
+/// No backend reports a file created in a directory it does not watch yet, so
+/// the script reaches the index only if the watcher reads `tools` again once
+/// the watch is held.
+fn observe_file_created_while_watched<W>(guard: &WatcherGuard<W>) -> Result<(), Box<str>> {
+    thread::sleep(WATCH_ESTABLISH);
+    place_directory(guard.root(), TOOLS)?;
+    thread::sleep(AFTER_THE_READ);
+    let staging = stage_outside(guard.root())?;
+    let staged = staging.path().join("late.py");
+    fs::write(&staged, NETWORK_SCRIPT)
+        .and_then(|()| fs::rename(&staged, guard.root().join("tools/late.py")))
+        .map_err(|source| Box::<str>::from(format!("failed to place tools/late.py: {source}")))?;
+    wait_indexed(
+        guard,
+        "tools/late.py",
+        &key_of(guard.root(), "tools/late.py"),
+    )
 }
 
 /// Place `tools`, delete it, place it again, then edit its script.
@@ -145,6 +173,8 @@ fn watcher_follows_files_in_directories_created_after_it_started() {
     );
 }
 
+/// The watch comes before the read: an edit made the moment the index holds a
+/// new file is reported.
 #[test]
 fn watcher_follows_a_new_file_beside_entries_it_does_not_watch() {
     check(
@@ -160,6 +190,16 @@ fn watcher_follows_a_new_file_that_could_not_be_read_until_it_is_fixed() {
     check(
         observe_unreadable_root_file,
         "a new file that could not be read must be followed until it is fixed",
+    );
+}
+
+/// A file created in a new directory before the watcher holds its watch is
+/// still indexed.
+#[test]
+fn watcher_indexes_a_file_created_in_a_new_directory_before_its_watch_is_held() {
+    check(
+        observe_file_created_while_watched,
+        "a file created before a new directory's watch is held must be indexed",
     );
 }
 
@@ -187,7 +227,7 @@ fn only_kqueue_gets_a_second_watch_on_a_file_its_directory_covers() {
     let workspace = project_fixture::build_project_workspace();
     fs::write(workspace.path().join("package.json"), "{}\n").unwrap();
     let index = WorkspaceIndex::build(workspace.path(), None).unwrap();
-    let plan = index.watch_plan(None);
+    let plan = index.watch_plan(PlanScope::Workspace);
     let manifest = WatchTarget::File(workspace.path().join("package.json"));
     assert!(
         plan.targets.contains(&manifest),
@@ -222,4 +262,24 @@ fn only_kqueue_gets_a_second_watch_on_a_file_its_directory_covers() {
             "{backend:?}: no path is registered twice: {seen:?}"
         );
     }
+}
+
+/// Files found after the watch began are planned a watch each, but only the
+/// ones a crate gives a role: a change to any other file matters to no result.
+#[test]
+fn new_files_are_planned_a_watch_only_where_a_crate_gives_them_a_role() {
+    let workspace = project_fixture::build_project_workspace();
+    let root = workspace.path();
+    let script = root.join("gen.py");
+    let notes = root.join("notes.txt");
+    let built = root.join("target/gen.py");
+    let index = WorkspaceIndex::build(root, None).unwrap();
+
+    let found = [script.clone(), notes, built];
+    let plan = index.watch_plan(PlanScope::NewFiles(&found));
+    assert_eq!(
+        (plan.targets, plan.files),
+        (vec![WatchTarget::File(script.clone())], vec![script]),
+        "only the script has a role: notes have no language, and target/ is no crate's"
+    );
 }

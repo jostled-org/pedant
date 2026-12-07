@@ -32,15 +32,20 @@ pub struct BackendHealth {
 pub enum Announcement {
     /// The entries of this directory may have changed.
     Changed(PathBuf),
-    /// This path is gone, and with it every watch held at or below it.
+    /// What was at this path left it, and with it every watch held at or
+    /// below it. Something else can be there now.
     Gone(PathBuf),
+    /// A subdirectory of this directory came or went. On kqueue, notify then
+    /// drops the watches at and below the directory and adds them again, and a
+    /// change there before they are back is never reported.
+    Rewatched(PathBuf),
 }
 
 impl Announcement {
     /// The path the announcement is about.
     fn path(&self) -> &Path {
         match self {
-            Self::Changed(path) | Self::Gone(path) => path,
+            Self::Changed(path) | Self::Gone(path) | Self::Rewatched(path) => path,
         }
     }
 }
@@ -81,15 +86,21 @@ impl BackendSentinel {
         self.send(Announcement::Changed(directory.to_path_buf()));
     }
 
-    /// Tell the thread that follows directories that `path` is gone.
+    /// Tell the thread that follows directories that what was at `path` left.
     pub fn vanished(&self, path: &Path) {
         self.send(Announcement::Gone(path.to_path_buf()));
+    }
+
+    /// Tell the thread that follows directories that a subdirectory of
+    /// `directory` came or went.
+    pub fn relinked(&self, directory: &Path) {
+        self.send(Announcement::Rewatched(directory.to_path_buf()));
     }
 
     /// Send one announcement, warning when the thread has stopped.
     fn send(&self, announcement: Announcement) {
         if let Err(refused) = self.directories.send(announcement) {
-            report_watcher_error(&WatcherError::NewDirectoryUnwatched {
+            report_watcher_error(&WatcherError::Unfollowed {
                 path: refused.0.path().to_string_lossy().into(),
             });
         }

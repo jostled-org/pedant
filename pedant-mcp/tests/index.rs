@@ -21,6 +21,10 @@ mod committed_fixture;
 #[path = "fixture_support/writable_fixture.rs"]
 mod writable_fixture;
 
+/// How the cases read a file again. Same `#[path]` reason.
+#[path = "index_support/reindex_support.rs"]
+mod reindex_support;
+
 /// Incremental reindex behavior. Same `#[path]` reason.
 #[path = "index_support/reindex_cases.rs"]
 mod reindex_cases;

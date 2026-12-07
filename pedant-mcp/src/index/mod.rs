@@ -4,6 +4,7 @@ mod crate_index;
 mod error;
 mod layout;
 mod lock;
+mod reindex;
 mod watch_plan;
 mod workspace;
 mod workspace_index;

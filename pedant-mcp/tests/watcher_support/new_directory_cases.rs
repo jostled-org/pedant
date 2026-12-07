@@ -283,3 +283,44 @@ fn new_files_are_planned_a_watch_only_where_a_crate_gives_them_a_role() {
         "only the script has a role: notes have no language, and target/ is no crate's"
     );
 }
+
+/// A workspace root no crate holds is watched one level at a time, so a
+/// member that comes back is reported; its members are watched as before.
+#[test]
+fn a_workspace_root_no_crate_holds_is_watched_one_level_at_a_time() {
+    let workspace = crate::writable_fixture::copy_fixture_to_temp("multi_crate");
+    let root = workspace.path().to_path_buf();
+    let index = WorkspaceIndex::build(&root, None).unwrap();
+
+    let plan = index.watch_plan(PlanScope::Workspace);
+    let root_watches: Vec<&WatchTarget> = plan
+        .targets
+        .iter()
+        .filter(|target| matches!(target, WatchTarget::Tree(path) | WatchTarget::Directory(path) if *path == root))
+        .collect();
+    assert_eq!(
+        root_watches,
+        vec![&WatchTarget::Directory(root.clone())],
+        "the root is watched once, one level at a time: {:?}",
+        plan.targets
+    );
+    assert!(
+        plan.targets
+            .contains(&WatchTarget::Tree(root.join("lib-c"))),
+        "and each member as before: {:?}",
+        plan.targets
+    );
+    let outside: Vec<&WatchTarget> = plan
+        .targets
+        .iter()
+        .filter(|target| {
+            let (WatchTarget::Tree(path) | WatchTarget::Directory(path) | WatchTarget::File(path)) =
+                target;
+            !path.starts_with(&root)
+        })
+        .collect();
+    assert!(
+        outside.is_empty(),
+        "nothing above the workspace root is watched: {outside:?}"
+    );
+}

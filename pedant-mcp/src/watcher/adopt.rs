@@ -37,7 +37,7 @@ use std::sync::{Arc, Mutex, RwLock, Weak};
 use notify::{RecommendedWatcher, Watcher, WatcherKind};
 use walkdir::WalkDir;
 
-use super::events::{contain_panic, reindex_changed_file, report_watcher_error};
+use super::events::{contain_panic, reindex_changed_files, report_watcher_error};
 use super::handle::{register, registrations};
 use super::{Announcement, WatcherError};
 use crate::index::{
@@ -106,8 +106,8 @@ impl Adopter {
     ///
     /// A change before the watches were back was never reported, and is read
     /// here. A change after them is reported. Each directory is reconciled, so
-    /// a subdirectory that came is adopted, and each file is read again, or
-    /// dropped if it went.
+    /// a subdirectory that came is adopted, and the files are read again in
+    /// one pass, which drops each one that went.
     fn resync(&mut self, directory: &Path) {
         let directories = self.followed_at_or_below(directory);
         let files = match read_index(&self.index) {
@@ -121,19 +121,17 @@ impl Adopter {
         for followed in &directories {
             self.reconcile(followed);
         }
-        change_index(&self.index, |idx| {
-            for file in &files {
-                refresh(file, idx);
-            }
-        });
+        let files: Vec<PathBuf> = files.into_iter().filter(|file| !file.is_dir()).collect();
+        change_index(&self.index, |idx| reindex_changed_files(&files, idx));
     }
 
     /// Wait until the backend has finished the drain in progress and added
     /// its watches again.
     ///
-    /// notify's thread serves a command only once that is done, and an unwatch
-    /// of a path it cannot hold is a command that changes nothing: no path
-    /// holds a NUL byte, so notify refuses it, and the refusal is the answer.
+    /// notify's thread serves a command only once that is done. An unwatch of
+    /// a path that holds no watch changes nothing, and notify answers it with
+    /// "watch not found". No watch can be held at a path with a NUL byte, so
+    /// that answer is certain, and it comes once the re-adds are done.
     fn await_backend(&self, directory: &Path) {
         let unheld = directory.join("\0");
         with_backend(&self.backend, |backend| drop(backend.unwatch(&unheld)));
@@ -248,11 +246,7 @@ impl Adopter {
             return;
         }
         self.register_plan(&plan.targets);
-        change_index(&self.index, |idx| {
-            for file in &plan.files {
-                reindex_changed_file(file, idx);
-            }
-        });
+        change_index(&self.index, |idx| reindex_changed_files(&plan.files, idx));
     }
 
     /// Register the targets the backend needs and does not hold yet.
@@ -371,18 +365,6 @@ fn indexed_at_or_below(index: &WorkspaceIndex, directory: &Path) -> BTreeSet<Pat
         .collect()
 }
 
-/// Read `file` again, or drop it if it went. A directory there now is left to
-/// the reconcile that reads it.
-fn refresh(file: &Path, index: &mut WorkspaceIndex) {
-    match fs::metadata(file) {
-        Ok(metadata) if metadata.is_dir() => {}
-        Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
-            index.remove_file(file);
-        }
-        Ok(_) | Err(_) => reindex_changed_file(file, index),
-    }
-}
-
 /// Apply `change` to the index, or report why it could not be held.
 fn change_index(index: &RwLock<WorkspaceIndex>, change: impl FnOnce(&mut WorkspaceIndex)) {
     match write_index(index) {
@@ -402,8 +384,6 @@ fn index_plan(index: &RwLock<WorkspaceIndex>, directory: &Path, plan: &WatchPlan
         for unreadable in &plan.unreadable {
             idx.mark_file_degraded(&unreadable.path, &unreadable.error);
         }
-        for file in &plan.files {
-            reindex_changed_file(file, idx);
-        }
+        reindex_changed_files(&plan.files, idx);
     });
 }

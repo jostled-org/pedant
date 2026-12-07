@@ -21,6 +21,9 @@ pub(crate) const QUIET_SCRIPT: &str = "print('quiet')\n";
 pub(crate) const NETWORK_SCRIPT: &str =
     "import socket\nsocket.create_connection((\"127.0.0.1\", 0))\n";
 
+/// Bytes no reader accepts as text, so the index marks the file degraded.
+pub(crate) const NOT_UTF8: &[u8] = b"\xff\xfe\n";
+
 /// The directory the cases on deletion and moving place in the root, and the
 /// script it arrives with.
 pub(crate) const TOOLS: (&str, &str, &str) = ("tools", "gen.py", QUIET_SCRIPT);

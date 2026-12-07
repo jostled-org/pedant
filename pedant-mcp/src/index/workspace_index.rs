@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::io::Write;
 use std::ops::Bound;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use pedant_core::gate::GateVerdict;
 use pedant_core::project::{CargoMetadata, FileShape, ProjectContext, check_project};
@@ -232,14 +232,15 @@ impl WorkspaceIndex {
     /// The registrations a watcher needs to see every change to an indexed
     /// file. See [`WatchTarget`](super::WatchTarget) for what each one covers.
     ///
-    /// With `None`, the plan covers every crate. With a directory created
-    /// after the watch began, it covers that directory alone, planned for the
-    /// crate whose own directory it is.
-    pub fn watch_plan(&self, new_directory: Option<&Path>) -> WatchPlan {
+    /// The plan covers what `scope` names: see [`PlanScope`].
+    pub fn watch_plan(&self, scope: PlanScope<'_>) -> WatchPlan {
         let layouts = self.crates.values().map(|crate_index| &crate_index.layout);
-        match new_directory {
-            None => watch_plan::plan(layouts),
-            Some(directory) => watch_plan::plan_new_directory(layouts, directory),
+        match scope {
+            PlanScope::Workspace => watch_plan::plan(layouts),
+            PlanScope::NewDirectory(directory) => {
+                watch_plan::plan_new_directory(layouts, directory)
+            }
+            PlanScope::NewFiles(files) => watch_plan::plan_new_files(layouts, files),
         }
     }
 }
@@ -276,6 +277,19 @@ pub(super) fn rebuild(index: &mut WorkspaceIndex) -> Result<(), IndexError> {
     let semantic = load_semantic_for_reindex(index.semantic_root.as_deref());
     *index = WorkspaceIndex::build(&index.workspace_root, semantic)?;
     Ok(())
+}
+
+/// What a [`WatchPlan`] covers.
+#[derive(Clone, Copy, Debug)]
+pub enum PlanScope<'a> {
+    /// Every crate: the registrations a watch begins with.
+    Workspace,
+    /// One directory created after the watch began, planned for the crate
+    /// whose own directory it is.
+    NewDirectory(&'a Path),
+    /// Files found after the watch began, in directories already watched: a
+    /// watch for each one a crate gives a role.
+    NewFiles(&'a [PathBuf]),
 }
 
 /// Run the whole-workspace structural checks over the indexed Rust files.

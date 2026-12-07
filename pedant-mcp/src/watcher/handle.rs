@@ -10,7 +10,7 @@ use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher, WatcherKind};
 use super::adopt::Adopter;
 use super::events::{contain_panic, handle_notification, report_watcher_error};
 use super::{BackendHealth, BackendSentinel, WatcherError};
-use crate::index::{WatchTarget, WorkspaceIndex, read_index, write_index};
+use crate::index::{PlanScope, WatchTarget, WorkspaceIndex, read_index, write_index};
 
 /// A running watcher over the shared index. Dropping it stops watching.
 pub struct IndexWatcher {
@@ -51,7 +51,7 @@ impl CallbackState {
 pub fn start_watcher(index: &Arc<RwLock<WorkspaceIndex>>) -> Result<IndexWatcher, WatcherError> {
     let plan = read_index(index)
         .map_err(WatcherError::Index)?
-        .watch_plan(None);
+        .watch_plan(PlanScope::Workspace);
     {
         let mut idx = write_index(index).map_err(WatcherError::Index)?;
         for unreadable in &plan.unreadable {

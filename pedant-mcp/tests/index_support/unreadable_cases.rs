@@ -14,7 +14,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use pedant_mcp::index::WorkspaceIndex;
+use pedant_mcp::index::{PlanScope, WorkspaceIndex};
 
 use crate::writable_fixture::copy_fixture_to_temp;
 
@@ -83,7 +83,7 @@ fn an_unreadable_directory_is_degraded_and_the_rest_is_served() {
         "the unreadable directory is degraded, with the walk's error: {degraded:?}"
     );
 
-    let plan = index.watch_plan(None);
+    let plan = index.watch_plan(PlanScope::Workspace);
     assert!(
         !plan.unreadable.is_empty()
             && plan
@@ -96,5 +96,22 @@ fn an_unreadable_directory_is_degraded_and_the_rest_is_served() {
     assert!(
         !plan.targets.is_empty(),
         "and still plans every other directory"
+    );
+}
+
+/// A directory that is gone by the time it is planned is not unreadable:
+/// nothing in it is missing from the index, and a mark on it would outlive the
+/// report that it went.
+#[test]
+fn a_directory_gone_before_it_is_planned_is_not_unreadable() {
+    let tmp = copy_fixture_to_temp("multi_crate");
+    let index = WorkspaceIndex::build(tmp.path(), None).expect("the fixture indexes");
+    let gone = tmp.path().join("lib-a/scripts/gone");
+
+    let plan = index.watch_plan(PlanScope::NewDirectory(&gone));
+    assert!(
+        plan.unreadable.is_empty() && plan.targets.is_empty() && plan.files.is_empty(),
+        "a gone directory is planned nothing: {:?}",
+        (plan.unreadable, plan.targets, plan.files)
     );
 }

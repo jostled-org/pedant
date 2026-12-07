@@ -68,6 +68,11 @@ mod degraded_mark_cases;
 #[path = "watcher_support/live_workspace.rs"]
 mod live_workspace;
 
+/// Changes kqueue leaves unreported, and reports out of order. Same `#[path]`
+/// reason as [`guard`].
+#[path = "watcher_support/rewatch_cases.rs"]
+mod rewatch_cases;
+
 use guard::WatcherGuard;
 use writable_fixture::copy_fixture_to_temp;
 

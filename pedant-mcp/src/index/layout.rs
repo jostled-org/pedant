@@ -136,6 +136,8 @@ pub(super) fn is_excluded_directory(directory: &Path) -> bool {
 ///
 /// An unreadable entry does not stop the walk: the files it could reach are
 /// still returned, so one locked directory costs its own contents and no more.
+/// An entry gone before the walk read it is not unreadable: nothing in it is
+/// missing.
 pub(super) fn package_files(directory: &Path) -> (Box<[PathBuf]>, Box<[Unreadable]>) {
     let mut files = Vec::new();
     let mut unreadable = Vec::new();
@@ -149,6 +151,7 @@ pub(super) fn package_files(directory: &Path) -> (Box<[PathBuf]>, Box<[Unreadabl
             Err(source) => unreadable.push(walk_failure(directory, source)),
         }
     }
+    unreadable.retain(|failure| !failure.error.names_a_vanished_path());
     (files.into_boxed_slice(), unreadable.into_boxed_slice())
 }
 

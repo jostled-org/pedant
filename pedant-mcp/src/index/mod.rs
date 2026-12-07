@@ -13,4 +13,4 @@ pub use lock::{read_index, write_index};
 pub(crate) use watch_plan::read_entries;
 pub use watch_plan::{WatchPlan, WatchTarget};
 pub use workspace::discover_workspace_root;
-pub use workspace_index::WorkspaceIndex;
+pub use workspace_index::{PlanScope, WorkspaceIndex};

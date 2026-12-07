@@ -34,11 +34,11 @@ mod javascript_cases;
 #[path = "capability_support/javascript_structured_cases.rs"]
 mod javascript_structured_cases;
 
-/// What the Go scanner reports, at the regex tier.
 /// Svelte components: every region at its component position.
 #[path = "capability_support/component_cases.rs"]
 mod component_cases;
 
+/// What the Go scanner reports, at the regex tier.
 #[path = "capability_support/go_cases.rs"]
 mod go_cases;
 

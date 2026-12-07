@@ -119,7 +119,9 @@ readonly PRODUCT_EDGES=(
 # What no profile may reach, whatever it selected.
 #
 # The judgment surface and the semantic tier are `pedant-core` features one
-# forwarding entry away. rust-analyzer is a whole toolchain behind the second of
+# forwarding entry away. `script-ir` is the script half of the judgment
+# surface's facts: it links the Svelte grammar, which no snippet feature
+# selects, and exists only for `script-checks`. rust-analyzer is a whole toolchain behind the second of
 # them, and `line-index` is the package that arrives with it, so both spellings
 # are refused. The HTTP clients are named because a navigation product that
 # grew one would still pass every feature claim above it.
@@ -161,6 +163,7 @@ readonly UNIVERSAL_FORBIDS=(
     absent:tempfile
     no-feature:pedant-core/checks
     no-feature:pedant-core/semantic
+    no-feature:pedant-core/script-ir
     no-feature:pedant-core/resolution-test-support
     no-feature:pedant-core/ecmascript-resolution
     no-feature:pedant-graph/ecmascript
@@ -410,7 +413,7 @@ readonly INSTALLED=(
 )
 
 profile_args snippet-default
-code_intelligence_no_other_grammar absent: "${CODE_INTELLIGENCE_GRAMMARS[@]}"
+code_intelligence_no_other_grammar absent: "${SNIPPET_GRAMMARS[@]}"
 check_tree_closure "code-intelligence snippet-default" \
     "${ROOT[@]}" ${CODE_INTELLIGENCE_ARGS[@]+"${CODE_INTELLIGENCE_ARGS[@]}"} -- \
     "${GRAPH_MEMBERS[@]}" \
@@ -422,7 +425,7 @@ check_tree_closure "code-intelligence snippet-default" \
     "${UNIVERSAL_FORBIDS[@]}"
 
 profile_args snippet-all-features
-code_intelligence_no_other_grammar absent: "${CODE_INTELLIGENCE_GRAMMARS[@]}"
+code_intelligence_no_other_grammar absent: "${SNIPPET_GRAMMARS[@]}"
 check_tree_closure "code-intelligence snippet-all-features" \
     "${ROOT[@]}" ${CODE_INTELLIGENCE_ARGS[@]+"${CODE_INTELLIGENCE_ARGS[@]}"} -- \
     "${GRAPH_MEMBERS[@]}" \

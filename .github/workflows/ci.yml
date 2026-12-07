@@ -210,7 +210,7 @@ jobs:
       # feature, so all of them execute under the default-feature `cargo test`
       # above and none under one grammar alone. This run links JavaScript and
       # leaves TypeScript, Python, Go, and Bash out — the configuration where
-      # `javascript.rs::ts_grammar_enabled` must answer false for a `.ts` file
+      # `javascript/scan.rs::grammar_enabled` must answer false for a `.ts` file
       # while the tree-sitter path is live for a `.js` one.
       - run: cargo test -p pedant-lang --no-default-features --features ts-javascript
       # Deliberately unify the dependency's TypeScript grammar without enabling

@@ -77,6 +77,8 @@ pub fn detect_language(path: &Path, source: &str) -> Option<Language> {
 }
 
 /// The language `classification` names, or the one a leading shebang names.
+/// A Svelte component has neither: its regions state their own, and a
+/// shebang cannot make the file a script.
 ///
 /// The one tail both [`detect_language`] and [`crate::syntax_language`] read,
 /// so capability routing and syntax dispatch cannot disagree about when a
@@ -85,9 +87,12 @@ pub(crate) fn language_or_shebang(
     classification: FileClassification,
     source: &str,
 ) -> Option<Language> {
-    classification
-        .language()
-        .or_else(|| detect_from_shebang(source))
+    match classification {
+        FileClassification::Component => None,
+        classification => classification
+            .language()
+            .or_else(|| detect_from_shebang(source)),
+    }
 }
 
 /// The language a leading shebang names, for a path no extension claimed.

@@ -184,6 +184,20 @@ CODE_INTELLIGENCE_GRAMMARS=(
 )
 CODE_INTELLIGENCE_GRAMMAR_RUNTIME="tree-sitter"
 
+# The grammars a `pedant-snippet` feature can select: every grammar above but
+# the Svelte one, which only `pedant-core/script-ir` links. The widest rows
+# state these as what they link, so the Svelte grammar is in their forbids.
+#
+# Read by the callers that source this file.
+# shellcheck disable=SC2034
+SNIPPET_GRAMMARS=(
+    tree-sitter-python
+    tree-sitter-javascript
+    tree-sitter-typescript
+    tree-sitter-go
+    tree-sitter-bash
+)
+
 # Every grammar one row does not link, in `CODE_INTELLIGENCE_NO_OTHER_GRAMMAR`.
 #
 # Usage: code_intelligence_no_other_grammar <prefix> [linked grammar ...]
@@ -193,7 +207,8 @@ CODE_INTELLIGENCE_GRAMMAR_RUNTIME="tree-sitter"
 #
 # The runtime joins the complement when the row links no grammar at all, because
 # a build that dispatches to no parser must not carry the parser library either.
-# A row that links every grammar leaves the array empty.
+# A row that linked every grammar would leave the array empty; none does, since
+# no snippet feature selects the Svelte grammar.
 #
 # The prefix is the caller's vocabulary and nothing else. The closure speaks in
 # specifications and wants `absent:tree-sitter-go`; the matrix reads an artifact

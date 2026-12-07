@@ -204,6 +204,11 @@ mod syntax_language {
         assert_eq!(classify_path(path).language(), None);
         assert_eq!(detect_language(path, source), None);
         assert_eq!(pedant_syntax::syntax_language(path, source), None);
+        // A shebang names no language for a component either: capability
+        // routing and syntax dispatch read the same rule.
+        let shebang = "#!/bin/bash\n<p>x</p>\n";
+        assert_eq!(detect_language(path, shebang), None);
+        assert_eq!(pedant_syntax::syntax_language(path, shebang), None);
     }
 
     #[test]

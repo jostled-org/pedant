@@ -86,8 +86,9 @@ readonly GO_PREDICATE='(^|::)go_[a-z_0-9]+: test$'
 # answer for nothing.
 readonly ANY_PREDICATE='^\S+: test$'
 
-# Deny a missing doc on every Go-enabled documentation build.
-readonly DOC_FLAGS="-D missing_docs"
+# Deny a missing doc and every other rustdoc warning, a broken link included,
+# on every Go-enabled documentation build, as CI's own doc steps do.
+readonly DOC_FLAGS="-D missing_docs -D warnings"
 
 # The tag this matrix prefixes its command lines with.
 #

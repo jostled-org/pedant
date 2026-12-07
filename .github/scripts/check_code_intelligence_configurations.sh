@@ -172,14 +172,15 @@ COMPILE_PROFILES=""
 IDENTITY_PROFILES=""
 LIVENESS_PROFILES=""
 
-# Deny a missing doc, and a link that does not resolve, on the documentation
-# rows nothing else reaches.
+# Deny a missing doc and every rustdoc warning, a link that does not resolve
+# included, on the documentation rows nothing else reaches, as CI's own doc
+# steps do.
 #
-# The second is a profile claim rather than a style one. An intra-doc link to a
+# The broken link is a profile claim rather than a style one. An intra-doc link to a
 # conditional item resolves in the build that selects it and silently does not
 # in the build that does not, so a page documenting a reduced profile would ship
 # describing a method that profile cannot call.
-readonly DOC_FLAGS="-D missing_docs -D rustdoc::broken_intra_doc_links"
+readonly DOC_FLAGS="-D missing_docs -D warnings"
 
 # The package names one artifact stream reports, one per line.
 #
@@ -391,12 +392,12 @@ check_profile snippet-combined \
 check_profile snippet-default \
     "pedant-snippet pedant-core pedant-graph syn tree-sitter tree-sitter-go tree-sitter-python tree-sitter-javascript tree-sitter-typescript tree-sitter-bash" \
     "${GRAPH_MEMBERS}" \
-    ""
+    "$(grammar_complement "${SNIPPET_GRAMMARS[@]}")"
 
 check_profile snippet-all-features \
     "pedant-snippet pedant-core pedant-graph syn tree-sitter tree-sitter-go tree-sitter-python tree-sitter-javascript tree-sitter-typescript tree-sitter-bash" \
     "${GRAPH_MEMBERS}" \
-    ""
+    "$(grammar_complement "${SNIPPET_GRAMMARS[@]}")"
 
 code_intelligence_assert_every_profile_ran \
     "${COMPILE_PROFILES}" "the code-intelligence compile matrix"

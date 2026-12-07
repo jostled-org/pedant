@@ -93,8 +93,8 @@ pub enum ExpressionSite {
 pub struct Region {
     /// What the region is to the component.
     pub role: RegionRole,
-    /// The language its code is: a script's `lang`, or the instance script's
-    /// for markup.
+    /// The language its code is: a script's `lang`, or
+    /// [`Component::markup`] for markup.
     pub language: Language,
     /// The bytes of the component the region names.
     pub span: Range<usize>,

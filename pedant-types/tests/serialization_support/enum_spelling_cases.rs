@@ -246,7 +246,7 @@ where
 }
 
 /// Every capability, so a new variant that skips a round trip is visible here.
-const ALL_CAPABILITIES: [Capability; 10] = [
+const ALL_CAPABILITIES: [Capability; 11] = [
     Capability::Network,
     Capability::FileRead,
     Capability::FileWrite,
@@ -257,6 +257,7 @@ const ALL_CAPABILITIES: [Capability; 10] = [
     Capability::Crypto,
     Capability::SystemTime,
     Capability::ProcMacro,
+    Capability::DynamicCode,
 ];
 
 #[test]
@@ -275,6 +276,22 @@ fn capability_serializes_to_snake_case() {
 
     let json = serde_json::to_string(&Capability::ProcMacro).unwrap();
     assert_eq!(json, "\"proc_macro\"");
+
+    let json = serde_json::to_string(&Capability::DynamicCode).unwrap();
+    assert_eq!(json, "\"dynamic_code\"");
+}
+
+/// A new capability is appended, so a profile sorted before it existed keeps
+/// its order, and the new token sorts after every older one.
+#[test]
+fn capability_order_is_declaration_order_with_dynamic_code_last() {
+    let mut sorted = ALL_CAPABILITIES;
+    sorted.sort();
+    assert_eq!(sorted, ALL_CAPABILITIES);
+    assert_eq!(
+        "dynamic_code".parse::<Capability>().ok(),
+        Some(Capability::DynamicCode)
+    );
 }
 
 #[test]

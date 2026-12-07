@@ -10,6 +10,7 @@
 mod analyze;
 mod attribution;
 mod bash;
+mod component;
 mod go;
 mod javascript;
 mod manifest;
@@ -17,6 +18,7 @@ mod python;
 mod string_analysis;
 
 pub use analyze::{analyze_file, analyze_manifest};
+pub use component::analyze_component;
 // Classification moved to `pedant-syntax`, which needs the same path and
 // shebang rules for syntax dispatch. Re-exported rather than relocated in every
 // caller, so `pedant`, `pedant-mcp`, and downstream consumers import no new

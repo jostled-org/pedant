@@ -8,12 +8,15 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/jostled-org/pedant"
 
 [features]
-default = ["ts-python", "ts-javascript", "ts-typescript", "ts-go", "ts-bash"]
+default = ["ts-python", "ts-javascript", "ts-typescript", "ts-go", "ts-bash", "ts-svelte"]
 ts-python = ["pedant-syntax/ts-python"]
 ts-javascript = ["pedant-syntax/ts-javascript"]
 ts-typescript = ["pedant-syntax/ts-typescript"]
 ts-go = ["pedant-syntax/ts-go"]
 ts-bash = ["pedant-syntax/ts-bash"]
+# A component's regions are JavaScript and TypeScript, so reading one turns
+# on this crate's own tree tier for both.
+ts-svelte = ["pedant-syntax/ts-svelte", "ts-javascript", "ts-typescript"]
 
 [dependencies]
 pedant-syntax = { version = "0.7.2", path = "../pedant-syntax", default-features = false }

@@ -150,6 +150,15 @@ pub(super) const CAPABILITY_RULES: &[CapabilityRule] = &[
         rationale: "Embedded key material with network access — verify intent",
         predicate: |s| s.has_capability(Capability::Network) && s.has_key_material(),
     },
+    CapabilityRule {
+        name: "network-dynamic-code",
+        default_severity: GateSeverity::Warn,
+        description: "Code built at runtime with network access",
+        rationale: "Evaluating code built at runtime beside network access — review for download-and-evaluate",
+        predicate: |s| {
+            s.has_capability(Capability::Network) && s.has_capability(Capability::DynamicCode)
+        },
+    },
     // --- Flow-aware rules ---
     CapabilityRule {
         name: "env-to-network",

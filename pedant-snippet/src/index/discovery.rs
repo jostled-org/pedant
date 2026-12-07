@@ -210,7 +210,11 @@ pub(crate) fn recognized(path: &Path) -> Option<Language> {
         FileClassification::Source(language) | FileClassification::SourceAndManifest(language) => {
             language
         }
-        FileClassification::Manifest | FileClassification::Unsupported => return None,
+        // A component's code is markup around script regions, which the
+        // navigation index does not read.
+        FileClassification::Manifest
+        | FileClassification::Unsupported
+        | FileClassification::Component => return None,
     };
     profile::reads(language).then_some(language)
 }

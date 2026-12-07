@@ -1,0 +1,314 @@
+//! The one walk over a component's Svelte tree.
+
+use std::ops::Range;
+
+use pedant_types::Language;
+
+use super::error::ComponentError;
+use super::model::{Component, ExpressionSite, Region, RegionRole, TemplateText};
+use super::position::LineStarts;
+use super::split::{await_parts, each_parts, trimmed};
+use crate::tree_sitter::{Node, first_error, node_text, parse_component, walk_descendants};
+
+/// Parse `source` as a Svelte component and state its regions, directives,
+/// and elements.
+///
+/// A tree the grammar had to recover is refused with the position of its first
+/// error, so no region holds code the parser guessed at.
+pub fn component(source: &str) -> Result<Component, ComponentError> {
+    let tree = parse_component(source).ok_or(ComponentError::NoTree)?;
+    let root = tree.root_node();
+    if let Some(error) = first_error(root) {
+        let start = error.start_position();
+        return Err(ComponentError::Syntax {
+            line: start.row + 1,
+            column: start.column + 1,
+        });
+    }
+    let mut walk = Walk::new(Text::new(source));
+    walk_descendants(root, |node| walk.visit(node));
+    Ok(walk.finish())
+}
+
+/// A region found before the markup's language is known.
+struct Pending {
+    role: RegionRole,
+    span: Range<usize>,
+    /// A script's own language; `None` for markup, which follows the
+    /// instance script.
+    language: Option<Language>,
+}
+
+/// The component's text, read by node.
+struct Text<'source> {
+    source: &'source str,
+    lines: LineStarts,
+}
+
+impl<'source> Text<'source> {
+    fn new(source: &'source str) -> Self {
+        Self {
+            source,
+            lines: LineStarts::new(source),
+        }
+    }
+
+    fn of(&self, node: Node<'_>) -> &'source str {
+        node_text(node, self.source.as_bytes())
+    }
+
+    /// `node`'s text, where it starts.
+    fn at(&self, node: Node<'_>) -> TemplateText {
+        TemplateText {
+            text: self.of(node).into(),
+            position: self.lines.position(node.start_byte()),
+        }
+    }
+
+    fn attribute_name(&self, attribute: Node<'_>) -> &'source str {
+        named_children(attribute, "attribute_name")
+            .into_iter()
+            .next()
+            .map_or("", |name| self.of(name))
+    }
+
+    /// An attribute's literal value, quoted or not; empty when it has none.
+    fn attribute_value(&self, attribute: Node<'_>) -> &'source str {
+        let quoted = named_children(attribute, "quoted_attribute_value")
+            .into_iter()
+            .flat_map(|quoted| named_children(quoted, "attribute_value"));
+        named_children(attribute, "attribute_value")
+            .into_iter()
+            .chain(quoted)
+            .next()
+            .map_or("", |value| self.of(value))
+    }
+}
+
+struct Walk<'source> {
+    text: Text<'source>,
+    pending: Vec<Pending>,
+    directives: Vec<TemplateText>,
+    elements: Vec<TemplateText>,
+    values: Vec<TemplateText>,
+    instance: Option<Language>,
+    module: Option<Language>,
+}
+
+impl<'source> Walk<'source> {
+    fn new(text: Text<'source>) -> Self {
+        Self {
+            text,
+            pending: Vec::new(),
+            directives: Vec::new(),
+            elements: Vec::new(),
+            values: Vec::new(),
+            instance: None,
+            module: None,
+        }
+    }
+
+    fn visit(&mut self, node: Node<'_>) {
+        match node.kind() {
+            "script_element" => self.script(node),
+            "svelte_raw_text" => self.raw_text(node),
+            "attribute" => self.directive(node),
+            "element" => self.element(node),
+            "attribute_value" => self.values.push(self.text.at(node)),
+            _ => {}
+        }
+    }
+
+    fn push(&mut self, role: RegionRole, span: Range<usize>) {
+        self.pending.push(Pending {
+            role,
+            span,
+            language: None,
+        });
+    }
+
+    /// A `<script>`: its language and context from its attributes, and its
+    /// body as a region when it has one.
+    fn script(&mut self, element: Node<'_>) {
+        let attributes = named_children(element, "start_tag")
+            .into_iter()
+            .flat_map(|tag| named_children(tag, "attribute"))
+            .map(|attribute| {
+                (
+                    self.text.attribute_name(attribute),
+                    self.text.attribute_value(attribute),
+                )
+            })
+            .collect::<Vec<_>>();
+        let module = attributes
+            .iter()
+            .any(|(name, value)| *name == "module" || (*name == "context" && *value == "module"));
+        let typed = attributes
+            .iter()
+            .any(|(name, value)| *name == "lang" && matches!(*value, "ts" | "typescript"));
+        let language = match typed {
+            true => Language::TypeScript,
+            false => Language::JavaScript,
+        };
+        let (role, slot) = match module {
+            true => (RegionRole::ModuleScript, &mut self.module),
+            false => (RegionRole::InstanceScript, &mut self.instance),
+        };
+        *slot = Some(language);
+        let body = named_children(element, "raw_text").into_iter().next();
+        self.pending.extend(body.map(|body| Pending {
+            role,
+            span: body.byte_range(),
+            language: Some(language),
+        }));
+    }
+
+    /// One piece of markup raw text, as the region or regions its parent
+    /// makes it.
+    fn raw_text(&mut self, node: Node<'_>) {
+        let Some(parent) = node.parent() else {
+            return;
+        };
+        let span = trimmed(self.text.source, node.byte_range());
+        let role = match parent.kind() {
+            "await_start" => return self.await_regions(span),
+            "each_start" => return self.each_regions(parent, node, span),
+            "attribute_name" => return self.spread_or_shorthand(span),
+            _ => self.single_role(parent),
+        };
+        if let Some(role) = role {
+            self.push(role, span);
+        }
+    }
+
+    fn single_role(&self, parent: Node<'_>) -> Option<RegionRole> {
+        let site = match parent.kind() {
+            "expression" => self.expression_site(parent),
+            "if_start" | "else_if_start" => ExpressionSite::Condition,
+            "key_start" => ExpressionSite::Key,
+            "html_tag" => ExpressionSite::Html,
+            "render_tag" => ExpressionSite::Render,
+            "debug_tag" => ExpressionSite::Debug,
+            "then_start" | "catch_start" => return Some(RegionRole::Binding),
+            "snippet_start" => return Some(RegionRole::Parameters),
+            "const_tag" => return Some(RegionRole::Declaration),
+            _ => return None,
+        };
+        Some(RegionRole::Expression(site))
+    }
+
+    /// Text, or the value of the attribute the expression sits in.
+    fn expression_site(&self, expression: Node<'_>) -> ExpressionSite {
+        enclosing_attribute(expression).map_or(ExpressionSite::Text, |attribute| {
+            ExpressionSite::Attribute(self.text.attribute_name(attribute).into())
+        })
+    }
+
+    fn await_regions(&mut self, span: Range<usize>) {
+        let (promise, binding) = await_parts(self.text.source, span);
+        self.push(RegionRole::Expression(ExpressionSite::Await), promise);
+        if let Some(binding) = binding {
+            self.push(RegionRole::Binding, binding);
+        }
+    }
+
+    fn each_regions(&mut self, each: Node<'_>, node: Node<'_>, span: Range<usize>) {
+        if each.child_by_field_name("parameter") != Some(node) {
+            self.push(RegionRole::Expression(ExpressionSite::EachSource), span);
+            return;
+        }
+        let (binding, key) = each_parts(self.text.source, span);
+        self.push(RegionRole::Binding, binding);
+        if let Some(key) = key {
+            self.push(RegionRole::Expression(ExpressionSite::EachKey), key);
+        }
+    }
+
+    /// `{...props}` holds the spread operand; `{name}` names an attribute by
+    /// its value.
+    fn spread_or_shorthand(&mut self, span: Range<usize>) {
+        let spread = self
+            .text
+            .source
+            .get(span.clone())
+            .is_some_and(|text| text.starts_with("..."));
+        match spread {
+            true => self.push(
+                RegionRole::Expression(ExpressionSite::Spread),
+                trimmed(self.text.source, span.start + 3..span.end),
+            ),
+            false => self.push(RegionRole::Expression(ExpressionSite::Shorthand), span),
+        }
+    }
+
+    /// An attribute named with a `:`, such as `on:click` or `bind:value`.
+    fn directive(&mut self, attribute: Node<'_>) {
+        let name = named_children(attribute, "attribute_name")
+            .into_iter()
+            .next();
+        let directive = name.filter(|name| {
+            let text = self.text.of(*name);
+            text.contains(':') && !text.starts_with('{')
+        });
+        let named = directive.map(|name| self.text.at(name));
+        self.directives.extend(named);
+    }
+
+    fn element(&mut self, element: Node<'_>) {
+        let tag = named_children(element, "start_tag")
+            .into_iter()
+            .chain(named_children(element, "self_closing_tag"))
+            .flat_map(|tag| named_children(tag, "tag_name"))
+            .next();
+        let named = tag.map(|tag| TemplateText {
+            text: self.text.of(tag).into(),
+            position: self.text.lines.position(element.start_byte()),
+        });
+        self.elements.extend(named);
+    }
+
+    fn finish(self) -> Component {
+        let markup = self
+            .instance
+            .or(self.module)
+            .unwrap_or(Language::JavaScript);
+        let regions = self
+            .pending
+            .into_iter()
+            .map(|pending| {
+                let text = self.text.source.get(pending.span.clone()).unwrap_or("");
+                let start = self.text.lines.position(pending.span.start);
+                let language = pending.language.unwrap_or(markup);
+                Region::new(pending.role, language, pending.span, start, text)
+            })
+            .collect();
+        Component {
+            markup,
+            regions,
+            directives: self.directives.into_boxed_slice(),
+            elements: self.elements.into_boxed_slice(),
+            values: self.values.into_boxed_slice(),
+        }
+    }
+}
+
+/// The named children of `node` of one kind.
+fn named_children<'tree>(node: Node<'tree>, kind: &str) -> Vec<Node<'tree>> {
+    let mut cursor = node.walk();
+    node.named_children(&mut cursor)
+        .filter(|child| child.kind() == kind)
+        .collect()
+}
+
+/// The attribute an expression sits in, stopping at the tag that holds it.
+fn enclosing_attribute(node: Node<'_>) -> Option<Node<'_>> {
+    let mut current = node.parent();
+    while let Some(ancestor) = current {
+        match ancestor.kind() {
+            "attribute" => return Some(ancestor),
+            "start_tag" | "self_closing_tag" | "element" | "document" => return None,
+            _ => current = ancestor.parent(),
+        }
+    }
+    None
+}

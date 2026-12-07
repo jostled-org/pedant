@@ -202,6 +202,57 @@ pub struct ConfigFile {
     /// Flag types whose inherent impls span more than one file.
     #[serde(default)]
     pub check_scattered_inherent_impl: bool,
+    /// Flag the TypeScript `any` type.
+    #[serde(default)]
+    pub check_explicit_any: bool,
+    /// Flag a type assertion through another assertion.
+    #[serde(default)]
+    pub check_double_assertion: bool,
+    /// Flag the TypeScript non-null assertion `!`.
+    #[serde(default)]
+    pub check_non_null_assertion: bool,
+    /// Flag `@ts-ignore` and `@ts-nocheck` comments.
+    #[serde(default)]
+    pub check_ts_suppression: bool,
+    /// Flag a `catch` block with no statement.
+    #[serde(default)]
+    pub check_empty_catch: bool,
+    /// Flag an error thrown in `catch` without the caught error.
+    #[serde(default)]
+    pub check_dropped_error_cause: bool,
+    /// Flag an async callback passed to `forEach`.
+    #[serde(default)]
+    pub check_async_foreach: bool,
+    /// Flag an async function passed to `new Promise`.
+    #[serde(default)]
+    pub check_async_promise_executor: bool,
+    /// Flag `JSON.parse(JSON.stringify(…))` deep copies.
+    #[serde(default)]
+    pub check_json_clone: bool,
+    /// Flag a ternary inside a ternary.
+    #[serde(default)]
+    pub check_nested_ternary: bool,
+    /// Flag `console` debugging output.
+    #[serde(default)]
+    pub check_console_log: bool,
+    /// Flag an `$effect` that only assigns one value.
+    #[serde(default)]
+    pub check_effect_as_derived: bool,
+    /// Flag primitive `$state` that nothing writes.
+    #[serde(default)]
+    pub check_state_never_written: bool,
+    /// Flag a write to a prop not marked `$bindable()`.
+    #[serde(default)]
+    pub check_unbindable_prop_write: bool,
+    /// Flag a `svelte/store` import in a component.
+    #[serde(default)]
+    pub check_store_in_component: bool,
+    /// Flag Svelte 4 syntax that runes replace.
+    #[serde(default)]
+    pub check_svelte_legacy_syntax: bool,
+    /// Flag `{@html}` of a value that is not a literal.
+    #[serde(default)]
+    pub check_raw_html: bool,
     /// Per-path configuration overrides keyed by glob pattern.
     #[serde(default)]
     pub overrides: BTreeMap<Box<str>, PathOverride>,
@@ -292,6 +343,40 @@ pub struct PathOverride {
     pub check_feature_boundary: Option<bool>,
     /// Replace scattered-inherent-impl check state.
     pub check_scattered_inherent_impl: Option<bool>,
+    /// Replace explicit-any check state.
+    pub check_explicit_any: Option<bool>,
+    /// Replace double-assertion check state.
+    pub check_double_assertion: Option<bool>,
+    /// Replace non-null-assertion check state.
+    pub check_non_null_assertion: Option<bool>,
+    /// Replace ts-suppression check state.
+    pub check_ts_suppression: Option<bool>,
+    /// Replace empty-catch check state.
+    pub check_empty_catch: Option<bool>,
+    /// Replace dropped-error-cause check state.
+    pub check_dropped_error_cause: Option<bool>,
+    /// Replace async-foreach check state.
+    pub check_async_foreach: Option<bool>,
+    /// Replace async-promise-executor check state.
+    pub check_async_promise_executor: Option<bool>,
+    /// Replace json-clone check state.
+    pub check_json_clone: Option<bool>,
+    /// Replace nested-ternary check state.
+    pub check_nested_ternary: Option<bool>,
+    /// Replace console-log check state.
+    pub check_console_log: Option<bool>,
+    /// Replace effect-as-derived check state.
+    pub check_effect_as_derived: Option<bool>,
+    /// Replace state-never-written check state.
+    pub check_state_never_written: Option<bool>,
+    /// Replace unbindable-prop-write check state.
+    pub check_unbindable_prop_write: Option<bool>,
+    /// Replace store-in-component check state.
+    pub check_store_in_component: Option<bool>,
+    /// Replace svelte-legacy-syntax check state.
+    pub check_svelte_legacy_syntax: Option<bool>,
+    /// Replace raw-html check state.
+    pub check_raw_html: Option<bool>,
 }
 
 pub(super) fn default_max_depth() -> usize {

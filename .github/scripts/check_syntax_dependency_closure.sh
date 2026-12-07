@@ -17,7 +17,8 @@
 #
 # `pedant-core` and `pedant-lang` are sibling libraries, and neither may reach
 # the other. `pedant-lang` reaches `pedant-syntax` for the grammars it analyzes;
-# `pedant-core` reaches it for the Go module resolution surface. Both edges run
+# `pedant-core` reaches it for the Go module resolution surface and for the
+# JavaScript, TypeScript, and Svelte style facts. Both edges run
 # down into the substrate, so neither is a cycle. The edge that would break the
 # shape runs the other way. `pedant-syntax` states no reachable sibling, so
 # every one is forbidden to it.
@@ -94,9 +95,9 @@ check_tree_closure "syntax pedant-lang" \
 
 # The other direction of the same sibling claim. `pedant-core` reaches the
 # substrate directly and nothing else. Its `pedant-syntax` edge is the one
-# `go-resolution` selects: default-off, versioned, and carrying the Go grammar
-# alone. `direct:` rather than `require:` is the point — the edge must stay
-# declared in this manifest. A `pedant-core` that reached the grammar through a
+# `go-resolution` and `script-ir` select: default-off, versioned, and carrying
+# only the grammars the selecting feature names. `direct:` rather than
+# `require:` is the point — the edge must stay declared in this manifest. A `pedant-core` that reached the grammar through a
 # sibling would read it from beside itself, not below. Its forbid set is derived
 # the same way every other one is, so `pedant-snippet` and `pedant-lang` are
 # closed to it without being named here.

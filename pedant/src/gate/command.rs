@@ -70,6 +70,7 @@ fn run_files(args: GateArgs, stderr: &mut impl Write) -> ExitCode {
         file_config: file_config.as_ref(),
         flags: None,
         semantic: semantic.as_ref(),
+        script_style: false,
     };
     let request = AnalysisRequest {
         files: &files,

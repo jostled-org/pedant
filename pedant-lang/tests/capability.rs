@@ -28,7 +28,17 @@ mod python_cases;
 #[path = "capability_support/javascript_cases.rs"]
 mod javascript_cases;
 
+/// What the JavaScript and TypeScript scanners read from the syntax tree:
+/// call sites, constructors, member reads, and `fs` bindings.
+#[cfg(any(feature = "ts-javascript", feature = "ts-typescript"))]
+#[path = "capability_support/javascript_structured_cases.rs"]
+mod javascript_structured_cases;
+
 /// What the Go scanner reports, at the regex tier.
+/// Svelte components: every region at its component position.
+#[path = "capability_support/component_cases.rs"]
+mod component_cases;
+
 #[path = "capability_support/go_cases.rs"]
 mod go_cases;
 

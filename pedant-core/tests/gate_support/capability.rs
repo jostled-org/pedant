@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use pedant_core::check_config::{GateConfig, GateRuleOverride, ModuleBoundaryConfig};
 use pedant_core::gate::{GateSeverity, all_gate_rules};
-use pedant_types::{Capability, FindingOrigin};
+use pedant_types::{Capability, CapabilityFinding, FindingOrigin};
 
 use crate::fixture::{
     assert_gate_config_rejections, assert_no_verdicts, assert_rule_absent, assert_rule_severity,
@@ -158,8 +158,8 @@ pub(crate) fn test_all_gate_rules_returns_all_rules() {
     let rules = all_gate_rules();
     assert_eq!(
         rules.len(),
-        24,
-        "expected 24 rules (9 capability + 3 flow + 12 quality/perf/concurrency/error)"
+        25,
+        "expected 25 rules (10 capability + 3 flow + 12 quality/perf/concurrency/error)"
     );
     for rule in rules {
         assert!(!rule.name.is_empty(), "rule name must not be empty");
@@ -192,6 +192,47 @@ pub(crate) fn test_env_access_alone_no_verdict() {
         &verdicts,
         "env-access alone fires no rule, env-access-network included",
     );
+}
+
+/// Network access beside code built at runtime is download-and-evaluate, in
+/// whatever execution context the group runs. Each half alone fires no such
+/// verdict.
+pub(crate) fn test_network_dynamic_code_warns() {
+    let both = eval(
+        &[
+            finding(Capability::Network, false),
+            finding(Capability::DynamicCode, false),
+        ],
+        &[],
+        &GateConfig::default(),
+    );
+    assert_rule_severity(&both, "network-dynamic-code", GateSeverity::Warn);
+
+    let build_hook = eval(
+        &[
+            finding(Capability::Network, true),
+            finding(Capability::DynamicCode, true),
+        ],
+        &[],
+        &GateConfig::default(),
+    );
+    assert_rule_severity(&build_hook, "network-dynamic-code", GateSeverity::Warn);
+
+    let rows: [(&[CapabilityFinding], &str); 2] = [
+        (&[finding(Capability::Network, false)], "network alone"),
+        (
+            &[finding(Capability::DynamicCode, false)],
+            "dynamic code alone",
+        ),
+    ];
+    for (findings, case) in rows {
+        let verdicts = eval(findings, &[], &GateConfig::default());
+        assert!(
+            !rule_names(&verdicts).contains(&"network-dynamic-code"),
+            "{case} must not fire network-dynamic-code, got {:?}",
+            rule_names(&verdicts)
+        );
+    }
 }
 
 pub(crate) fn test_key_material_network_warns() {

@@ -21,7 +21,7 @@ name = "pedant"
 path = "src/main.rs"
 
 [dependencies]
-pedant-core = { version = "0.25.2", path = "../pedant-core", features = ["checks"] }
+pedant-core = { version = "0.25.2", path = "../pedant-core", features = ["checks", "script-checks"] }
 # The CLI is the composition owner: it supplies snapshots and resolution
 # reports to the topology library, then judges the result through pedant-core.
 # Neither library depends on the other in this direction.

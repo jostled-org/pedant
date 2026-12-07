@@ -3,8 +3,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use pedant_core::gate::{GateScope, GateVerdict, evaluate_capability_gate};
+use pedant_core::lint::analyze_script_style;
 use pedant_core::project::FileShape;
-use pedant_core::{AnalysisResult, Config, GateConfig, SemanticContext};
+use pedant_core::{AnalysisResult, Config, GateConfig, SemanticContext, Violation};
+use pedant_lang::FileClassification;
 use pedant_types::{CapabilityAnalysis, CapabilityProfile, SymbolAttributionStatus};
 
 use super::analyze_at::AnalyzeAt;
@@ -22,18 +24,30 @@ pub(super) struct CrateIndex {
     pub(super) gate_verdicts: Box<[GateVerdict]>,
 }
 
-/// One file's analysis, and its shape when it is a Rust file the project
-/// checks read.
-pub(super) type Analyzed = (AnalysisResult, Option<FileShape>);
+/// One file's analysis.
+pub(super) struct Analyzed {
+    /// What the analysis found.
+    pub(super) result: AnalysisResult,
+    /// The file's shape, when it is a Rust file the project checks read.
+    pub(super) shape: Option<FileShape>,
+    /// Why the file's style could not be judged: a script the grammar could
+    /// not read whole. Its capabilities are in `result` all the same. Boxed,
+    /// because it is rare and an error is many times the size of a result.
+    pub(super) unjudged: Option<Box<IndexError>>,
+}
 
 impl CrateIndex {
     /// Store one file's analysis, keeping `shapes` aligned with `files`.
-    pub(super) fn insert(&mut self, key: Box<str>, (result, shape): Analyzed) {
-        match shape {
+    ///
+    /// Gives back why the file's style could not be judged, if it could not,
+    /// for the caller to mark the file degraded.
+    pub(super) fn insert(&mut self, key: Box<str>, analyzed: Analyzed) -> Option<Box<IndexError>> {
+        match analyzed.shape {
             Some(shape) => self.shapes.insert(key.clone(), shape),
             None => self.shapes.remove(key.as_ref()),
         };
-        self.files.insert(key, result);
+        self.files.insert(key, analyzed.result);
+        analyzed.unjudged
     }
 
     /// Drop one file's analysis and shape. Returns whether the crate held it.
@@ -63,17 +77,24 @@ pub(super) fn build_crate_index(
         gate_verdicts: Box::new([]),
     };
     let (paths, unreadable) = indexed_files(&crate_index.layout);
+    let mut unreadable = unreadable.into_vec();
     for path in paths {
         let analyzed = match crate_index.layout.role(&path) {
             Some(role) => analyze_role(role, &path, config, || semantic)?,
             None => None,
         };
-        if let Some(analyzed) = analyzed {
-            crate_index.insert(path.to_string_lossy().into(), analyzed);
+        let Some(analyzed) = analyzed else {
+            continue;
+        };
+        if let Some(error) = crate_index.insert(path.to_string_lossy().into(), analyzed) {
+            unreadable.push(Unreadable {
+                path,
+                error: *error,
+            });
         }
     }
     recompute_aggregates(&mut crate_index, config.gate());
-    Ok((crate_index, unreadable))
+    Ok((crate_index, unreadable.into_boxed_slice()))
 }
 
 /// Every candidate file of a crate, its build script first wherever the
@@ -96,7 +117,9 @@ fn indexed_files(layout: &CrateLayout) -> (Box<[PathBuf]>, Box<[Unreadable]>) {
 /// Analyze one file the way its role requires.
 ///
 /// Returns `None` when a `[overrides]` rule disables analysis for a Rust
-/// file's path, matching the CLI's per-file `resolve_for_path` contract.
+/// file's path, matching the CLI's per-file `resolve_for_path` contract. A
+/// script under such a rule keeps its capabilities and gets no style, which is
+/// what the CLI reports for it.
 /// `semantic` gives the semantic workspace; it is called only for a Rust file
 /// the overrides leave in, so a file they keep out never loads one.
 pub(super) fn analyze_role<'s>(
@@ -108,8 +131,12 @@ pub(super) fn analyze_role<'s>(
     match role {
         FileRole::RustSource => analyze_rust(path, config, semantic, analyze_source_at),
         FileRole::BuildScript => analyze_rust(path, config, semantic, analyze_build_script_at),
-        FileRole::NonRust => Ok(Some((analyze_non_rust_or_manifest(path)?, None))),
-        FileRole::Manifest => Ok(Some((analyze_manifest_file(path)?, None))),
+        FileRole::NonRust => analyze_non_rust(path, config).map(Some),
+        FileRole::Manifest => Ok(Some(Analyzed {
+            result: analyze_manifest_file(path)?,
+            shape: None,
+            unjudged: None,
+        })),
     }
 }
 
@@ -126,7 +153,11 @@ fn analyze_rust<'s>(
         return Ok(None);
     };
     let (result, shape) = analyze(path, &path_str, &cfg, semantic())?;
-    Ok(Some((result, Some(shape))))
+    Ok(Some(Analyzed {
+        result,
+        shape: Some(shape),
+        unjudged: None,
+    }))
 }
 
 /// Recompute a crate's aggregated profile and gate verdicts from its cached file results.
@@ -174,16 +205,54 @@ fn compute_gate_verdicts(
     )
 }
 
+/// Analyze a non-Rust file: its capabilities, and for a script its style.
+fn analyze_non_rust(path: &Path, config: &WorkspaceConfig) -> Result<Analyzed, IndexError> {
+    let source = read_file(path)?;
+    let mut result = analyze_non_rust_or_manifest(path, &source);
+    let path_str = path.to_string_lossy();
+    let unjudged = match judge_script(&path_str, &source, config) {
+        Ok(violations) => {
+            result.violations = violations;
+            None
+        }
+        Err(error) => Some(Box::new(error)),
+    };
+    Ok(Analyzed {
+        result,
+        shape: None,
+        unjudged,
+    })
+}
+
+/// The style violations of a script or a Svelte component under its own
+/// path's config. Any other file, and a path an override disables, has none.
+fn judge_script(
+    path_str: &str,
+    source: &str,
+    config: &WorkspaceConfig,
+) -> Result<Box<[Violation]>, IndexError> {
+    let Some(cfg) = config.resolve_for_path(path_str) else {
+        return Ok(Box::new([]));
+    };
+    let judged = analyze_script_style(path_str, source, &cfg).unwrap_or(Ok(Box::new([])));
+    judged.map_err(|source| IndexError::ScriptStyle {
+        path: path_str.into(),
+        source,
+    })
+}
+
 /// Analyze a non-Rust source file or manifest via `pedant-lang`.
 ///
 /// Tries language detection first; if the file is a recognized language, analyzes
 /// it as source. Manifest analysis runs too, so a file that is both (`.go` with
 /// `//go:generate`) states both.
-fn analyze_non_rust_or_manifest(path: &Path) -> Result<AnalysisResult, IndexError> {
-    let source = read_file(path)?;
-    let language = pedant_lang::detect_language(path, &source)
-        .map(|lang| pedant_lang::analyze_file(path, &source, lang));
-    let manifest = pedant_lang::analyze_manifest(path, &source);
+fn analyze_non_rust_or_manifest(path: &Path, source: &str) -> AnalysisResult {
+    let language = match pedant_lang::classify_path(path) {
+        FileClassification::Component => Some(pedant_lang::analyze_component(path, source)),
+        _ => pedant_lang::detect_language(path, source)
+            .map(|lang| pedant_lang::analyze_file(path, source, lang)),
+    };
+    let manifest = pedant_lang::analyze_manifest(path, source);
 
     // Each analysis states its own attribution, and `CapabilityAnalysis::merge`
     // owns the rule for reducing two of them to one: source findings first, then
@@ -196,10 +265,7 @@ fn analyze_non_rust_or_manifest(path: &Path) -> Result<AnalysisResult, IndexErro
     };
     let attribution = combined.symbol_attribution;
 
-    Ok(analysis_result_from_profile(
-        combined.into_profile(),
-        attribution,
-    ))
+    analysis_result_from_profile(combined.into_profile(), attribution)
 }
 
 /// Analyze a manifest or hook-entrypoint file via `pedant-lang`.

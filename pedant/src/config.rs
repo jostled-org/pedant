@@ -40,7 +40,7 @@ pub struct Cli {
 /// Top-level commands.
 #[derive(Subcommand, Debug)]
 pub enum Command {
-    /// Run style checks on Rust source files.
+    /// Run style checks on Rust, JavaScript, TypeScript, and Svelte source files.
     Check(CheckArgs),
     /// Output capability profile as JSON.
     Capabilities(CapabilitiesArgs),

@@ -20,6 +20,31 @@ pub fn node_text<'a>(node: Node<'_>, source: &'a [u8]) -> &'a str {
         .unwrap_or("")
 }
 
+/// The first node, in source order, that the parser inserted or could not
+/// place, or `None` for a tree that parsed whole.
+///
+/// A node that holds an error says so through `has_error`, so the descent
+/// follows that mark and never searches a clean subtree.
+pub fn first_error(root: Node<'_>) -> Option<Node<'_>> {
+    if !root.has_error() {
+        return None;
+    }
+    let mut node = root;
+    loop {
+        if node.is_error() || node.is_missing() {
+            return Some(node);
+        }
+        let mut cursor = node.walk();
+        let next = node
+            .children(&mut cursor)
+            .find(|child| child.has_error() || child.is_missing());
+        match next {
+            Some(child) => node = child,
+            None => return Some(node),
+        }
+    }
+}
+
 /// Walk all descendants of `root` depth-first and call `visitor` for each node.
 pub fn walk_descendants(root: Node<'_>, mut visitor: impl FnMut(Node<'_>)) {
     let mut cursor = root.walk();

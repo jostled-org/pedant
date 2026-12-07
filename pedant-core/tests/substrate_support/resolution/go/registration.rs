@@ -158,8 +158,8 @@ fn assert_feature_edges_are_default_off_and_exact() {
     assert_the_grammar_edge_is_optional_and_narrow();
 }
 
-/// The one dependency `go-resolution` selects is optional, versioned, and asks
-/// for the Go grammar alone.
+/// The one dependency `go-resolution` selects is optional, versioned, and names
+/// no grammar of its own. The Go feature names the Go grammar.
 fn assert_the_grammar_edge_is_optional_and_narrow() {
     let (package, dependency, grammar) = GO_GRAMMAR_EDGE;
     let manifest = manifest_table(&format!("{package}/Cargo.toml"));
@@ -178,10 +178,18 @@ fn assert_the_grammar_edge_is_optional_and_narrow() {
         edge.get("version").and_then(toml::Value::as_str).is_some(),
         "{package}'s {dependency} edge must carry a published version"
     );
-    assert_eq!(
-        &*string_array(edge.get("features")),
-        [grammar],
-        "{package}'s {dependency} edge must ask for the Go grammar alone"
+    // The edge is shared with `script-ir`, so it names no grammar: each feature
+    // names its own, and a Go build links no script grammar through it.
+    assert!(
+        string_array(edge.get("features")).is_empty(),
+        "{package}'s {dependency} edge must ask for no grammar of its own"
+    );
+    let selection = format!("{dependency}/{grammar}");
+    assert!(
+        GO_FEATURES
+            .iter()
+            .any(|go| go.package == package && go.selects.contains(&&*selection)),
+        "{package}'s Go feature must select {selection}"
     );
 }
 

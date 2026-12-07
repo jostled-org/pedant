@@ -4,9 +4,12 @@
 # every backend to `pedant-syntax`.
 #
 # Every tree-sitter crate moved to `pedant-syntax`, so `pedant-lang` must:
-#   * expose exactly `default` plus the five `ts-*` features it always had,
-#   * keep the same five-entry `default` array,
-#   * map each `ts-X` to `pedant-syntax/ts-X` and nothing else, and
+#   * expose exactly `default` plus its six `ts-*` features,
+#   * keep the six-entry `default` array,
+#   * map each grammar's `ts-X` to `pedant-syntax/ts-X` and nothing else, and
+#     `ts-svelte` to `pedant-syntax/ts-svelte` plus this crate's own
+#     `ts-javascript` and `ts-typescript`, whose tree tier reads a
+#     component's regions,
 #   * name no tree-sitter package at all — not a grammar, and not the
 #     `tree-sitter` crate itself. Its analyzer signatures reach `Node` through
 #     the `pedant-syntax` re-export, so one pin governs both crates and a
@@ -64,11 +67,15 @@ predicate='
 | ($found | length) == 1
   and ($syntax | length) == 1
   and (($found[0].features | keys)
-       == ["default", "ts-bash", "ts-go", "ts-javascript", "ts-python", "ts-typescript"])
+       == ["default", "ts-bash", "ts-go", "ts-javascript", "ts-python", "ts-svelte",
+           "ts-typescript"])
   and (($found[0].features.default | sort)
-       == (["ts-python", "ts-javascript", "ts-typescript", "ts-go", "ts-bash"] | sort))
+       == (["ts-python", "ts-javascript", "ts-typescript", "ts-go", "ts-bash", "ts-svelte"]
+           | sort))
   and (["python", "javascript", "typescript", "go", "bash"]
        | all($found[0].features["ts-\(.)"] == ["pedant-syntax/ts-\(.)"]))
+  and (($found[0].features["ts-svelte"] | sort)
+       == ["pedant-syntax/ts-svelte", "ts-javascript", "ts-typescript"])
   and ([$found[0].dependencies[].name
         | select(. == "tree-sitter" or startswith("tree-sitter-"))]
        | length) == 0
@@ -82,8 +89,9 @@ metadata="$(workspace_metadata)"
 
 assert_jq "${metadata}" "${predicate}" -- \
     "error: pedant-lang feature forwarding drifted." \
-    "Expected features default + ts-{python,javascript,typescript,go,bash}," \
-    "each ts-X == [pedant-syntax/ts-X], no direct tree-sitter dependency," \
+    "Expected features default + ts-{python,javascript,typescript,go,bash,svelte}," \
+    "each grammar's ts-X == [pedant-syntax/ts-X], ts-svelte == [pedant-syntax/ts-svelte," \
+    "ts-javascript, ts-typescript], no direct tree-sitter dependency," \
     "an empty pedant-syntax default array, and a pedant-syntax edge that" \
     "enables no feature and no default features."
 

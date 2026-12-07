@@ -77,6 +77,9 @@ enum Reanalyzed {
 
 /// Store `analyzed` as the result of `path` in `owner`, withdraw the path's
 /// mark, and give back the crate that changed.
+///
+/// A script whose style could not be judged is stored all the same, for its
+/// capabilities, and marked again with the reason.
 fn hold(
     crates: &mut BTreeMap<Box<str>, CrateIndex>,
     degraded: &mut BTreeMap<Box<str>, Box<str>>,
@@ -86,13 +89,13 @@ fn hold(
 ) -> BTreeSet<Box<str>> {
     let key: Box<str> = path.to_string_lossy().into();
     degraded.remove(&key);
-    match crates.get_mut(&owner) {
-        Some(crate_index) => {
-            crate_index.insert(key, analyzed);
-            BTreeSet::from([owner])
-        }
-        None => BTreeSet::new(),
+    let Some(crate_index) = crates.get_mut(&owner) else {
+        return BTreeSet::new();
+    };
+    if let Some(unjudged) = crate_index.insert(key.clone(), analyzed) {
+        degraded.insert(key, unjudged.to_string().into_boxed_str());
     }
+    BTreeSet::from([owner])
 }
 
 /// Drop every result and degraded mark at or below `path`, and give back the

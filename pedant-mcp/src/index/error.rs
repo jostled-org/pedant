@@ -38,6 +38,15 @@ pub enum IndexError {
         /// Why the analysis failed.
         source: pedant_core::AnalyzeError,
     },
+    /// A JavaScript or TypeScript file's style could not be judged, because
+    /// the grammar could not read it whole. Its capabilities are still indexed.
+    #[error("failed to judge the style of {path}: {source}")]
+    ScriptStyle {
+        /// Path of the script.
+        path: Box<str>,
+        /// Where the grammar stopped reading it.
+        source: pedant_core::ir::script::ScriptParseError,
+    },
 }
 
 impl IndexError {
@@ -48,7 +57,7 @@ impl IndexError {
         let kind = match self {
             Self::Io { source, .. } => Some(source.kind()),
             Self::Walk { source, .. } => source.io_error().map(std::io::Error::kind),
-            Self::Project { .. } | Self::RustAnalysis { .. } => None,
+            Self::Project { .. } | Self::RustAnalysis { .. } | Self::ScriptStyle { .. } => None,
         };
         matches!(kind, Some(ErrorKind::NotFound | ErrorKind::NotADirectory))
     }

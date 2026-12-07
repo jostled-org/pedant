@@ -48,6 +48,10 @@ mod build_script_cases;
 #[path = "index_support/gate_grouping_cases.rs"]
 mod gate_grouping_cases;
 
+/// The style pass over JavaScript and TypeScript files. Same `#[path]` reason.
+#[path = "index_support/script_style_cases.rs"]
+mod script_style_cases;
+
 /// Recovery of a poisoned index lock. Same `#[path]` reason.
 #[path = "index_support/recovery_cases.rs"]
 mod recovery_cases;

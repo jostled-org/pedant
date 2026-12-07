@@ -13,6 +13,10 @@ mod subcommand;
 
 include!("integration_support/workspace_discovery.rs");
 
+/// `pedant check` over JavaScript and TypeScript files.
+#[path = "integration_support/script_check.rs"]
+mod script_check;
+
 /// Rust data flows exist only at the semantic tier, so the whole module is
 /// selected with it.
 #[cfg(feature = "semantic")]

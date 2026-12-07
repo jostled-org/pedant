@@ -20,7 +20,20 @@ checks = ["dep:serde"]
 # resolution taken from it. Default-off, and it selects only the Go grammar in
 # `pedant-syntax` — never `checks`, `semantic`, or rust-analyzer — so a build
 # without it links no Go grammar through this crate.
-go-resolution = ["dep:pedant-syntax"]
+go-resolution = ["dep:pedant-syntax", "pedant-syntax/ts-go"]
+# JavaScript, TypeScript, and Svelte facts: `ir::script`, one walk over a
+# tree-sitter tree, and a Svelte component's regions read the same way.
+# Default-off, and it selects only the JavaScript, TypeScript, and Svelte
+# grammars in `pedant-syntax`, so a build without it links none of them
+# through this crate.
+script-ir = [
+    "dep:pedant-syntax",
+    "pedant-syntax/ts-javascript",
+    "pedant-syntax/ts-typescript",
+    "pedant-syntax/ts-svelte",
+]
+# The judgment over those facts: `style::script` and `lint::analyze_script`.
+script-checks = ["checks", "script-ir"]
 # Proof-only observation of the production project and snapshot loaders. No
 # default or non-dev edge selects it; ordinary builds compile no instrumentation.
 resolution-test-support = []
@@ -48,12 +61,11 @@ serde = { version = "1", features = ["derive", "rc"], optional = true }
 proc-macro2 = { version = "1", features = ["span-locations"] }
 quote = "1"
 pedant-types = { version = "0.18.2", path = "../pedant-types" }
-# Optional, and selected only by `go-resolution`. `default-features = false`
-# with `ts-go` alone keeps every other grammar and the Rust backend out of a
-# Go-enabled build.
-pedant-syntax = { version = "0.7.2", path = "../pedant-syntax", default-features = false, features = [
-    "ts-go",
-], optional = true }
+# Optional, and selected by `go-resolution` and `script-ir`. Each feature names
+# its own grammars, and the edge itself names none, so a Go build links no
+# JavaScript grammar and a script build links no Go grammar. `default-features =
+# false` keeps the Rust backend out of both.
+pedant-syntax = { version = "0.7.2", path = "../pedant-syntax", default-features = false, optional = true }
 thiserror = "2"
 sha2 = "0.11"
 ra_ap_ide = { version = "0.0.369", optional = true }

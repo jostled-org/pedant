@@ -102,9 +102,13 @@ fn role_by_place(path: &Path, relative: &Path) -> Option<FileRole> {
         in_root,
     ) {
         (FileClassification::Rust, true, _) => Some(FileRole::RustSource),
-        (FileClassification::Source(_) | FileClassification::SourceAndManifest(_), _, _) => {
-            Some(FileRole::NonRust)
-        }
+        (
+            FileClassification::Source(_)
+            | FileClassification::SourceAndManifest(_)
+            | FileClassification::Component,
+            _,
+            _,
+        ) => Some(FileRole::NonRust),
         (FileClassification::Manifest, _, true) => Some(FileRole::Manifest),
         _ => None,
     }

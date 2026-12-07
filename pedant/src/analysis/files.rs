@@ -5,12 +5,13 @@ use std::path::{Path, PathBuf};
 
 use pedant_core::check_config::CheckConfig;
 use pedant_core::lint::{
-    analyze_build_script_with_shape, analyze_with_shape, discover_build_script, discover_crate_root,
+    analyze_build_script_with_shape, analyze_script_style, analyze_with_shape,
+    discover_build_script, discover_crate_root,
 };
 use pedant_core::project::FileShape;
 use pedant_core::{AnalysisResult, SemanticContext};
 use pedant_lang::FileClassification;
-use pedant_types::Language;
+use pedant_types::{CapabilityAnalysis, Language};
 
 use crate::ProcessError;
 
@@ -53,6 +54,14 @@ pub(super) fn analyze_file_list(
                     continue;
                 };
                 analyze_non_rust_source(path, &source, lang, acc);
+                analyze_style(file_path, &source, ctx, acc, stderr);
+            }
+            FileClassification::Component => {
+                let Some(source) = read_source(file_path, acc, stderr) else {
+                    continue;
+                };
+                record_capabilities(pedant_lang::analyze_component(path, &source), acc);
+                analyze_style(file_path, &source, ctx, acc, stderr);
             }
             FileClassification::Manifest => {
                 let Some(source) = read_source(file_path, acc, stderr) else {
@@ -126,9 +135,41 @@ fn analyze_non_rust_source(
     language: Language,
     acc: &mut AnalysisAccumulator,
 ) {
-    let analysis = pedant_lang::analyze_file(path, source, language);
+    record_capabilities(pedant_lang::analyze_file(path, source, language), acc);
+}
+
+fn record_capabilities(analysis: CapabilityAnalysis, acc: &mut AnalysisAccumulator) {
     acc.findings
         .extend(analysis.into_profile().findings.into_vec());
+}
+
+/// Judge a script's or a Svelte component's style under the config of its own
+/// path, when the command asks for style. Any other file has no style here.
+/// A path an override disables is skipped, as a Rust file's is; a source the
+/// grammar cannot read is an error, as a Rust file that does not parse is.
+fn analyze_style(
+    file_path: &str,
+    source: &str,
+    ctx: &AnalysisContext<'_>,
+    acc: &mut AnalysisAccumulator,
+    stderr: &mut impl Write,
+) {
+    if !ctx.script_style {
+        return;
+    }
+    let Some(config) = ctx.config_for_path(file_path) else {
+        return;
+    };
+    let Some(judged) = analyze_script_style(file_path, source, &config) else {
+        return;
+    };
+    match judged {
+        Ok(violations) => acc.violations.extend(violations),
+        Err(error) => {
+            crate::report_error(stderr, format_args!("{file_path}: {error}"));
+            acc.had_error = true;
+        }
+    }
 }
 
 fn analyze_manifest_source(path: &Path, source: &str, acc: &mut AnalysisAccumulator) {

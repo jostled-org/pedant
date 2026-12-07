@@ -13,7 +13,7 @@ name = "pedant-mcp"
 path = "src/main.rs"
 
 [dependencies]
-pedant-core = { version = "0.25.2", path = "../pedant-core", features = ["checks"] }
+pedant-core = { version = "0.25.2", path = "../pedant-core", features = ["checks", "script-checks"] }
 pedant-lang = { version = "0.8.2", path = "../pedant-lang" }
 pedant-types = { version = "0.18.2", path = "../pedant-types" }
 serde = { version = "1", features = ["derive"] }

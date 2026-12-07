@@ -65,7 +65,7 @@ pub(super) fn build_crate_index(
     let (paths, unreadable) = indexed_files(&crate_index.layout);
     for path in paths {
         let analyzed = match crate_index.layout.role(&path) {
-            Some(role) => analyze_role(role, &path, config, semantic)?,
+            Some(role) => analyze_role(role, &path, config, || semantic)?,
             None => None,
         };
         if let Some(analyzed) = analyzed {
@@ -97,11 +97,13 @@ fn indexed_files(layout: &CrateLayout) -> (Box<[PathBuf]>, Box<[Unreadable]>) {
 ///
 /// Returns `None` when a `[overrides]` rule disables analysis for a Rust
 /// file's path, matching the CLI's per-file `resolve_for_path` contract.
-pub(super) fn analyze_role(
+/// `semantic` gives the semantic workspace; it is called only for a Rust file
+/// the overrides leave in, so a file they keep out never loads one.
+pub(super) fn analyze_role<'s>(
     role: FileRole,
     path: &Path,
     config: &WorkspaceConfig,
-    semantic: Option<&SemanticContext>,
+    semantic: impl FnOnce() -> Option<&'s SemanticContext>,
 ) -> Result<Option<Analyzed>, IndexError> {
     match role {
         FileRole::RustSource => analyze_rust(path, config, semantic, analyze_source_at),
@@ -111,18 +113,19 @@ pub(super) fn analyze_role(
     }
 }
 
-/// Resolve path overrides for a Rust file, then analyze it.
-fn analyze_rust(
+/// Resolve path overrides for a Rust file, then get the semantic workspace and
+/// analyze it.
+fn analyze_rust<'s>(
     path: &Path,
     config: &WorkspaceConfig,
-    semantic: Option<&SemanticContext>,
+    semantic: impl FnOnce() -> Option<&'s SemanticContext>,
     analyze: AnalyzeAt,
 ) -> Result<Option<Analyzed>, IndexError> {
     let path_str = path.to_string_lossy();
     let Some(cfg) = config.resolve_for_path(&path_str) else {
         return Ok(None);
     };
-    let (result, shape) = analyze(path, &path_str, &cfg, semantic)?;
+    let (result, shape) = analyze(path, &path_str, &cfg, semantic())?;
     Ok(Some((result, Some(shape))))
 }
 

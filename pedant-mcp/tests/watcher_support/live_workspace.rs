@@ -175,9 +175,8 @@ pub(crate) fn edit_and_wait<W>(
     })
 }
 
-/// A watcher over a fresh project fixture, owned by its guard.
-pub(crate) fn started() -> WatcherGuard<IndexWatcher> {
-    let workspace = project_fixture::build_project_workspace();
+/// A live watcher over `workspace`.
+pub(crate) fn started_on(workspace: tempfile::TempDir) -> WatcherGuard<IndexWatcher> {
     let root = workspace.path().canonicalize().unwrap();
     let index = Arc::new(RwLock::new(WorkspaceIndex::build(&root, None).unwrap()));
     let watcher = start_watcher(&index).unwrap();
@@ -186,7 +185,16 @@ pub(crate) fn started() -> WatcherGuard<IndexWatcher> {
 
 /// Run `observe` against a started watcher, tear it down, then assert.
 pub(crate) fn check(observe: fn(&WatcherGuard<IndexWatcher>) -> Result<(), Box<str>>, claim: &str) {
-    let guard = started();
+    check_on(project_fixture::build_project_workspace(), observe, claim);
+}
+
+/// [`check`] over `workspace` rather than the project fixture.
+pub(crate) fn check_on(
+    workspace: tempfile::TempDir,
+    observe: fn(&WatcherGuard<IndexWatcher>) -> Result<(), Box<str>>,
+    claim: &str,
+) {
+    let guard = started_on(workspace);
     let outcome = observe(&guard);
     let teardown = guard.shut_down();
 

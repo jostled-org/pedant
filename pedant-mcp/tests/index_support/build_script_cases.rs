@@ -10,6 +10,7 @@ use std::collections::BTreeSet;
 use pedant_mcp::index::WorkspaceIndex;
 use pedant_types::ExecutionContext;
 
+use crate::reindex_support::assert_reindexed;
 use crate::workspace_fixtures::make_build_key_workspace;
 
 /// The two scripts the fixture writes, either of which can be the build script.
@@ -80,7 +81,7 @@ fn package_build_decides_the_build_script_at_startup_and_on_reindex() {
         );
 
         for script in SCRIPTS {
-            index.reindex_file(&tmp.path().join(script)).unwrap();
+            assert_reindexed(&mut index, &tmp.path().join(script));
         }
         let [indexed, build_hooks] = indexed_scripts(&index, tmp.path());
         assert_eq!(indexed, expected, "{:?}: indexed after a reindex", row.key);

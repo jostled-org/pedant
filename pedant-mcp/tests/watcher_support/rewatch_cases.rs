@@ -22,10 +22,11 @@ use tempfile::TempDir;
 
 use crate::guard::WatcherGuard;
 use crate::live_workspace::{
-    NETWORK_SCRIPT, NOT_UTF8, QUIET_SCRIPT, TOOLS, check, edit, holds, key_of, move_out,
-    place_directory, place_file, prove_drain_finished, rename_in, stage_directory, wait_dropped,
-    wait_indexed,
+    NETWORK_SCRIPT, NOT_UTF8, QUIET_SCRIPT, TOOLS, check, check_on, edit, holds, key_of, move_out,
+    place_directory, place_file, prove_drain_finished, rename_in, stage_directory, stage_outside,
+    wait_dropped, wait_indexed,
 };
+use crate::writable_fixture::copy_fixture_to_temp;
 use crate::{ADDED_SOURCE, EDITED_SOURCE, WATCH_ESTABLISH};
 
 /// A Rust source that a case adds to `src/` while the root is watched again.
@@ -189,6 +190,35 @@ fn observe_fix_while_watched_again<W>(guard: &WatcherGuard<W>) -> Result<(), Box
     })
 }
 
+/// In a workspace whose root no crate holds, delete the member `lib-c`, then
+/// build a new `lib-c` outside the tree and move it in, with a source that
+/// runs a process.
+///
+/// No crate owns the root, so only a watch on the root itself reports a member
+/// that comes back.
+fn observe_member_recreated<W>(guard: &WatcherGuard<W>) -> Result<(), Box<str>> {
+    thread::sleep(WATCH_ESTABLISH);
+    let source = key_of(guard.root(), "lib-c/src/lib.rs");
+    delete(guard.root(), "lib-c")?;
+    wait_dropped(guard, "the deleted lib-c", &source)?;
+
+    let staging = stage_outside(guard.root())?;
+    let built = staging.path().join("lib-c");
+    fs::create_dir_all(built.join("src"))
+        .and_then(|()| {
+            fs::write(
+                built.join("Cargo.toml"),
+                "[package]\nname = \"lib-c\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+            )
+        })
+        .and_then(|()| fs::write(built.join("src/lib.rs"), EDITED_SOURCE))
+        .and_then(|()| fs::rename(&built, guard.root().join("lib-c")))
+        .map_err(|source| Box::<str>::from(format!("failed to place lib-c: {source}")))?;
+    guard.wait_for("the recreated lib-c is indexed", |index| {
+        holds(index, &source, Capability::ProcessExec)
+    })
+}
+
 /// Place `tools` and take every permission from it, then, while the index is
 /// held, place `spare` and edit `src/lib.rs`. On kqueue the placement makes
 /// notify watch the root again before the edit is reported, so the edit
@@ -300,6 +330,17 @@ fn watcher_indexes_a_degraded_file_fixed_while_its_directory_is_watched_again() 
     check(
         observe_fix_while_watched_again,
         "a degraded file fixed while the root is watched again must be indexed",
+    );
+}
+
+/// A member of a workspace whose root no crate holds, deleted and created
+/// again, is followed again.
+#[test]
+fn watcher_follows_a_member_created_again_in_a_root_no_crate_holds() {
+    check_on(
+        copy_fixture_to_temp("multi_crate"),
+        observe_member_recreated,
+        "a member created again in a virtual workspace must be indexed",
     );
 }
 

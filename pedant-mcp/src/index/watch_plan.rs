@@ -22,6 +22,7 @@
 //! [`plan_new_directory`], and each new file it finds, with
 //! [`plan_new_files`].
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -53,14 +54,45 @@ pub struct WatchPlan {
     pub unreadable: Vec<Unreadable>,
 }
 
-/// The registrations that cover every file the crates in `layouts` hold.
-pub(super) fn plan<'a>(layouts: impl Iterator<Item = &'a CrateLayout>) -> WatchPlan {
+/// The registrations that cover every file the crates in `layouts` hold, and
+/// each directory between `workspace_root` and a crate's root that no crate
+/// holds.
+///
+/// Such a directory, like the root of a workspace with no package of its own,
+/// holds no indexed file. It is watched one level at a time so a member that
+/// is deleted and comes back, or is replaced, is reported.
+pub(super) fn plan<'a>(
+    layouts: impl Iterator<Item = &'a CrateLayout>,
+    workspace_root: &Path,
+) -> WatchPlan {
+    let layouts: Vec<&CrateLayout> = layouts.collect();
     let mut plan = WatchPlan::default();
-    for layout in layouts {
+    for layout in &layouts {
         plan_root(layout, layout.root(), &mut plan);
         plan_outlying_build_script(layout, &mut plan.targets);
     }
+    plan.targets.extend(
+        unheld_ancestors(&layouts, workspace_root)
+            .into_iter()
+            .map(WatchTarget::Directory),
+    );
     plan
+}
+
+/// Each directory at or below `workspace_root` that contains a crate's root
+/// and that no crate holds.
+fn unheld_ancestors(layouts: &[&CrateLayout], workspace_root: &Path) -> BTreeSet<PathBuf> {
+    layouts
+        .iter()
+        .flat_map(|layout| layout.root().ancestors().skip(1))
+        .filter(|ancestor| ancestor.starts_with(workspace_root))
+        .filter(|ancestor| {
+            !layouts
+                .iter()
+                .any(|layout| layout.holds_directory(ancestor))
+        })
+        .map(Path::to_path_buf)
+        .collect()
 }
 
 /// The registrations that cover one directory created after the watch began,

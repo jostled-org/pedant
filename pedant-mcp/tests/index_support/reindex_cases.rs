@@ -6,6 +6,7 @@ use std::fs;
 use pedant_mcp::index::WorkspaceIndex;
 use pedant_types::Capability;
 
+use crate::reindex_support::{assert_reindexed, only_failure};
 use crate::workspace_fixtures::{make_module_named_build_workspace, make_nested_workspace};
 use crate::writable_fixture::copy_fixture_to_temp;
 
@@ -28,7 +29,7 @@ fn test_file_change_triggers_reindex() {
     // Remove the std::net import from lib.rs
     let lib_rs = tmp.path().join("lib-a/src/lib.rs");
     fs::write(&lib_rs, "pub fn placeholder() {}\n").unwrap();
-    index.reindex_file(&lib_rs).unwrap();
+    assert_reindexed(&mut index, &lib_rs);
 
     // Also clear build.rs (it has reqwest which contributes Network)
     let build_rs = tmp.path().join("lib-a/build.rs");
@@ -37,7 +38,7 @@ fn test_file_change_triggers_reindex() {
         "fn main() { println!(\"cargo:rerun-if-changed=build.rs\"); }\n",
     )
     .unwrap();
-    index.reindex_file(&build_rs).unwrap();
+    assert_reindexed(&mut index, &build_rs);
 
     // Clear the non-Rust network sources: the Python script's `import
     // requests` and the package.json postinstall hook. Each must exist, or the
@@ -46,7 +47,7 @@ fn test_file_change_triggers_reindex() {
         let path = tmp.path().join(relative);
         assert!(path.is_file(), "the fixture must hold {relative}");
         fs::write(&path, "{}\n").unwrap();
-        index.reindex_file(&path).unwrap();
+        assert_reindexed(&mut index, &path);
     }
 
     let profile = index.crate_profile("lib-a").expect("lib-a not indexed");
@@ -73,7 +74,7 @@ fn test_new_file_added_to_index() {
     )
     .unwrap();
 
-    index.reindex_file(&new_file).unwrap();
+    assert_reindexed(&mut index, &new_file);
 
     let profile = index.crate_profile("lib-a").expect("lib-a not indexed");
     assert!(
@@ -133,9 +134,10 @@ fn removing_a_directory_drops_every_file_below_it_and_no_sibling() {
     fs::create_dir_all(below.parent().unwrap()).unwrap();
     fs::write(&below, "pub fn a() {}\n").unwrap();
     fs::write(&beside, "pub fn b() {}\n").unwrap();
-    index.reindex_file(&below).unwrap();
-    index.reindex_file(&beside).unwrap();
-    let error = index.reindex_file(&unreadable).unwrap_err();
+    assert_reindexed(&mut index, &below);
+    assert_reindexed(&mut index, &beside);
+    fs::write(&unreadable, b"\xff\xfe\n").unwrap();
+    let error = only_failure(index.reindex_files(std::slice::from_ref(&unreadable)));
     index.mark_file_degraded(&unreadable, &error);
     assert!(index.file_result(&below.to_string_lossy()).is_some());
     assert!(degraded(&index).contains(&unreadable.to_string_lossy().into_owned()));
@@ -164,7 +166,9 @@ fn clearing_a_directory_mark_keeps_the_marks_below_it() {
     let mut index = WorkspaceIndex::build(tmp.path(), None).unwrap();
     let nested = tmp.path().join("lib-a/src/nested");
     let unreadable = nested.join("b.rs");
-    let error = index.reindex_file(&unreadable).unwrap_err();
+    fs::create_dir_all(&nested).unwrap();
+    fs::write(&unreadable, b"\xff\xfe\n").unwrap();
+    let error = only_failure(index.reindex_files(std::slice::from_ref(&unreadable)));
     index.mark_file_degraded(&nested, &error);
     index.mark_file_degraded(&unreadable, &error);
 
@@ -206,7 +210,7 @@ fn test_gate_verdicts_recomputed_after_change() {
     )
     .unwrap();
 
-    index.reindex_file(&build_rs).unwrap();
+    assert_reindexed(&mut index, &build_rs);
 
     let verdicts = index.crate_verdicts("lib-a").expect("lib-a not indexed");
     let rules: Box<[&str]> = verdicts
@@ -231,7 +235,7 @@ fn test_reindex_file_prefers_most_specific_crate_root() {
     )
     .unwrap();
 
-    index.reindex_file(&nested_extra).unwrap();
+    assert_reindexed(&mut index, &nested_extra);
 
     let nested_caps = index.crate_profile("nested").unwrap().capabilities();
     let shared_caps = index.crate_profile("shared").unwrap().capabilities();
@@ -259,7 +263,7 @@ fn mcp_reindex_preserves_gate_verdicts_through_summary_evaluation() {
     // Reindex an unrelated file — gate verdicts must still be present.
     let lib_rs = tmp.path().join("lib-a/src/lib.rs");
     fs::write(&lib_rs, "use std::net::TcpStream;\npub fn net() {}\n").unwrap();
-    index.reindex_file(&lib_rs).unwrap();
+    assert_reindexed(&mut index, &lib_rs);
 
     let verdicts = index.crate_verdicts("lib-a").expect("lib-a not indexed");
     assert!(
@@ -268,8 +272,9 @@ fn mcp_reindex_preserves_gate_verdicts_through_summary_evaluation() {
     );
 
     // Reindex degraded file handling: mark a file degraded, verify it tracks.
-    let bad_path = tmp.path().join("lib-a/src/nonexistent.rs");
-    let err = index.reindex_file(&bad_path).unwrap_err();
+    let bad_path = tmp.path().join("lib-a/src/not_utf8.rs");
+    fs::write(&bad_path, b"\xff\xfe\n").unwrap();
+    let err = only_failure(index.reindex_files(std::slice::from_ref(&bad_path)));
     index.mark_file_degraded(&bad_path, &err);
 
     let degraded: Box<[_]> = index
@@ -319,7 +324,7 @@ fn reindex_of_module_named_build_rs_keeps_its_startup_analysis() {
     );
 
     // The file is unchanged, so a reindex has nothing new to report.
-    index.reindex_file(&module).unwrap();
+    assert_reindexed(&mut index, &module);
 
     let after_reindex = &index
         .file_result(&key)
@@ -335,4 +340,47 @@ fn reindex_of_module_named_build_rs_keeps_its_startup_analysis() {
         rules_at_startup,
         "reindexing an unchanged module must leave the crate's gate verdicts as they were"
     );
+}
+
+/// A file gone by the time it is read again leaves the index: it is gone, not
+/// unreadable, so no degraded mark stays behind for a path that is not there.
+#[test]
+fn a_file_gone_before_it_is_read_again_leaves_the_index_unmarked() {
+    let tmp = copy_fixture_to_temp("multi_crate");
+    let mut index = WorkspaceIndex::build(tmp.path(), None).unwrap();
+    let gone = tmp.path().join("lib-a/scripts/fetch_data.py");
+    let key = gone.to_string_lossy().into_owned();
+    assert!(
+        index.file_result(&key).is_some(),
+        "the fixture indexes the script"
+    );
+    fs::remove_file(&gone).unwrap();
+
+    let failures = index.reindex_files(std::slice::from_ref(&gone));
+    assert!(
+        failures.is_empty() && index.file_result(&key).is_none() && !index.is_degraded(&gone),
+        "a gone file is dropped without a mark: {failures:?}"
+    );
+}
+
+/// A mark says the watcher could not read the file. A read that succeeds
+/// makes that untrue, so it withdraws the mark.
+#[test]
+fn a_file_read_again_after_a_failed_read_loses_its_mark() {
+    let tmp = copy_fixture_to_temp("multi_crate");
+    let mut index = WorkspaceIndex::build(tmp.path(), None).unwrap();
+    let file = tmp.path().join("lib-a/src/mended.rs");
+    fs::write(&file, b"\xff\xfe\n").unwrap();
+    let error = only_failure(index.reindex_files(std::slice::from_ref(&file)));
+    index.mark_file_degraded(&file, &error);
+    assert!(index.is_degraded(&file));
+
+    fs::write(&file, "pub fn mended() {}\n").unwrap();
+    assert_reindexed(&mut index, &file);
+
+    assert!(
+        !index.is_degraded(&file),
+        "a file read again must lose the mark of its failed read"
+    );
+    assert!(index.file_result(&file.to_string_lossy()).is_some());
 }

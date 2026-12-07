@@ -118,7 +118,7 @@ fn backend_health_records_a_thread_that_unwound_and_only_that() {
 }
 
 #[test]
-fn announcing_to_a_stopped_new_directory_thread_does_not_panic() {
+fn announcing_to_a_stopped_directories_thread_does_not_panic() {
     let (sender, receiver) = mpsc::channel();
     let (health, sentinel) = BackendHealth::with_sentinel(sender);
     drop(receiver);

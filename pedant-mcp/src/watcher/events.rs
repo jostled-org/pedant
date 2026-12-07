@@ -2,7 +2,7 @@
 
 use std::io::Write;
 use std::panic::{self, AssertUnwindSafe};
-use std::path::Path;
+use std::path::PathBuf;
 use std::sync::RwLock;
 
 use notify::event::{ModifyKind, RenameMode};
@@ -91,7 +91,7 @@ fn handle_fs_event(event: &Event, index: &RwLock<WorkspaceIndex>, sentinel: &Bac
             (true, _, Report::Left) => sentinel.vanished(path),
             (true, _, Report::Relinked) => sentinel.relinked(path),
             (true, _, Report::Changed) => sentinel.announce(path),
-            (false, true, _) => reindex_changed_file(path, &mut idx),
+            (false, true, _) => reindex_changed_files(std::slice::from_ref(path), &mut idx),
             (false, false, _) => {
                 idx.remove_file(path);
                 sentinel.vanished(path);
@@ -133,17 +133,15 @@ fn report_on(kind: EventKind) -> Report {
     }
 }
 
-/// Reindex one file, marking it degraded and warning when that fails.
-pub(super) fn reindex_changed_file(path: &Path, index: &mut WorkspaceIndex) {
-    match index.reindex_file(path) {
-        Ok(()) => {}
-        Err(source) => {
-            index.mark_file_degraded(path, &source);
-            report_watcher_error(&WatcherError::Reindex {
-                path: path.to_string_lossy().into(),
-                source,
-            });
-        }
+/// Reindex `paths` in one pass, marking each one that fails degraded and
+/// warning about it.
+pub(super) fn reindex_changed_files(paths: &[PathBuf], index: &mut WorkspaceIndex) {
+    for (path, source) in index.reindex_files(paths) {
+        index.mark_file_degraded(path, &source);
+        report_watcher_error(&WatcherError::Reindex {
+            path: path.to_string_lossy().into(),
+            source,
+        });
     }
 }
 

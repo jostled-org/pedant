@@ -10,6 +10,7 @@ use std::fs;
 use pedant_mcp::index::WorkspaceIndex;
 
 use crate::project_fixture::build_project_workspace;
+use crate::reindex_support::assert_reindexed;
 
 /// The member's non-Rust source, with a network import the index records.
 const MEMBER_SCRIPT: &str = "crates/member/scripts/fetch.py";
@@ -81,7 +82,7 @@ fn non_rust_source_belongs_to_the_package_cargo_puts_it_in() {
     // A reindex reads the same package boundary the startup walk does.
     for (relative, owners) in OWNERSHIP_ROWS {
         let script = tmp.path().join(relative);
-        index.reindex_file(&script).unwrap();
+        assert_reindexed(&mut index, &script);
         let key = script.to_string_lossy().into_owned();
         assert_eq!(
             &*owners_of(&index, &key),

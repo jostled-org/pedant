@@ -1,10 +1,8 @@
+//! Every check: its code, category, and the rationale `explain` prints.
+
 use std::sync::Arc;
 
-use crate::violation::CheckRationale;
-
-const NESTED_CONDITIONAL_PROBLEM: &str = "Conditional-in-conditional creates combinatorial complexity. A 2-branch if inside a 3-branch match is 6 paths. Hard to ensure all paths are tested.";
-const NESTED_CONDITIONAL_FIX: &str = "Use tuple patterns `match (a, b) { ... }`, match guards `Some(x) if x > 0 => ...`, or extract to functions.";
-const NESTED_CONDITIONAL_EXCEPTION: &str = "None. Refactoring is always possible.";
+use super::define::define_checks;
 
 /// Structured detail carried by an `item-visibility-policy` finding, surfaced
 /// as `subject`/`expected`/`observed` in JSON output.
@@ -18,115 +16,9 @@ pub struct VisibilityDetail {
     pub observed: Arc<str>,
 }
 
-/// Catalog entry for a single check, displayed by `--list-checks` and `--explain`.
-#[derive(Debug, Clone, Copy)]
-pub struct CheckInfo {
-    /// Kebab-case identifier (e.g., `"max-depth"`).
-    pub code: &'static str,
-    /// One-line summary for the checks table.
-    pub description: &'static str,
-    /// Grouping key (e.g., `"nesting"`, `"dispatch"`, `"structure"`).
-    pub category: &'static str,
-    /// `true` when the pattern is disproportionately common in LLM output.
-    pub llm_specific: bool,
-}
-
-/// Defines all check metadata in one place and generates:
-/// - `ViolationType` enum (unit and data-carrying variants)
-/// - `ViolationType::code()` returning the short code string
-/// - `ViolationType::category()` returning the category
-/// - `ViolationType::rationale()` returning `CheckRationale`
-/// - `lookup_rationale()` free function
-/// - `ALL_CHECKS` constant array of `CheckInfo`
-macro_rules! define_checks {
-    // Entry point: collect all check declarations, then emit everything.
-    (
-        $(
-            $variant:ident $({ $field:ident : $ftype:ty })? => {
-                code: $code:expr,
-                description: $desc:literal,
-                category: $cat:expr,
-                problem: $problem:expr,
-                fix: $fix:expr,
-                exception: $exception:expr,
-                llm_specific: $llm:expr $(,)?
-            }
-        ),+ $(,)?
-    ) => {
-        /// The kind of violation detected.
-        #[derive(Debug, Clone, PartialEq, Eq)]
-        pub enum ViolationType {
-            $(
-                #[doc = $desc]
-                $variant $({
-                    #[doc = "The matched pattern."]
-                    $field: $ftype
-                })?,
-            )+
-        }
-
-        impl ViolationType {
-            /// Returns the short code string used in output (e.g., `"max-depth"`).
-            pub fn code(&self) -> &'static str {
-                match self {
-                    $(
-                        Self::$variant $({ $field: _ })? => $code,
-                    )+
-                }
-            }
-
-            /// Returns the check category name (e.g., `"nesting"`, `"dispatch"`).
-            pub fn category(&self) -> &'static str {
-                match self {
-                    $(
-                        Self::$variant $({ $field: _ })? => $cat,
-                    )+
-                }
-            }
-
-            /// Returns the detailed rationale explaining why this check exists.
-            pub fn rationale(&self) -> CheckRationale {
-                match self {
-                    $(
-                        Self::$variant $({ $field: _ })? => CheckRationale {
-                            problem: $problem,
-                            fix: $fix,
-                            exception: $exception,
-                            llm_specific: $llm,
-                        },
-                    )+
-                }
-            }
-        }
-
-        /// Look up a ViolationType by its code string for rationale display.
-        pub fn lookup_rationale(code: &str) -> Option<CheckRationale> {
-            match code {
-                $(
-                    $code => Some(CheckRationale {
-                        problem: $problem,
-                        fix: $fix,
-                        exception: $exception,
-                        llm_specific: $llm,
-                    }),
-                )+
-                _ => None,
-            }
-        }
-
-        /// All available checks.
-        pub const ALL_CHECKS: &[CheckInfo] = &[
-            $(
-                CheckInfo {
-                    code: $code,
-                    description: $desc,
-                    category: $cat,
-                    llm_specific: $llm,
-                },
-            )+
-        ];
-    };
-}
+const NESTED_CONDITIONAL_PROBLEM: &str = "Conditional-in-conditional creates combinatorial complexity. A 2-branch if inside a 3-branch match is 6 paths. Hard to ensure all paths are tested.";
+const NESTED_CONDITIONAL_FIX: &str = "Use tuple patterns `match (a, b) { ... }`, match guards `Some(x) if x > 0 => ...`, or extract to functions.";
+const NESTED_CONDITIONAL_EXCEPTION: &str = "None. Refactoring is always possible.";
 
 define_checks! {
     MaxDepth => {
@@ -424,6 +316,159 @@ define_checks! {
         problem: "A file that accumulates many unrelated items becomes a dumping ground: hard to navigate, review, and reason about, and a sign that distinct concerns were never split into modules. Per-function and per-type size checks miss it because each item can be small while the file as a whole is enormous.",
         fix: "Split the file into focused modules grouped by concern, and re-export from the module root.",
         exception: "Generated files, or a documented aggregation point with a per-path threshold override recording the rationale.",
+        llm_specific: false,
+    },
+    ExplicitAny => {
+        code: "explicit-any",
+        description: "TypeScript `any` type",
+        category: "script",
+        problem: "`any` switches type checking off for every value it touches, and it spreads: whatever reads an `any` gets `any` back. A codebase gains it one escape hatch at a time, usually where a type was hard to write.",
+        fix: "Use `unknown` and narrow it with a check, or write the type. For a third-party gap, declare the shape you rely on.",
+        exception: "A boundary that receives truly untyped data and validates it on the next line, with a path override recording why.",
+        llm_specific: false,
+    },
+    DoubleAssertion => {
+        code: "double-assertion",
+        description: "Type assertion through another assertion",
+        category: "script",
+        problem: "`x as unknown as T` tells the compiler to accept a type it has already proven wrong. It is the strongest way TypeScript offers to lie, and it hides the bug the compiler found.",
+        fix: "Fix the types so a single assertion, or none, suffices. For data from outside, check its shape at runtime and let the check narrow it.",
+        exception: "Test doubles that stand in for a large interface, kept in a test path override.",
+        llm_specific: false,
+    },
+    NonNullAssertion => {
+        code: "non-null-assertion",
+        description: "TypeScript non-null assertion `!`",
+        category: "script",
+        problem: "`x!` claims a value is present without checking. When the claim is wrong the failure surfaces later and elsewhere, as an `undefined` the type said could not happen.",
+        fix: "Narrow with a check and handle the absent case, or use `??` with a real default. Change the type when the value can never be absent.",
+        exception: "None that a check and an early return cannot express.",
+        llm_specific: false,
+    },
+    TsSuppression => {
+        code: "ts-suppression",
+        description: "`@ts-ignore` or `@ts-nocheck` comment",
+        category: "script",
+        problem: "`@ts-ignore` silences every error on the next line, including ones that appear later, and `@ts-nocheck` silences a whole file. Neither says what it hides, and neither notices when the error goes away.",
+        fix: "Fix the error. When it must stay, use `@ts-expect-error` with the reason: it fails once the error is gone.",
+        exception: "Generated files, excluded with a path override.",
+        llm_specific: false,
+    },
+    EmptyCatch => {
+        code: "empty-catch",
+        description: "`catch` block with no statement",
+        category: "script",
+        problem: "An empty `catch` swallows every error the `try` raises, including ones nobody anticipated. A comment inside explains the intent but still swallows the error.",
+        fix: "Handle the error, rethrow it, or let it propagate. To ignore one known error, test for it and rethrow the rest.",
+        exception: "Best-effort cleanup whose failure cannot matter, kept in a path override that records why.",
+        llm_specific: false,
+    },
+    DroppedErrorCause => {
+        code: "dropped-error-cause",
+        description: "Error thrown in `catch` without the caught error",
+        category: "script",
+        problem: "Throwing a new error from a `catch` without the caught one discards its stack and message. The report then names where the error was rethrown, not where it happened.",
+        fix: "Pass the caught error as the cause: `throw new AppError('…', { cause: error })`.",
+        exception: "None. A wrapper that wants a clean message can still carry the cause.",
+        llm_specific: false,
+    },
+    AsyncForEach => {
+        code: "async-foreach",
+        description: "Async callback passed to `forEach`",
+        category: "script",
+        problem: "`forEach` ignores the promise each async callback returns. The loop finishes before the work does, nothing waits for it, and a rejection escapes every surrounding `try`.",
+        fix: "Use `for…of` with `await` for sequential work, or `await Promise.all(items.map(async …))` for concurrent work.",
+        exception: "None. A deliberately unawaited fan-out should say so with `void` on each promise.",
+        llm_specific: false,
+    },
+    AsyncPromiseExecutor => {
+        code: "async-promise-executor",
+        description: "Async function passed to `new Promise`",
+        category: "script",
+        problem: "The `Promise` constructor ignores the promise an async executor returns, so an error thrown after its first `await` never rejects the new promise. The caller waits forever or gets an unhandled rejection.",
+        fix: "Drop the `new Promise` wrapper and make the enclosing function async, or keep the executor synchronous.",
+        exception: "None.",
+        llm_specific: false,
+    },
+    JsonClone => {
+        code: "json-clone",
+        description: "`JSON.parse(JSON.stringify(…))` deep copy",
+        category: "script",
+        problem: "A JSON round trip loses `Date`, `Map`, `Set`, `undefined`, and class identity, and it throws on cycles and `BigInt`. It also serializes the whole value to a string first.",
+        fix: "Use `structuredClone`, which keeps those types and handles cycles.",
+        exception: "Code that must also strip what JSON cannot represent, with a comment that says so.",
+        llm_specific: false,
+    },
+    NestedTernary => {
+        code: "nested-ternary",
+        description: "Ternary expression inside a ternary",
+        category: "script",
+        problem: "Each nested conditional doubles the paths a reader must hold, and the operator precedence of a chain is easy to misread.",
+        fix: "Use `if` statements with early returns, a `switch`, or a lookup object.",
+        exception: "None.",
+        llm_specific: false,
+    },
+    ConsoleLog => {
+        code: "console-log",
+        description: "`console` debugging output left in source",
+        category: "script",
+        problem: "Debug output left in source writes noise to every user's console or log and may print data that was never meant to leave the process.",
+        fix: "Remove it, or route it through the project's logger. `console.warn` and `console.error` are not flagged.",
+        exception: "Command-line tools whose output is `console.log`, excluded with a path override.",
+        llm_specific: false,
+    },
+    EffectAsDerived => {
+        code: "effect-as-derived",
+        description: "`$effect` that only assigns one value",
+        category: "svelte",
+        problem: "An effect that only assigns a value from others runs after the render, so the value is stale for one frame and every read of it pays a second update. Svelte cannot see the dependency at compile time.",
+        fix: "Declare the value with `$derived(expression)`, or `$derived.by(() => …)` for a body.",
+        exception: "None. An effect that also does other work is not flagged.",
+        llm_specific: true,
+    },
+    StateNeverWritten => {
+        code: "state-never-written",
+        description: "Primitive `$state` that nothing writes",
+        category: "svelte",
+        problem: "Reactive state that is never assigned never changes, so the rune adds a signal and its tracking for a constant, and tells the reader to expect a change that never comes.",
+        fix: "Declare it with `const` and no rune. Objects and arrays are not flagged, because a method call can change them.",
+        exception: "None.",
+        llm_specific: true,
+    },
+    UnbindablePropWrite => {
+        code: "unbindable-prop-write",
+        description: "Write to a prop not marked `$bindable()`",
+        category: "svelte",
+        problem: "A prop the parent owns is overwritten the next time the parent renders, so a local write to it is lost without warning, and the parent never learns of it.",
+        fix: "Mark the prop `$bindable()` and bind it in the parent, call a callback prop, or copy the prop into local `$state`.",
+        exception: "None.",
+        llm_specific: true,
+    },
+    StoreInComponent => {
+        code: "store-in-component",
+        description: "`svelte/store` import in a component",
+        category: "svelte",
+        problem: "In Svelte 5 a component's own reactive values are runes. A store adds subscriptions, the `$store` prefix, and a second model of reactivity for state that `$state` and `$derived` hold directly.",
+        fix: "Use `$state` and `$derived` in the component, and a `.svelte.js` or `.svelte.ts` module for state that components share. A component's `<script module>` is not flagged.",
+        exception: "A component that subscribes to a library's store, kept in a path override that records why.",
+        llm_specific: true,
+    },
+    SvelteLegacySyntax => {
+        code: "svelte-legacy-syntax",
+        description: "Svelte 4 syntax that runes replace",
+        category: "svelte",
+        problem: "`export let`, `$:`, `on:` directives, slots, `createEventDispatcher`, and `$$props` are the Svelte 4 model. A component that uses them runs in legacy mode, and mixing them with runes is an error.",
+        fix: "Use `$props()`, `$derived` or `$effect`, event attributes such as `onclick`, snippets with `{@render}`, callback props, and rest props.",
+        exception: "A component mid-migration, kept in a path override that records why.",
+        llm_specific: true,
+    },
+    RawHtml => {
+        code: "raw-html",
+        description: "`{@html}` of a value that is not a literal",
+        category: "svelte",
+        problem: "`{@html}` inserts a string as markup with no escaping. Any part of it that a user controls can run script in the page.",
+        fix: "Render the value as text with `{value}`, or sanitize it with a vetted sanitizer before it reaches `{@html}`. A string literal is not flagged.",
+        exception: "Markup the build produces from trusted sources, kept in a path override that records why.",
         llm_specific: false,
     },
 }

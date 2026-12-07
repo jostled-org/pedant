@@ -108,8 +108,8 @@ impl GatedEdge {
 
 /// Every gated first-party edge in the published workspace.
 ///
-/// The Go resolution surface is why `pedant-syntax` releases before
-/// `pedant-core`, and the two code-intelligence edges are why `pedant-core` and
+/// The Go resolution surface and the script facts are why `pedant-syntax`
+/// releases before `pedant-core`, and the two code-intelligence edges are why `pedant-core` and
 /// `pedant-graph` release before `pedant-snippet`. Cargo replaces a path edge
 /// with a registry edge while packaging, and it does that for an optional
 /// dependency exactly as it does for an unconditional one — so the release
@@ -117,15 +117,15 @@ impl GatedEdge {
 /// on.
 ///
 /// `default_on` is the difference between the two kinds of gate. `pedant-core`
-/// keeps the Go grammar off unless a consumer asks, because a build that asked
-/// for something else must not link a parser. `pedant-snippet` is an installed
+/// keeps the Go and script grammars off unless a consumer asks, because a
+/// build that asked for something else must not link a parser. `pedant-snippet` is an installed
 /// application whose whole job is answering for a mixed repository, so its
 /// default turns both graph producers on and a library consumer opts down.
 pub(crate) const GATED_EDGES: &[GatedEdge] = &[
     GatedEdge {
         consumer: "pedant-core",
         dependency: "pedant-syntax",
-        selectors: &["go-resolution"],
+        selectors: &["go-resolution", "script-ir"],
         default_on: false,
     },
     GatedEdge {

@@ -62,4 +62,7 @@ capability_variants! {
     SystemTime => "system_time",
     /// Proc macro definition (code execution at compile time).
     ProcMacro => "proc_macro",
+    /// Code built at runtime and run: `eval`, a `Function` constructor, or a
+    /// module loaded by a computed name.
+    DynamicCode => "dynamic_code",
 }

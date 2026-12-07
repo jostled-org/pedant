@@ -17,6 +17,10 @@ ts-javascript = ["_ts_generic", "dep:tree-sitter-javascript"]
 ts-typescript = ["_ts_generic", "dep:tree-sitter-typescript"]
 ts-go = ["_ts", "dep:tree-sitter-go"]
 ts-bash = ["_ts_generic", "dep:tree-sitter-bash"]
+# A component is markup around JavaScript and TypeScript regions, and every
+# reader of one parses those regions, so the feature links both grammars that
+# read them beside the Svelte grammar that finds them.
+ts-svelte = ["ts-javascript", "ts-typescript", "dep:tree-sitter-svelte-ng"]
 # Internal, and never selected on its own: it means "this build links at least
 # one grammar", so every `ts-*` feature enables it. The shared tree-sitter
 # module, the traversal, and the tree-sitter arm of backend dispatch gate on
@@ -61,6 +65,7 @@ tree-sitter-javascript = { version = "0.25", optional = true }
 tree-sitter-typescript = { version = "0.23", optional = true }
 tree-sitter-go = { version = "0.25", optional = true }
 tree-sitter-bash = { version = "0.25", optional = true }
+tree-sitter-svelte-ng = { version = "1.0.2", optional = true }
 
 [dev-dependencies]
 serde_json = "1"

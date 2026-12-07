@@ -6,6 +6,14 @@ use crate::violation::{Violation, ViolationType};
 
 use super::common::emit_violation;
 
+/// The `max-depth` message for a construct of any language.
+pub(in crate::style) fn depth_message(depth: usize, config: &CheckConfig) -> String {
+    format!(
+        "nesting depth {depth} exceeds limit of {}",
+        config.max_depth
+    )
+}
+
 pub(super) fn check_control_flow(
     ir: &FileIr,
     config: &CheckConfig,
@@ -19,10 +27,7 @@ pub(super) fn check_control_flow(
                 fp,
                 cf.span,
                 ViolationType::MaxDepth,
-                format!(
-                    "nesting depth {} exceeds limit of {}",
-                    cf.depth, config.max_depth
-                ),
+                depth_message(cf.depth, config),
             );
         }
 

@@ -5,7 +5,7 @@
 [![dependencies](https://deps.rs/crate/pedant/latest/status.svg)](https://deps.rs/crate/pedant)
 [![license](https://img.shields.io/crates/l/pedant)](LICENSE-MIT)
 
-**pedant** maps what code can do — network access, filesystem operations, crypto, process execution — across Rust, Python, JavaScript/TypeScript, Go, and Bash. It hashes dependency source on every build and alerts when capabilities change. A supply chain attack that adds `file_read` or `env_access` to a library is caught before the compromised code runs.
+**pedant** maps what code can do — network access, filesystem operations, crypto, process execution — across Rust, Python, JavaScript/TypeScript, Svelte, Go, and Bash. It hashes dependency source on every build and alerts when capabilities change. A supply chain attack that adds `file_read` or `env_access` to a library is caught before the compromised code runs.
 
 ## What it catches
 
@@ -197,16 +197,17 @@ Directories are searched recursively for any file pedant recognizes. Build direc
 | `unsafe_code` | `unsafe` blocks, `unsafe fn`, `unsafe impl` |
 | `ffi` | `extern` blocks, `ctypes`, `import "C"` |
 | `crypto` | `ring`, `openssl`, PEM blocks, hex keys, credential prefixes |
-| `system_time` | `SystemTime`, `chrono`, `time` |
+| `system_time` | `SystemTime`, `chrono`, `time`, `Date.now()` |
 | `proc_macro` | `#[proc_macro]`, `#[proc_macro_derive]` |
+| `dynamic_code` | `eval()`, `new Function()`, `vm`, `import()` of a computed name (JavaScript and TypeScript) |
 
 Capability-combination rules evaluate per group: one language in one execution context (runtime, build hook, install hook, or generator). A build script, an npm install hook, and the library they ship are three groups, so their findings never combine into one rule. `--cross-language` merges languages only; execution contexts stay apart. The gate judges Rust data flows in the Rust runtime group. The MCP server groups each crate the same way.
 
-See [examples/capability-detection.md](examples/capability-detection.md) for the full guide: output format, all 24 gate rules, multi-language details, string literal analysis, attestation, and diffing.
+See [examples/capability-detection.md](examples/capability-detection.md) for the full guide: output format, all 25 gate rules, multi-language details, string literal analysis, attestation, and diffing.
 
-## Style Checks (Rust)
+## Style Checks (Rust, JavaScript, TypeScript, Svelte)
 
-33 checks across five categories. Nesting checks run by default. Everything else needs `.pedant.toml`: most are off until you enable them, while the rule-driven checks (`item-visibility-policy`, `flat-module-family`, `feature-boundary`) are on by default but stay silent until you give them rules.
+50 checks across seven categories. Nesting checks run by default. Everything else needs `.pedant.toml`: most are off until you enable them, while the rule-driven checks (`item-visibility-policy`, `flat-module-family`, `feature-boundary`) are on by default but stay silent until you give them rules.
 
 ```bash
 pedant check src                    # a directory — pedant recurses it
@@ -226,6 +227,12 @@ Pass directories rather than a `**` glob. Recursion happens inside pedant, so ev
 | Structure (per file) | `mixed-concerns`, `inline-tests`, `let-underscore-result`, `high-param-count`, `long-function-body`, `module-root-definitions`, `large-source-file`, `high-method-count`, `item-visibility-policy`, `ungated-test-api` |
 | Structure (whole project) | `conflicting-module-root`, `flat-module-family`, `feature-boundary`, `scattered-inherent-impl` |
 | Naming | `generic-naming` |
+| Script (JavaScript and TypeScript) | `explicit-any`, `double-assertion`, `non-null-assertion`, `ts-suppression`, `empty-catch`, `dropped-error-cause`, `async-foreach`, `async-promise-executor`, `json-clone`, `nested-ternary`, `console-log` |
+| Svelte | `effect-as-derived`, `state-never-written`, `unbindable-prop-write`, `store-in-component`, `svelte-legacy-syntax`, `raw-html` |
+
+`pedant check` judges `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.mts`, and `.cts` files beside Rust ones, under the same config and path overrides. Some Rust checks apply to scripts with the same meaning and switches: `max-depth` counts `if`, `switch`, loops, and `try`; `nested-if`, `else-chain`, and `forbidden-else` read `if` statements; `high-param-count`, `long-function-body`, and `large-source-file` read functions and files; and `high-method-count` reads class members. The script checks are off until you enable them. A script the grammar cannot parse fails `check` with exit 2, as Rust source that does not parse does. Type-aware rules, such as floating promises, need a type checker and are not in pedant.
+
+`pedant check` judges `.svelte` components too. Each region of a component, its `<script>` blocks and each markup expression, is read as JavaScript or TypeScript as its `lang` says, and markup follows the instance script. Every script check applies to every region, and each violation gives the line and column you wrote. `large-source-file` counts the whole component. The Svelte checks are off until you enable them. `effect-as-derived` and `state-never-written` read runes, so they also judge `.svelte.js` and `.svelte.ts` modules. `unbindable-prop-write` judges `$props()`, which only a component declares. `store-in-component`, `svelte-legacy-syntax`, and `raw-html` judge a component's instance script and markup only, because a `<script module>` may export a `let` or make a shared store. A component the Svelte grammar cannot parse, or a region the script grammar cannot parse, fails `check` with exit 2.
 
 The project-level checks read the source tree and Cargo metadata rather than a single file, so run them from the workspace root and give them the whole tree — `feature-boundary` shells out to `cargo metadata`.
 
@@ -322,6 +329,16 @@ source_file_deny_lines = 1000      # deny tier: fails the run
 check_high_method_count = true
 max_methods = 40
 check_module_root_definitions = true
+
+# JavaScript and TypeScript checks, off by default. Each switch is the check
+# code with underscores: `explicit-any` is `check_explicit_any`.
+check_explicit_any = true
+check_empty_catch = true
+check_console_log = true
+
+# Svelte checks, off by default, named the same way.
+check_svelte_legacy_syntax = true
+check_raw_html = true
 
 [forbid_calls]
 enabled = true

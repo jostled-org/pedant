@@ -95,15 +95,15 @@ jobs:
         with:
           paths: pedant-snippet/tests pedant-syntax/tests
           max-source-file-lines: '500'
-      # The roots and `#[path]` support trees this resolution work owns. Each
-      # root is named on its own and each support tree whole, rather than the
-      # five crates' `tests/` directories, because the rest of those directories
-      # is older harnesses this list does not claim to have brought up to the
-      # structural bar. A support tree is never named child by child: the child
-      # it omitted would be the one nothing checks.
+      # The roots and `#[path]` support trees the resolution and script-style
+      # work own. Each root is named on its own and each support tree whole,
+      # rather than the crates' `tests/` directories, because the rest of those
+      # directories is older harnesses this list does not claim to have brought
+      # up to the structural bar. A support tree is never named child by child:
+      # the child it omitted would be the one nothing checks.
       - uses: ./.github/actions/pedant-check
         with:
-          paths: pedant-types/tests/serialization.rs pedant-types/tests/serialization_support pedant-syntax/tests/enclosing_unit.rs pedant-lang/tests/detection.rs pedant-lang/tests/capability.rs pedant-lang/tests/capability_support pedant-snippet/tests/interfaces.rs pedant-core/tests/substrate.rs pedant-core/tests/substrate_support pedant-graph/tests/graph.rs pedant-graph/tests/graph_support pedant-core/tests/semantic.rs pedant-core/tests/semantic_support pedant/tests/gate_cli.rs pedant/tests/gate_cli_support pedant/tests/package_support pedant/tests/supply_chain.rs pedant/tests/supply_chain_support pedant-core/tests/gate.rs pedant-core/tests/gate_support pedant-mcp/tests/index.rs pedant-mcp/tests/index_support pedant-mcp/tests/watcher.rs pedant-mcp/tests/watcher_support pedant-mcp/tests/tools.rs pedant-mcp/tests/tools_support pedant-mcp/tests/integration.rs pedant-mcp/tests/integration_support pedant-mcp/tests/fixture_support test-support/process-guard/src
+          paths: pedant-types/tests/serialization.rs pedant-types/tests/serialization_support pedant-syntax/tests/enclosing_unit.rs pedant-lang/tests/detection.rs pedant-lang/tests/capability.rs pedant-lang/tests/capability_support pedant-snippet/tests/interfaces.rs pedant-core/tests/substrate.rs pedant-core/tests/substrate_support pedant-graph/tests/graph.rs pedant-graph/tests/graph_support pedant-core/tests/semantic.rs pedant-core/tests/semantic_support pedant/tests/gate_cli.rs pedant/tests/gate_cli_support pedant/tests/package_support pedant/tests/supply_chain.rs pedant/tests/supply_chain_support pedant-core/tests/gate.rs pedant-core/tests/gate_support pedant-mcp/tests/index.rs pedant-mcp/tests/index_support pedant-mcp/tests/watcher.rs pedant-mcp/tests/watcher_support pedant-mcp/tests/tools.rs pedant-mcp/tests/tools_support pedant-mcp/tests/integration.rs pedant-mcp/tests/integration_support pedant-mcp/tests/fixture_support pedant-core/tests/integration.rs pedant-core/tests/integration_support pedant-core/tests/script_style_support pedant/tests/integration.rs pedant/tests/integration_support test-support/process-guard/src
           max-source-file-lines: '500'
       - uses: ./.github/actions/pedant-gate
         with:
@@ -117,8 +117,8 @@ jobs:
       - run: cargo test --workspace --exclude pedant --features semantic
       - run: cargo test -p pedant --features resolution-test-support --test supply_chain snapshot_capability_projection_reuses_stored_file_ir -- --exact
       - run: cargo test -p pedant-mcp --features completion-proof-support --test integration relative_completion_paths_are_anchored_to_workspace_root -- --exact
-      - run: RUSTDOCFLAGS="-D missing_docs" cargo doc --no-deps
-      - run: RUSTDOCFLAGS="-D missing_docs" cargo doc --no-deps --features semantic
+      - run: RUSTDOCFLAGS="-D missing_docs -D warnings" cargo doc --no-deps
+      - run: RUSTDOCFLAGS="-D missing_docs -D warnings" cargo doc --no-deps --features semantic
       # The substrate configurations. Clippy rather than `cargo check`, because
       # dead code is the failure mode the item-level `checks` gates guard and
       # `cargo check` does not fail on it; the workspace declares no
@@ -126,10 +126,17 @@ jobs:
       # alone is not enough either: these invocations omit `--all-targets`, so
       # they never compile the test targets, hence the paired `cargo test`.
       - run: cargo clippy -p pedant-core --no-default-features -- -D warnings
-      - run: RUSTDOCFLAGS="-D missing_docs" cargo doc --no-deps -p pedant-core --no-default-features
+      - run: RUSTDOCFLAGS="-D missing_docs -D warnings" cargo doc --no-deps -p pedant-core --no-default-features
       - run: cargo clippy -p pedant-core --no-default-features --features semantic -- -D warnings
       - run: cargo test -p pedant-core --no-default-features
       - run: cargo test -p pedant-core --no-default-features --features semantic
+      # The script layer: facts alone, then facts with their judgment. Each is
+      # a build no other row compiles, since every consumer that enables
+      # `script-checks` also brings the default `checks`.
+      - run: cargo clippy -p pedant-core --no-default-features --features script-ir --all-targets -- -D warnings
+      - run: cargo clippy -p pedant-core --no-default-features --features script-checks --all-targets -- -D warnings
+      - run: RUSTDOCFLAGS="-D missing_docs -D warnings" cargo doc --no-deps -p pedant-core --no-default-features --features script-checks
+      - run: cargo test -p pedant-core --no-default-features --features script-checks
       # The third boundary check, and the only one that needs a build: it runs
       # pedant's own capability detection over the two first-party trees, so a
       # new write, spawn, or network call there fails here rather than arriving
@@ -154,9 +161,9 @@ jobs:
       # own artifact stream.
       - run: .github/scripts/check_code_intelligence_configurations.sh
       - run: cargo clippy -p pedant-graph --all-targets -- -D warnings
-      - run: RUSTDOCFLAGS="-D missing_docs" cargo doc --no-deps -p pedant-graph
+      - run: RUSTDOCFLAGS="-D missing_docs -D warnings" cargo doc --no-deps -p pedant-graph
       - run: cargo clippy -p pedant-syntax -p pedant-snippet --all-targets --all-features -- -D warnings
-      - run: RUSTDOCFLAGS="-D missing_docs" cargo doc --no-deps -p pedant-syntax -p pedant-snippet --all-features
+      - run: RUSTDOCFLAGS="-D missing_docs -D warnings" cargo doc --no-deps -p pedant-syntax -p pedant-snippet --all-features
       # `pedant-syntax` gates parser dispatch on each backend feature, so every
       # configuration a consumer can enable is its own compile path and
       # `--all-features` proves nothing about the one that enables `rust` alone.
@@ -172,22 +179,35 @@ jobs:
       - run: cargo clippy -p pedant-syntax --no-default-features --features ts-typescript --all-targets -- -D warnings
       - run: cargo clippy -p pedant-syntax --no-default-features --features ts-go --all-targets -- -D warnings
       - run: cargo clippy -p pedant-syntax --no-default-features --features ts-bash --all-targets -- -D warnings
+      - run: cargo clippy -p pedant-syntax --no-default-features --features ts-svelte --all-targets -- -D warnings
+      # A doc link to an item behind another feature resolves under
+      # `--all-features` and breaks under one grammar alone, so each
+      # single-feature configuration is documented too.
+      - run: RUSTDOCFLAGS="-D missing_docs -D warnings" cargo doc --no-deps -p pedant-syntax --no-default-features
+      - run: RUSTDOCFLAGS="-D missing_docs -D warnings" cargo doc --no-deps -p pedant-syntax --no-default-features --features rust
+      - run: RUSTDOCFLAGS="-D missing_docs -D warnings" cargo doc --no-deps -p pedant-syntax --no-default-features --features ts-python
+      - run: RUSTDOCFLAGS="-D missing_docs -D warnings" cargo doc --no-deps -p pedant-syntax --no-default-features --features ts-javascript
+      - run: RUSTDOCFLAGS="-D missing_docs -D warnings" cargo doc --no-deps -p pedant-syntax --no-default-features --features ts-typescript
+      - run: RUSTDOCFLAGS="-D missing_docs -D warnings" cargo doc --no-deps -p pedant-syntax --no-default-features --features ts-go
+      - run: RUSTDOCFLAGS="-D missing_docs -D warnings" cargo doc --no-deps -p pedant-syntax --no-default-features --features ts-bash
+      - run: RUSTDOCFLAGS="-D missing_docs -D warnings" cargo doc --no-deps -p pedant-syntax --no-default-features --features ts-svelte
       # `pedant-lang` forwards each backend to `pedant-syntax`, so every
       # single-feature configuration is a separate compile path. These carry
       # `--all-targets` for the same reason the block above does:
-      # `tests/capability.rs` gates twelve tests on individual `ts-*` features,
-      # and without it no job ever compiled one of those configurations.
+      # `tests/capability.rs` gates tests on individual `ts-*` features, and
+      # without it no job ever compiled one of those configurations.
       - run: cargo clippy -p pedant-lang --no-default-features --all-targets -- -D warnings
       - run: cargo clippy -p pedant-lang --no-default-features --features ts-python --all-targets -- -D warnings
       - run: cargo clippy -p pedant-lang --no-default-features --features ts-javascript --all-targets -- -D warnings
       - run: cargo clippy -p pedant-lang --no-default-features --features ts-typescript --all-targets -- -D warnings
       - run: cargo clippy -p pedant-lang --no-default-features --features ts-go --all-targets -- -D warnings
       - run: cargo clippy -p pedant-lang --no-default-features --features ts-bash --all-targets -- -D warnings
+      - run: cargo clippy -p pedant-lang --no-default-features --features ts-svelte --all-targets -- -D warnings
       - run: cargo test -p pedant-lang --no-default-features
       # Clippy proving a mixed `ts-*` configuration compiles is not the same as
       # running it, and until this step no job ran one. Every `#[cfg(feature =
       # "ts-*")]` test in `tests/capability.rs` gates on a single positive
-      # feature, so all twelve execute under the default-feature `cargo test`
+      # feature, so all of them execute under the default-feature `cargo test`
       # above and none under one grammar alone. This run links JavaScript and
       # leaves TypeScript, Python, Go, and Bash out — the configuration where
       # `javascript.rs::ts_grammar_enabled` must answer false for a `.ts` file

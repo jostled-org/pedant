@@ -6,6 +6,9 @@ pub mod dataflow;
 pub mod extract;
 /// IR data structures: fact types, spans, and enums.
 pub mod facts;
+/// JavaScript and TypeScript facts, from one walk over a tree-sitter tree.
+#[cfg(feature = "script-ir")]
+pub mod script;
 /// Adapter for `ra_ap_ide` semantic analysis (type resolution, trait queries).
 ///
 /// Always available — the [`SemanticContext`](semantic::SemanticContext) type

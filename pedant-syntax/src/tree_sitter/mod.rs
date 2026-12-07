@@ -12,7 +12,7 @@
 //! exact source that produced it and answers declaration questions about it
 //! without parsing, one location or a whole slice of them at a time:
 //! [`ParsedSyntax`] and [`SourceUnitAnchor`]. The traversal walks a tree and
-//! reads node text: [`walk_descendants`] and [`node_text`].
+//! reads node text: [`walk_descendants`], [`first_error`], and [`node_text`].
 
 mod parser;
 mod session;
@@ -21,6 +21,8 @@ mod traversal;
 pub use ::tree_sitter::{Node, Tree};
 
 pub(crate) use parser::links_grammar;
+#[cfg(feature = "ts-svelte")]
+pub(crate) use parser::parse_component;
 pub use parser::{parse, parse_bound};
 pub use session::{ParsedSyntax, SourceUnitAnchor};
 // Visible to the crate, not just to this module: the structure walk and the Go
@@ -28,4 +30,4 @@ pub use session::{ParsedSyntax, SourceUnitAnchor};
 // contexts it leaves, so the loop is shared rather than copied per walk.
 #[cfg(any(feature = "ts-go", feature = "_ts_generic"))]
 pub(crate) use traversal::advance;
-pub use traversal::{node_text, walk_descendants};
+pub use traversal::{first_error, node_text, walk_descendants};

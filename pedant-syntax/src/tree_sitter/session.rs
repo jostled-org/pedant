@@ -95,7 +95,7 @@ impl<'source> ParsedSyntax<'source> {
     /// recovery tree states no complete declaration inventory to select from,
     /// and every slot is `None` when the backend refuses.
     ///
-    /// A Go session answers through [`GoFileFacts`](crate::go::GoFileFacts),
+    /// A Go session answers through `go::GoFileFacts` (feature `ts-go`),
     /// which is the sole Go declaration index and states the whole selection
     /// rule for it. Restating that rule here is what let the two drift.
     pub fn enclosing_unit_anchors(&self, at: &[Location]) -> Box<[Option<SourceUnitAnchor>]> {
@@ -166,7 +166,7 @@ impl<'source> ParsedSyntax<'source> {
     /// Every logical structure this session's source states.
     ///
     /// Walks the bound tree once and parses nothing. Go is answered from
-    /// [`GoFileFacts`](crate::go::GoFileFacts), which is the sole Go
+    /// `go::GoFileFacts` (feature `ts-go`), which is the sole Go
     /// declaration index; every other bound grammar is answered by the shared
     /// declaration walk.
     ///

@@ -28,22 +28,42 @@ pub(super) fn check_long_function_body(
                 fp,
                 func.span,
                 ViolationType::LongFunctionBody,
-                format!(
-                    "`{}` body spans {} lines (limit: {}), extract cohesive sections into helpers",
-                    func.name, func.body_line_count, config.max_function_body_lines
-                ),
+                long_body_message(&func.name, func.body_line_count, config),
             );
         }
     }
 }
 
+/// The `long-function-body` message for a function of any language.
+pub(in crate::style) fn long_body_message(
+    name: &str,
+    lines: usize,
+    config: &CheckConfig,
+) -> String {
+    format!(
+        "`{name}` body spans {lines} lines (limit: {}), extract cohesive sections into helpers",
+        config.max_function_body_lines
+    )
+}
+
 /// Flag whole source files that exceed the configured line ceilings.
+pub(super) fn check_large_source_file(
+    ir: &FileIr,
+    config: &CheckConfig,
+    fp: &Arc<str>,
+    violations: &mut Vec<Violation>,
+) {
+    check_source_line_count(ir.source_line_count, config, fp, violations);
+}
+
+/// Judge a file of `lines` lines against the configured line ceilings, for a
+/// file in any language.
 ///
 /// The denial ceiling emits a blocking `Deny`; the warning ceiling emits an
 /// advisory `Warn` that is reported but does not fail the run. A threshold of
 /// `0` disables that tier. Denial takes precedence when both would fire.
-pub(super) fn check_large_source_file(
-    ir: &FileIr,
+pub(in crate::style) fn check_source_line_count(
+    lines: usize,
     config: &CheckConfig,
     fp: &Arc<str>,
     violations: &mut Vec<Violation>,
@@ -51,7 +71,6 @@ pub(super) fn check_large_source_file(
     if !config.check_large_source_file {
         return;
     }
-    let lines = ir.source_line_count;
     let deny = config.source_file_deny_lines;
     let warn = config.source_file_warn_lines;
 

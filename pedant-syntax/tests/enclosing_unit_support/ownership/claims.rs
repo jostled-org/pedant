@@ -60,6 +60,12 @@ const MODULE_INVENTORY: &[&str] = &[
     "structure/recognize.rs",
     "structure/rust.rs",
     "structure/ts.rs",
+    "svelte/error.rs",
+    "svelte/extract.rs",
+    "svelte/mod.rs",
+    "svelte/model.rs",
+    "svelte/position.rs",
+    "svelte/split.rs",
     "tree_sitter/mod.rs",
     "tree_sitter/parser.rs",
     "tree_sitter/session.rs",
@@ -295,11 +301,26 @@ fn parse_bound_propagates_parser_failure_as_absence() {
     let parse = owner(&file, "parse", PARSER_MODULE);
     let parse_scan = SourceScan::of_block(&parse.block);
     assert_eq!(
-        parse_scan.method_calls("parse"),
+        parse_scan.calls("parse_with"),
         1,
-        "`parse` must call `Parser::parse` exactly once"
+        "`parse` must take the one parser route exactly once"
+    );
+    assert_eq!(
+        parse_scan.try_expressions, 1,
+        "`parse` must propagate a missing grammar with `?`"
     );
     assert_no_fallback(&parse_scan, "parse");
+
+    // The Svelte component parse and the language parse share one route, so
+    // the propagation is proven once, where the parser runs.
+    let parse_with = owner(&file, "parse_with", PARSER_MODULE);
+    let route_scan = SourceScan::of_block(&parse_with.block);
+    assert_eq!(
+        route_scan.method_calls("parse"),
+        1,
+        "`parse_with` must call `Parser::parse` exactly once"
+    );
+    assert_no_fallback(&route_scan, "parse_with");
 }
 
 /// No body on the absence path may invent a value in place of `None`.

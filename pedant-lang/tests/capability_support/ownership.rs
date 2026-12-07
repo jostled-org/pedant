@@ -25,8 +25,16 @@ const MODULE_INVENTORY: &[&str] = &[
     "attribution/mod.rs",
     "attribution/symbols.rs",
     "bash.rs",
+    "component.rs",
     "go.rs",
-    "javascript.rs",
+    "javascript/fs_writes.rs",
+    "javascript/mod.rs",
+    "javascript/patterns.rs",
+    "javascript/scan.rs",
+    "javascript/sink.rs",
+    "javascript/sites.rs",
+    "javascript/text_tier.rs",
+    "javascript/tree_tier.rs",
     "lib.rs",
     "manifest.rs",
     "python.rs",
@@ -55,7 +63,7 @@ const MODULE_INVENTORY: &[&str] = &[
 const STRUCTURED_BACKENDS: &[(&str, &str)] = &[
     ("bash.rs", "-> Option<ParsedSyntax<'source>>"),
     ("go.rs", "-> Option<GoFileFacts<'source>>"),
-    ("javascript.rs", "-> Option<ParsedSyntax<'source>>"),
+    ("javascript/scan.rs", "-> Option<ParsedSyntax<'source>>"),
     ("python.rs", "-> Option<ParsedSyntax<'source>>"),
 ];
 

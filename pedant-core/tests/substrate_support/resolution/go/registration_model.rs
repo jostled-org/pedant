@@ -285,7 +285,7 @@ pub const GO_FEATURES: &[FeatureEdge] = &[
     FeatureEdge {
         package: "pedant-core",
         feature: "go-resolution",
-        selects: &["dep:pedant-syntax"],
+        selects: &["dep:pedant-syntax", "pedant-syntax/ts-go"],
     },
     FeatureEdge {
         package: "pedant-graph",
@@ -294,8 +294,8 @@ pub const GO_FEATURES: &[FeatureEdge] = &[
     },
 ];
 
-/// The one optional versioned edge `go-resolution` selects, and the grammar it
-/// asks for.
+/// The one optional versioned edge `go-resolution` selects, and the grammar the
+/// feature, not the edge, asks for.
 pub const GO_GRAMMAR_EDGE: (&str, &str, &str) = ("pedant-core", "pedant-syntax", "ts-go");
 
 /// The tracked Go checks registered in the repository workflow and ShellCheck.

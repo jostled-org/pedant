@@ -15,8 +15,23 @@ use crate::tree_sitter::session::ParsedSyntax;
 /// when the parser itself fails. Never falls back to another grammar. A
 /// recovered tree carrying error nodes is still a tree: this helper returns it.
 pub fn parse(source: &[u8], language: SyntaxLanguage) -> Option<Tree> {
+    parse_with(source, &grammar(language)?)
+}
+
+/// Parse a Svelte component with the Svelte grammar.
+///
+/// Not a [`SyntaxLanguage`]: a component names no language of its own, so no
+/// path selects this grammar and no declaration recognizer answers for it.
+/// [`crate::svelte::component`] is its one reader.
+#[cfg(feature = "ts-svelte")]
+pub(crate) fn parse_component(source: &str) -> Option<Tree> {
+    parse_with(source.as_bytes(), &tree_sitter_svelte_ng::LANGUAGE.into())
+}
+
+/// Parse `source` with one linked grammar.
+fn parse_with(source: &[u8], grammar: &::tree_sitter::Language) -> Option<Tree> {
     let mut parser = Parser::new();
-    let selected = parser.set_language(&grammar(language)?);
+    let selected = parser.set_language(grammar);
     // The two `?` above and below mean different things. `grammar` reports the
     // absence this build chose; a grammar it did link failing to load is an ABI
     // mismatch between that grammar and the tree-sitter core, which is a build

@@ -1,6 +1,6 @@
 # Capability Detection
 
-Pedant detects what code *can do* — network access, filesystem operations, unsafe code, cryptography — by scanning imports, function signatures, attributes, and string literals across Rust, Python, JavaScript/TypeScript, Go, and Bash. Capability findings enumerate behavior without judging it.
+Pedant detects what code *can do* — network access, filesystem operations, unsafe code, cryptography — by scanning imports, function signatures, attributes, and string literals across Rust, Python, JavaScript/TypeScript, Svelte, Go, and Bash. Capability findings enumerate behavior without judging it.
 
 ## Usage
 
@@ -29,6 +29,7 @@ echo 'use std::net::TcpStream;' | pedant capabilities --stdin
 | `crypto` | `ring`, `rustls`, `openssl`, `aes`, `sha2`, `hmac`, `ed25519_dalek`, `x25519_dalek` imports; PEM blocks, hex-encoded keys, base58 private keys, key prefixes, credential prefixes in string literals |
 | `system_time` | `std::time::SystemTime`, `std::time::Instant`, `chrono`, `time` imports |
 | `proc_macro` | `#[proc_macro]`, `#[proc_macro_derive]`, `#[proc_macro_attribute]` attributes |
+| `dynamic_code` | JavaScript and TypeScript only: `eval(…)`, `new Function(…)`, `Function(…)`, an import of `vm`, a `setTimeout` or `setInterval` given a string, and `import(…)` or `require(…)` of a computed name |
 
 ## Output
 
@@ -61,7 +62,7 @@ Each finding includes the capability type, source location, and evidence (the im
 
 ## Multi-Language Support
 
-Beyond Rust, pedant detects capabilities in Python, JavaScript/TypeScript, Go, and Bash. Pass any supported file to the CLI — language detection is automatic via file extension or shebang line.
+Beyond Rust, pedant detects capabilities in Python, JavaScript/TypeScript, Svelte, Go, and Bash. Pass any supported file to the CLI — language detection is automatic via file extension or shebang line.
 
 ```bash
 # Scan a mixed project
@@ -79,10 +80,15 @@ pedant gate --cross-language src/**/*.rs scripts/*.py
 | Python | `.py` | Tree-sitter AST + regex fallback |
 | JavaScript | `.js`, `.jsx`, `.mjs`, `.cjs` | Tree-sitter AST + regex fallback |
 | TypeScript | `.ts`, `.tsx`, `.mts`, `.cts` | Tree-sitter AST + regex fallback |
+| Svelte | `.svelte` | Svelte grammar, then each region as JavaScript or TypeScript + regex fallback |
 | Go | `.go` | Tree-sitter AST + regex fallback |
 | Bash | `.sh`, `.bash`, `.zsh` | Tree-sitter AST + regex fallback |
 
 Each language detects capabilities appropriate to its ecosystem — Python `import subprocess` produces `process_exec`, Go `import "net/http"` produces `network`, Bash `curl` produces `network`. Findings carry a `language` field in JSON output.
+
+In JavaScript and TypeScript, a `node:` module is the module without the scheme: `node:fs` gives the same finding as `fs`. With the grammar, call sites come from the syntax tree, so `fetch` in a comment or a string and a call to `prefetch(…)` give nothing. A write function reached from an `fs`, `fs/promises`, or `fs-extra` binding gives `file_write`. Runtime APIs name their capability: `new WebSocket(…)` and `navigator.sendBeacon(…)` give `network`, `Bun.spawn(…)` and `Deno.Command` give `process_exec`, `Deno.env` gives `env_access`, and `Date.now()`, `performance.now()`, and a bare `new Date()` give `system_time`.
+
+A Svelte component is read region by region. Its `<script>` blocks and each markup expression take the JavaScript or TypeScript analysis that their `lang` selects, and markup follows the instance script. Literal attribute values, such as an `<img src>` URL, are read as string literals are. Each finding names the component file and the line and column you wrote, and its `language` is the region's. A component the Svelte grammar cannot parse falls back to the regex tier over the whole file, as a script without its grammar does.
 
 ### Manifest Analysis
 
@@ -127,9 +133,9 @@ Gate rules evaluate capability profiles for suspicious combinations. Run with `p
 pedant gate src/**/*.rs
 ```
 
-`pedant gate` takes exactly one input mode: a file list, `--stdin`, or one Cargo project through `--project <ROOT>`. The 24 capability and data-flow rules below run in file and stdin mode. Project mode runs the four module-boundary rules instead; see [Module Boundary Rules](#module-boundary-rules).
+`pedant gate` takes exactly one input mode: a file list, `--stdin`, or one Cargo project through `--project <ROOT>`. The 25 capability and data-flow rules below run in file and stdin mode. Project mode runs the four module-boundary rules instead; see [Module Boundary Rules](#module-boundary-rules).
 
-24 built-in rules across six categories:
+25 built-in rules across six categories:
 
 **Compile-time execution** — build scripts and proc macros run at compile time with no sandboxing.
 
@@ -149,6 +155,7 @@ pedant gate src/**/*.rs
 |------|-----------|-----------------|
 | `env-access-network` | EnvAccess + Network | info |
 | `key-material-network` | Embedded key material + Network | warn |
+| `network-dynamic-code` | Network + DynamicCode | warn |
 
 **Data flow (taint tracking)** — requires `--semantic`. Tracks data from sources to sinks.
 

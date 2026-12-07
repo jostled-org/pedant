@@ -70,6 +70,9 @@ pub fn syntax_language(path: &Path, source: &str) -> Option<SyntaxLanguage> {
     match classify_path(path) {
         FileClassification::Rust => Some(SyntaxLanguage::Rust),
         FileClassification::Manifest => manifest_syntax(path),
+        // A component names no language: its regions state their own, and
+        // `crate::svelte` reads them with its own grammar.
+        FileClassification::Component => None,
         classification @ (FileClassification::Source(_)
         | FileClassification::SourceAndManifest(_)
         | FileClassification::Unsupported) => {

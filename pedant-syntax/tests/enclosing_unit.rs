@@ -196,6 +196,17 @@ mod syntax_language {
     }
 
     #[test]
+    fn a_svelte_component_is_a_container_with_no_language_of_its_own() {
+        let path = Path::new("web/src/App.svelte");
+        let source = "<script>let a;</script>\n";
+
+        assert_eq!(classify_path(path), FileClassification::Component);
+        assert_eq!(classify_path(path).language(), None);
+        assert_eq!(detect_language(path, source), None);
+        assert_eq!(pedant_syntax::syntax_language(path, source), None);
+    }
+
+    #[test]
     fn tsx_precedes_typescript_classification() {
         let tsx = Path::new("web/App.tsx");
         assert_eq!(
@@ -415,6 +426,11 @@ mod go_fact_limits;
 #[cfg(feature = "ts-bash")]
 #[path = "enclosing_unit_support/bash.rs"]
 mod bash;
+
+/// What a Svelte component's regions are, and where each sits.
+#[cfg(feature = "ts-svelte")]
+#[path = "enclosing_unit_support/svelte.rs"]
+mod svelte;
 
 /// Needs every backend linked, so it runs in the all-features configuration the
 /// plan proof names.

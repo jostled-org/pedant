@@ -20,6 +20,9 @@ mod language;
 mod location;
 mod span;
 mod structure;
+#[cfg(feature = "ts-svelte")]
+#[cfg_attr(docsrs, doc(cfg(feature = "ts-svelte")))]
+pub mod svelte;
 #[cfg(feature = "_ts")]
 #[cfg_attr(docsrs, doc(cfg(feature = "_ts")))]
 pub mod tree_sitter;

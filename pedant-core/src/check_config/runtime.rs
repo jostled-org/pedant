@@ -74,6 +74,23 @@ macro_rules! for_each_bool_check {
             "Enforce configured flat-module-family layout rules.", check_flat_module_family, true;
             "Enforce configured Cargo feature-boundary invariants.", check_feature_boundary, true;
             "Flag types whose inherent impls span more than one file.", check_scattered_inherent_impl, false;
+            "Flag the TypeScript `any` type.", check_explicit_any, false;
+            "Flag a type assertion through another assertion.", check_double_assertion, false;
+            "Flag the TypeScript non-null assertion `!`.", check_non_null_assertion, false;
+            "Flag `@ts-ignore` and `@ts-nocheck` comments.", check_ts_suppression, false;
+            "Flag a `catch` block with no statement.", check_empty_catch, false;
+            "Flag an error thrown in `catch` without the caught error.", check_dropped_error_cause, false;
+            "Flag an async callback passed to `forEach`.", check_async_foreach, false;
+            "Flag an async function passed to `new Promise`.", check_async_promise_executor, false;
+            "Flag `JSON.parse(JSON.stringify(…))` deep copies.", check_json_clone, false;
+            "Flag a ternary inside a ternary.", check_nested_ternary, false;
+            "Flag `console` debugging output.", check_console_log, false;
+            "Flag an `$effect` that only assigns one value.", check_effect_as_derived, false;
+            "Flag primitive `$state` that nothing writes.", check_state_never_written, false;
+            "Flag a write to a prop not marked `$bindable()`.", check_unbindable_prop_write, false;
+            "Flag a `svelte/store` import in a component.", check_store_in_component, false;
+            "Flag Svelte 4 syntax that runes replace.", check_svelte_legacy_syntax, false;
+            "Flag `{@html}` of a value that is not a literal.", check_raw_html, false;
         }
     };
 }

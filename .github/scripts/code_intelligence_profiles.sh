@@ -180,6 +180,7 @@ CODE_INTELLIGENCE_GRAMMARS=(
     tree-sitter-typescript
     tree-sitter-go
     tree-sitter-bash
+    tree-sitter-svelte-ng
 )
 CODE_INTELLIGENCE_GRAMMAR_RUNTIME="tree-sitter"
 

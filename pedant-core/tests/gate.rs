@@ -112,6 +112,11 @@ fn test_env_access_alone_no_verdict() {
 }
 
 #[test]
+fn test_network_dynamic_code_warns() {
+    capability::test_network_dynamic_code_warns();
+}
+
+#[test]
 fn test_key_material_network_warns() {
     capability::test_key_material_network_warns();
 }

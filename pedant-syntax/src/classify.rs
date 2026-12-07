@@ -21,6 +21,11 @@ pub enum FileClassification {
     Manifest,
     /// Both source and manifest (e.g., `.go` files with `//go:generate`).
     SourceAndManifest(Language),
+    /// A component file (`.svelte`) whose script and markup hold JavaScript
+    /// or TypeScript. It names no language of its own: each region states its
+    /// own, through `svelte::component` when feature `ts-svelte` links the
+    /// grammar.
+    Component,
 }
 
 impl FileClassification {
@@ -28,7 +33,7 @@ impl FileClassification {
     pub fn language(self) -> Option<Language> {
         match self {
             Self::Source(language) | Self::SourceAndManifest(language) => Some(language),
-            Self::Rust | Self::Unsupported | Self::Manifest => None,
+            Self::Rust | Self::Unsupported | Self::Manifest | Self::Component => None,
         }
     }
 }
@@ -59,6 +64,7 @@ pub(crate) fn classify_extension(path: &Path) -> FileClassification {
         Some("ts" | "tsx" | "mts" | "cts") => FileClassification::Source(Language::TypeScript),
         Some("go") => FileClassification::SourceAndManifest(Language::Go),
         Some("sh" | "bash" | "zsh") => FileClassification::Source(Language::Bash),
+        Some("svelte") => FileClassification::Component,
         _ => FileClassification::Unsupported,
     }
 }

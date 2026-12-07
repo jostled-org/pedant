@@ -30,11 +30,11 @@ pub enum WatcherError {
     /// index stopped following the tree from that moment.
     #[error("the file watcher's backend thread stopped; the index no longer follows the tree")]
     BackendStopped,
-    /// A directory created after startup could not be handed to the thread
-    /// that watches new directories, because that thread has stopped.
-    #[error("{path} is not watched: the new-directory thread has stopped")]
+    /// A change to a directory, or a path that is gone, could not be handed to
+    /// the thread that follows directories, because that thread has stopped.
+    #[error("{path} is not followed: the new-directory thread has stopped")]
     NewDirectoryUnwatched {
-        /// The directory that stays unwatched.
+        /// The path whose change stays unfollowed.
         path: Box<str>,
     },
     /// The thread that watches directories created after startup could not

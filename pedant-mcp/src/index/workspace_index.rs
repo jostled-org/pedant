@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::io::Write;
+use std::ops::Bound;
 use std::path::Path;
 
 use pedant_core::gate::GateVerdict;
@@ -159,29 +160,52 @@ impl WorkspaceIndex {
             crate_index.insert(key.clone(), analyzed);
             recompute_aggregates(crate_index, self.config.gate());
         }
-        self.degraded_files.remove(key.as_ref());
+        self.clear_degraded(path);
         self.project_violations =
             compute_project_violations(&self.crates, &self.workspace_root, self.config.base());
         Ok(())
     }
 
-    /// Drop a file's cached result and recompute the owning crate's profile.
+    /// Drop the cached result of `path`, and of every file below it, and
+    /// recompute each owning crate's profile.
     ///
-    /// A path no crate holds changes nothing beyond clearing a degraded mark.
+    /// `path` is a file that is gone, or a directory that left the tree with
+    /// everything in it: a move out of the tree reports the directory alone,
+    /// never the files inside it. A path no crate holds changes nothing beyond
+    /// clearing degraded marks.
     pub fn remove_file(&mut self, path: &Path) {
         let path_lossy = path.to_string_lossy();
-        self.degraded_files.remove(path_lossy.as_ref());
-        let Some(crate_index) = self
-            .crates
-            .values_mut()
-            .find(|crate_index| crate_index.files.contains_key(path_lossy.as_ref()))
-        else {
-            return;
-        };
-        crate_index.remove(&path_lossy);
-        recompute_aggregates(crate_index, self.config.gate());
-        self.project_violations =
-            compute_project_violations(&self.crates, &self.workspace_root, self.config.base());
+        for key in keys_at_or_below(&self.degraded_files, path, &path_lossy) {
+            self.degraded_files.remove(&key);
+        }
+        let mut removed_any = false;
+        for crate_index in self.crates.values_mut() {
+            let gone = keys_at_or_below(&crate_index.files, path, &path_lossy);
+            gone.iter().for_each(|key| {
+                crate_index.remove(key);
+            });
+            if !gone.is_empty() {
+                recompute_aggregates(crate_index, self.config.gate());
+                removed_any = true;
+            }
+        }
+        if removed_any {
+            self.project_violations =
+                compute_project_violations(&self.crates, &self.workspace_root, self.config.base());
+        }
+    }
+
+    /// Whether `path` is marked degraded: it could not be read or analyzed
+    /// when it was last tried.
+    pub fn is_degraded(&self, path: &Path) -> bool {
+        self.degraded_files
+            .contains_key(path.to_string_lossy().as_ref())
+    }
+
+    /// Withdraw the degraded mark of `path` alone: it was read again. A mark
+    /// below it stays, since each path below is read on its own.
+    pub fn clear_degraded(&mut self, path: &Path) {
+        self.degraded_files.remove(path.to_string_lossy().as_ref());
     }
 
     /// Record that a path could not be read and what it holds may be missing
@@ -218,6 +242,20 @@ impl WorkspaceIndex {
             Some(directory) => watch_plan::plan_new_directory(layouts, directory),
         }
     }
+}
+
+/// The keys of `map` that name `path`, spelled `text`, or a path below it.
+///
+/// Found by range: every key that starts with `text` sorts in one run from
+/// `text` onwards, and the component check drops a sibling such as `src/a0`
+/// that shares the text of `src/a` without lying below it.
+fn keys_at_or_below<V>(map: &BTreeMap<Box<str>, V>, path: &Path, text: &str) -> Vec<Box<str>> {
+    map.range::<str, _>((Bound::Included(text), Bound::Unbounded))
+        .map(|(key, _)| key)
+        .take_while(|key| key.starts_with(text))
+        .filter(|key| Path::new(key.as_ref()).starts_with(path))
+        .cloned()
+        .collect()
 }
 
 /// One unreadable path as a degraded entry: the path, and why.

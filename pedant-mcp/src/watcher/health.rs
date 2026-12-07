@@ -22,25 +22,48 @@ pub struct BackendHealth {
     stopped: Arc<AtomicBool>,
 }
 
+/// What the callback tells the thread that follows directories.
+///
+/// The callback names paths, never what a directory now holds: kqueue reports
+/// a change to a directory by naming the first entry it holds no watch for,
+/// which need not be the entry that changed. So the thread reads the directory
+/// itself.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Announcement {
+    /// The entries of this directory may have changed.
+    Changed(PathBuf),
+    /// This path is gone, and with it every watch held at or below it.
+    Gone(PathBuf),
+}
+
+impl Announcement {
+    /// The path the announcement is about.
+    fn path(&self) -> &Path {
+        match self {
+            Self::Changed(path) | Self::Gone(path) => path,
+        }
+    }
+}
+
 /// The callback's link to the rest of the watcher.
 ///
-/// It announces each directory created after startup to the thread that
-/// plans and registers its watches, and its drop during a panic records that
-/// the backend's thread died.
+/// It tells the thread that follows directories which directories changed and
+/// which paths are gone, and its drop during a panic records that the
+/// backend's thread died.
 #[derive(Debug)]
 pub struct BackendSentinel {
     stopped: Arc<AtomicBool>,
-    new_directories: Sender<PathBuf>,
+    directories: Sender<Announcement>,
 }
 
 impl BackendHealth {
-    /// A healthy state, and the sentinel that reports into it. New
-    /// directories the sentinel announces go to `new_directories`.
-    pub fn with_sentinel(new_directories: Sender<PathBuf>) -> (Self, BackendSentinel) {
+    /// A healthy state, and the sentinel that reports into it. What the
+    /// sentinel announces goes to `directories`.
+    pub fn with_sentinel(directories: Sender<Announcement>) -> (Self, BackendSentinel) {
         let stopped = Arc::new(AtomicBool::new(false));
         let sentinel = BackendSentinel {
             stopped: Arc::clone(&stopped),
-            new_directories,
+            directories,
         };
         (Self { stopped }, sentinel)
     }
@@ -52,11 +75,22 @@ impl BackendHealth {
 }
 
 impl BackendSentinel {
-    /// Hand a directory created after startup to the thread that watches it.
+    /// Tell the thread that follows directories that the entries of
+    /// `directory` may have changed.
     pub fn announce(&self, directory: &Path) {
-        if self.new_directories.send(directory.to_path_buf()).is_err() {
+        self.send(Announcement::Changed(directory.to_path_buf()));
+    }
+
+    /// Tell the thread that follows directories that `path` is gone.
+    pub fn vanished(&self, path: &Path) {
+        self.send(Announcement::Gone(path.to_path_buf()));
+    }
+
+    /// Send one announcement, warning when the thread has stopped.
+    fn send(&self, announcement: Announcement) {
+        if let Err(refused) = self.directories.send(announcement) {
             report_watcher_error(&WatcherError::NewDirectoryUnwatched {
-                path: directory.to_string_lossy().into(),
+                path: refused.0.path().to_string_lossy().into(),
             });
         }
     }

@@ -58,6 +58,16 @@ mod recovery_cases;
 #[path = "watcher_support/new_directory_cases.rs"]
 mod new_directory_cases;
 
+/// Degraded marks on directories: set, withdrawn, and never set for a
+/// directory that is gone. Same `#[path]` reason as [`guard`].
+#[path = "watcher_support/degraded_mark_cases.rs"]
+mod degraded_mark_cases;
+
+/// A live watcher and the moves that change its workspace, shared by the
+/// directory cases. Same `#[path]` reason as [`guard`].
+#[path = "watcher_support/live_workspace.rs"]
+mod live_workspace;
+
 use guard::WatcherGuard;
 use writable_fixture::copy_fixture_to_temp;
 

@@ -39,10 +39,11 @@ impl CallbackState {
 /// Begin watching every file the index holds: Rust sources, build scripts,
 /// non-Rust sources, and manifests.
 ///
-/// The registrations come from [`WorkspaceIndex::watch_plan`]. A directory
-/// created later is planned when it appears, its watches registered by a
-/// thread of its own (notify's `watch` waits on the backend's thread, so the
-/// callback cannot register them), and what it holds is indexed.
+/// The registrations come from [`WorkspaceIndex::watch_plan`]. A thread of its
+/// own follows the directories they cover: told which ones changed, it reads
+/// each one and adopts what it does not follow yet, planning a new directory,
+/// registering its watches, and indexing what it holds. notify's `watch` waits
+/// on the backend's thread, so the callback cannot register them itself.
 ///
 /// Every notification is handled under [`contain_panic`], so a panic never
 /// ends the backend's thread, and a lock it poisoned is recovered on the next
@@ -58,8 +59,8 @@ pub fn start_watcher(index: &Arc<RwLock<WorkspaceIndex>>) -> Result<IndexWatcher
         }
     }
 
-    let (new_directories, announced) = mpsc::channel();
-    let (health, sentinel) = BackendHealth::with_sentinel(new_directories);
+    let (directories, announced) = mpsc::channel();
+    let (health, sentinel) = BackendHealth::with_sentinel(directories);
     let state = CallbackState {
         index: Arc::clone(index),
         sentinel,
@@ -72,7 +73,7 @@ pub fn start_watcher(index: &Arc<RwLock<WorkspaceIndex>>) -> Result<IndexWatcher
     let backend = Arc::new(Mutex::new(backend));
     let adopter = Adopter::new(Arc::downgrade(&backend), Arc::clone(index), plan.targets);
     thread::Builder::new()
-        .name(String::from("pedant-mcp new directories"))
+        .name(String::from("pedant-mcp directories"))
         .spawn(move || adopter.run(announced))
         .map_err(WatcherError::Spawn)?;
     Ok(IndexWatcher {

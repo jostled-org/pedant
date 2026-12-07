@@ -47,20 +47,30 @@ pub(super) fn handle_notification(
     }
 }
 
-/// Bring the index in line with the disk for every path an event names.
+/// Bring the index in line with the disk for every path an event names, and
+/// tell the thread that follows directories what changed.
 ///
 /// The event kind says only that something happened. What the index must hold
 /// is what the disk holds now: a rename over a file is reported as the old
 /// file's removal on some backends and as a create on others. So each file
-/// path is reconciled with the disk rather than replayed. A directory that
-/// appears, by creation or by a rename into the tree, is announced to the
-/// thread that plans its watches and indexes what it holds. Every path is
-/// applied in delivery order, because skipping a later event can leave the
-/// index at an intermediate state.
+/// path is reconciled with the disk rather than replayed, and a path that is
+/// gone takes every result below it out of the index, since a directory moved
+/// out of the tree is reported alone, never the files inside it.
+///
+/// Nor is the path an event names taken as the whole change: kqueue reports a
+/// change to a directory by naming the first entry it holds no watch for. So
+/// a directory an event names is announced as changed, and so is the parent
+/// of any path that was created, removed, or renamed; the thread reads each
+/// one itself. A path that is gone is announced as gone first, so a directory
+/// created again in its place is followed as a new one. Every path is applied
+/// in delivery order, because skipping a later event can leave the index at an
+/// intermediate state.
 fn handle_fs_event(event: &Event, index: &RwLock<WorkspaceIndex>, sentinel: &BackendSentinel) {
-    let appears = match event.kind {
-        EventKind::Create(_) | EventKind::Modify(ModifyKind::Name(_)) => true,
-        EventKind::Modify(_) | EventKind::Remove(_) => false,
+    let entries_change = match event.kind {
+        EventKind::Create(_) | EventKind::Remove(_) | EventKind::Modify(ModifyKind::Name(_)) => {
+            true
+        }
+        EventKind::Modify(_) => false,
         _ => return,
     };
     let mut idx = match write_index(index) {
@@ -71,10 +81,16 @@ fn handle_fs_event(event: &Event, index: &RwLock<WorkspaceIndex>, sentinel: &Bac
         }
     };
     for path in &event.paths {
-        match (appears && path.is_dir(), path.is_file()) {
+        match (path.is_dir(), path.is_file()) {
             (true, _) => sentinel.announce(path),
             (false, true) => reindex_changed_file(path, &mut idx),
-            (false, false) => idx.remove_file(path),
+            (false, false) => {
+                idx.remove_file(path);
+                sentinel.vanished(path);
+            }
+        }
+        if let Some(parent) = path.parent().filter(|_| entries_change) {
+            sentinel.announce(parent);
         }
     }
 }

@@ -68,6 +68,20 @@ impl<W> WatcherGuard<W> {
             .map(|index| view(&index))
     }
 
+    /// Hold the index for writing while `work` runs, and give back what it
+    /// returns. `work` can change the index as one of the watcher's threads
+    /// would, or change the disk while no notification is applied: the
+    /// watcher applies each one under this lock.
+    pub(crate) fn write<T>(
+        &self,
+        work: impl FnOnce(&mut WorkspaceIndex) -> T,
+    ) -> Result<T, Box<str>> {
+        self.index
+            .write()
+            .map_err(|_| Box::<str>::from("index lock poisoned"))
+            .map(|mut index| work(&mut index))
+    }
+
     /// Wait until the index satisfies `predicate`, or report the bound failure.
     pub(crate) fn wait_for(
         &self,

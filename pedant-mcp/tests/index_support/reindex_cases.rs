@@ -110,6 +110,73 @@ fn test_file_deleted_from_index() {
     );
 }
 
+/// Every path the index marks degraded in `lib-a`.
+fn degraded(index: &WorkspaceIndex) -> Vec<String> {
+    index
+        .crate_degraded_files("lib-a")
+        .expect("lib-a not indexed")
+        .map(|(path, _)| path.to_owned())
+        .collect()
+}
+
+/// A directory that left the tree takes every result below it out of the
+/// index, and its degraded marks with them, but not a sibling whose name
+/// merely starts with the directory's name.
+#[test]
+fn removing_a_directory_drops_every_file_below_it_and_no_sibling() {
+    let tmp = copy_fixture_to_temp("multi_crate");
+    let mut index = WorkspaceIndex::build(tmp.path(), None).unwrap();
+    let nested = tmp.path().join("lib-a/src/nested");
+    let below = nested.join("deep/a.rs");
+    let beside = tmp.path().join("lib-a/src/nested0.rs");
+    let unreadable = nested.join("b.rs");
+    fs::create_dir_all(below.parent().unwrap()).unwrap();
+    fs::write(&below, "pub fn a() {}\n").unwrap();
+    fs::write(&beside, "pub fn b() {}\n").unwrap();
+    index.reindex_file(&below).unwrap();
+    index.reindex_file(&beside).unwrap();
+    let error = index.reindex_file(&unreadable).unwrap_err();
+    index.mark_file_degraded(&unreadable, &error);
+    assert!(index.file_result(&below.to_string_lossy()).is_some());
+    assert!(degraded(&index).contains(&unreadable.to_string_lossy().into_owned()));
+
+    index.remove_file(&nested);
+
+    assert!(
+        index.file_result(&below.to_string_lossy()).is_none(),
+        "a file below the removed directory stays indexed"
+    );
+    assert!(
+        degraded(&index).is_empty(),
+        "a degraded mark below the removed directory stays"
+    );
+    assert!(
+        index.file_result(&beside.to_string_lossy()).is_some(),
+        "a sibling that shares the directory's name was dropped"
+    );
+}
+
+/// A directory read again loses its own mark, and only that one: each path
+/// below it is read on its own, so its mark stays until it is.
+#[test]
+fn clearing_a_directory_mark_keeps_the_marks_below_it() {
+    let tmp = copy_fixture_to_temp("multi_crate");
+    let mut index = WorkspaceIndex::build(tmp.path(), None).unwrap();
+    let nested = tmp.path().join("lib-a/src/nested");
+    let unreadable = nested.join("b.rs");
+    let error = index.reindex_file(&unreadable).unwrap_err();
+    index.mark_file_degraded(&nested, &error);
+    index.mark_file_degraded(&unreadable, &error);
+
+    index.clear_degraded(&nested);
+
+    assert_eq!(
+        degraded(&index),
+        vec![unreadable.to_string_lossy().into_owned()],
+        "only the directory's own mark goes"
+    );
+}
+
 // ---------------------------------------------------------------------------
 // 4.T4: gate verdicts recomputed after change
 // ---------------------------------------------------------------------------

@@ -156,7 +156,7 @@ fn plan_outlying_build_script(layout: &CrateLayout, targets: &mut Vec<WatchTarge
 }
 
 /// The subdirectories and the other entries directly inside `directory`.
-fn read_entries(directory: &Path) -> Result<(Vec<PathBuf>, Vec<PathBuf>), IndexError> {
+pub(crate) fn read_entries(directory: &Path) -> Result<(Vec<PathBuf>, Vec<PathBuf>), IndexError> {
     let io_error = |source| IndexError::Io {
         path: directory.to_string_lossy().into(),
         source,

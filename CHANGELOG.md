@@ -10,6 +10,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.32.0](https://github.com/jostled-org/pedant/compare/pedant-v0.31.2...pedant-v0.32.0) - 2026-12-08
+
+### Added
+
+- [**breaking**] add JS, TS and Svelte style checks and a dynamic_code capability
+
+### Fixed
+
+- [**breaking**] confine file opens, judge gates per language, split enrichment
+
 ## [0.31.2](https://github.com/jostled-org/pedant/compare/pedant-v0.31.1...pedant-v0.31.2) - 2026-12-05
 
 ### Other

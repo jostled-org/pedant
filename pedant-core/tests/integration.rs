@@ -124,6 +124,7 @@ cases!(#[cfg(feature = "script-checks")] script_component: [
     svelte_checks_are_in_the_catalog,
     an_unreadable_component_or_region_is_refused_where_it_fails,
     component_facts_are_in_the_markup_dialect,
+    svelte_markup_the_grammar_misreads_is_read_whole,
 ]);
 
 cases!(nesting: [

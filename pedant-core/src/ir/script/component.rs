@@ -77,12 +77,16 @@ fn region_facts(region: &Region) -> Result<Walked, ScriptParseError> {
     Ok(walked)
 }
 
-/// Whether a region binds names for the markup inside its block: an `{#each}`,
-/// `{:then}`, or `{:catch}` binding, or a snippet's parameters. Each parses in
-/// a wrapper function the author never wrote. A `{@const}` binds a name too,
-/// but no markup can assign it, so it shadows no write.
+/// Whether a region binds names for the markup around it: an `{#each}`,
+/// `{:then}`, or `{:catch}` binding, or a snippet's parameters, each parsed in
+/// a wrapper function the author never wrote, or a `{let …}` or `{const …}`
+/// declaration tag, whose `let` markup can assign. A `{@const}` binds a name
+/// too, but no markup can assign it, so it shadows no write.
 fn binds_template_names(role: &RegionRole) -> bool {
-    matches!(role, RegionRole::Binding | RegionRole::Parameters)
+    matches!(
+        role,
+        RegionRole::Binding | RegionRole::Parameters | RegionRole::DeclarationTag
+    )
 }
 
 /// The language's grammar. A region is JavaScript or TypeScript.

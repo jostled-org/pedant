@@ -12,9 +12,11 @@
 
 mod error;
 mod extract;
+mod lexer;
 mod model;
 mod position;
 mod split;
+mod view;
 
 pub use error::ComponentError;
 pub use extract::component;

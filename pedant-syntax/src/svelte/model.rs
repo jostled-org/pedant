@@ -57,6 +57,9 @@ pub enum RegionRole {
     Parameters,
     /// A `{@const …}` declaration. Its code is a `const` statement.
     Declaration,
+    /// A `{const …}` or `{let …}` declaration tag. Its code is the tag's text
+    /// as a statement.
+    DeclarationTag,
 }
 
 /// Where in the markup an expression sits.
@@ -82,6 +85,8 @@ pub enum ExpressionSite {
     Key,
     /// `{@html …}`.
     Html,
+    /// `{@attach …}` on an element or a component.
+    Attach,
     /// `{@render …}`.
     Render,
     /// `{@debug …}`.
@@ -116,6 +121,7 @@ impl RegionRole {
             Self::Expression(_) => ("(", ")"),
             Self::Binding | Self::Parameters => ("(", ") => 0"),
             Self::Declaration => ("const ", ";"),
+            Self::DeclarationTag => ("", ";"),
         }
     }
 }

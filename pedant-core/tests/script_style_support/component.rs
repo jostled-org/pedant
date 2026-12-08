@@ -99,6 +99,20 @@ const ROWS: &[Row] = &[
         quiet: "<script>\n  let { open } = $props();\n  for (const open of [1]) { open = 2; }\n</script>\n",
     },
     Row {
+        code: "unbindable-prop-write",
+        enable: |c| c.check_unbindable_prop_write = true,
+        fires: "<script>\n  let { open } = $props();\n</script>\n<button onclick={() => (open = true)}>x</button>\n",
+        at: (4, 25),
+        quiet: "<script>\n  let { open } = $props();\n</script>\n{let open = $state(false)}\n<button onclick={() => (open = true)}>x</button>\n",
+    },
+    Row {
+        code: "state-never-written",
+        enable: |c| c.check_state_never_written = true,
+        fires: "{let count = $state(0)}\n<p>{count}</p>\n",
+        at: (1, 6),
+        quiet: "{let count = $state(0)}\n<button onclick={() => count++}>{count}</button>\n",
+    },
+    Row {
         code: "store-in-component",
         enable: |c| c.check_store_in_component = true,
         fires: "<script>\n  import { writable } from 'svelte/store';\n  const n = writable(0);\n</script>\n",
@@ -248,6 +262,25 @@ pub(crate) fn template_wrappers_raise_nothing_of_their_own() {
     config.check_long_function_body = true;
     config.max_function_body_lines = 0;
     assert_eq!(raised(source, &config), []);
+}
+
+/// Markup the Svelte compiler accepts and the grammar's own scan misreads or
+/// has no rule for is read whole, and every region parses as its script: a
+/// source whose name ends in `as`, a TypeScript `as const` source, regular
+/// expressions, an `{#each}` without an item, attachments, declaration tags, a
+/// script's `generics`, and `await` in markup.
+pub(crate) fn svelte_markup_the_grammar_misreads_is_read_whole() {
+    let source = "<script lang=\"ts\" generics=\"T extends { id: string }\">\n  \
+                  let { areas, rates, url, box, tooltip } = $props();\n</script>\n\
+                  {#each areas as area}{area}{/each}\n\
+                  {#each [1, 2] as const as item}{item}{/each}\n\
+                  {#if /^https?:\\/\\//.test(url)}u{/if}\n\
+                  {#each { length: 8 }, rank}{rank}{:else}none{/each}\n\
+                  {#each rates}x{/each}\n\
+                  <div {@attach tooltip}></div>\n\
+                  {const area = box.width * box.height}\n\
+                  <p>{area}{await load(url)}</p>\n";
+    assert_eq!(raised(source, &silent()), []);
 }
 
 /// `large-source-file` counts the whole component, not one region.

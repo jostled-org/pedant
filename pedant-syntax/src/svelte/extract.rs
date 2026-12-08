@@ -5,27 +5,34 @@ use std::ops::Range;
 use pedant_types::Language;
 
 use super::error::ComponentError;
-use super::model::{Component, ExpressionSite, Region, RegionRole, TemplateText};
+use super::model::{
+    Component, ComponentPosition, ExpressionSite, Region, RegionRole, TemplateText,
+};
 use super::position::LineStarts;
 use super::split::{await_parts, each_parts, trimmed};
-use crate::tree_sitter::{Node, first_error, node_text, parse_component, walk_descendants};
+use super::view::GrammarView;
+use crate::tree_sitter::{Node, first_error, parse_component, walk_descendants};
 
 /// Parse `source` as a Svelte component and state its regions, directives,
 /// and elements.
 ///
-/// A tree the grammar had to recover is refused with the position of its first
-/// error, so no region holds code the parser guessed at.
+/// The grammar reads the component's grammar view, which hides
+/// what its own scan misreads and restates the Svelte 5 forms it has no rule
+/// for; every region's text comes from `source` itself. A tree the grammar had
+/// to recover is refused with the position of its first error, so no region
+/// holds code the parser guessed at.
 pub fn component(source: &str) -> Result<Component, ComponentError> {
-    let tree = parse_component(source).ok_or(ComponentError::NoTree)?;
+    let text = Text::new(source);
+    let tree = parse_component(text.view.text()).ok_or(ComponentError::NoTree)?;
     let root = tree.root_node();
     if let Some(error) = first_error(root) {
-        let start = error.start_position();
+        let start = text.start(error);
         return Err(ComponentError::Syntax {
-            line: start.row + 1,
-            column: start.column + 1,
+            line: start.line,
+            column: start.column,
         });
     }
-    let mut walk = Walk::new(Text::new(source));
+    let mut walk = Walk::new(text);
     walk_descendants(root, |node| walk.visit(node));
     Ok(walk.finish())
 }
@@ -39,9 +46,10 @@ struct Pending {
     language: Option<Language>,
 }
 
-/// The component's text, read by node.
+/// The component's text, read by node of the tree its view parses to.
 struct Text<'source> {
     source: &'source str,
+    view: GrammarView,
     lines: LineStarts,
 }
 
@@ -49,19 +57,31 @@ impl<'source> Text<'source> {
     fn new(source: &'source str) -> Self {
         Self {
             source,
+            view: GrammarView::new(source),
             lines: LineStarts::new(source),
         }
     }
 
+    /// The component bytes `node` names.
+    fn range(&self, node: Node<'_>) -> Range<usize> {
+        self.view.source_range(&node.byte_range())
+    }
+
+    /// Where in the component `node` starts.
+    fn start(&self, node: Node<'_>) -> ComponentPosition {
+        self.lines
+            .position(self.view.source_offset(node.start_byte()))
+    }
+
     fn of(&self, node: Node<'_>) -> &'source str {
-        node_text(node, self.source.as_bytes())
+        self.source.get(self.range(node)).unwrap_or("")
     }
 
     /// `node`'s text, where it starts.
     fn at(&self, node: Node<'_>) -> TemplateText {
         TemplateText {
             text: self.of(node).into(),
-            position: self.lines.position(node.start_byte()),
+            position: self.start(node),
         }
     }
 
@@ -158,7 +178,7 @@ impl<'source> Walk<'source> {
         let body = named_children(element, "raw_text").into_iter().next();
         self.pending.extend(body.map(|body| Pending {
             role,
-            span: body.byte_range(),
+            span: self.text.range(body),
             language: Some(language),
         }));
     }
@@ -169,12 +189,23 @@ impl<'source> Walk<'source> {
         let Some(parent) = node.parent() else {
             return;
         };
-        let span = trimmed(self.text.source, node.byte_range());
+        let span = trimmed(self.text.source, self.text.range(node));
         let role = match parent.kind() {
             "await_start" => return self.await_regions(span),
             "each_start" => return self.each_regions(parent, node, span),
-            "attribute_name" => return self.spread_or_shorthand(span),
+            "attribute_name" => return self.spread_attach_or_shorthand(span),
             _ => self.single_role(parent),
+        };
+        let declares = self
+            .text
+            .source
+            .get(span.clone())
+            .is_some_and(is_declaration_tag);
+        let role = match (role, declares) {
+            (Some(RegionRole::Expression(ExpressionSite::Text)), true) => {
+                Some(RegionRole::DeclarationTag)
+            }
+            (role, _) => role,
         };
         if let Some(role) = role {
             self.push(role, span);
@@ -217,6 +248,11 @@ impl<'source> Walk<'source> {
             self.push(RegionRole::Expression(ExpressionSite::EachSource), span);
             return;
         }
+        // An `{#each}` without an item binds only the `_` the view inserted,
+        // which names no byte of the component.
+        if span.is_empty() {
+            return;
+        }
         let (binding, key) = each_parts(self.text.source, span);
         self.push(RegionRole::Binding, binding);
         if let Some(key) = key {
@@ -224,21 +260,22 @@ impl<'source> Walk<'source> {
         }
     }
 
-    /// `{...props}` holds the spread operand; `{name}` names an attribute by
+    /// `{...props}` holds the spread operand, and `{@attach f}`, which the
+    /// view wrote as a spread, the attachment; `{name}` names an attribute by
     /// its value.
-    fn spread_or_shorthand(&mut self, span: Range<usize>) {
-        let spread = self
-            .text
-            .source
-            .get(span.clone())
-            .is_some_and(|text| text.starts_with("..."));
-        match spread {
-            true => self.push(
-                RegionRole::Expression(ExpressionSite::Spread),
-                trimmed(self.text.source, span.start + 3..span.end),
-            ),
-            false => self.push(RegionRole::Expression(ExpressionSite::Shorthand), span),
-        }
+    fn spread_attach_or_shorthand(&mut self, span: Range<usize>) {
+        let text = self.text.source.get(span.clone()).unwrap_or("");
+        let (site, prefix) = [
+            ("...", ExpressionSite::Spread),
+            ("@attach", ExpressionSite::Attach),
+        ]
+        .into_iter()
+        .find(|(prefix, _)| text.starts_with(prefix))
+        .map_or((ExpressionSite::Shorthand, 0), |(prefix, site)| {
+            (site, prefix.len())
+        });
+        let operand = trimmed(self.text.source, span.start + prefix..span.end);
+        self.push(RegionRole::Expression(site), operand);
     }
 
     /// An attribute named with a `:`, such as `on:click` or `bind:value`.
@@ -262,7 +299,7 @@ impl<'source> Walk<'source> {
             .next();
         let named = tag.map(|tag| TemplateText {
             text: self.text.of(tag).into(),
-            position: self.text.lines.position(element.start_byte()),
+            position: self.text.start(element),
         });
         self.elements.extend(named);
     }
@@ -311,4 +348,13 @@ fn enclosing_attribute(node: Node<'_>) -> Option<Node<'_>> {
         }
     }
     None
+}
+
+/// Whether markup text `code` is a declaration tag, `{const …}` or
+/// `{let …}`, rather than an expression.
+fn is_declaration_tag(code: &str) -> bool {
+    ["const", "let"].into_iter().any(|keyword| {
+        code.strip_prefix(keyword)
+            .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_whitespace()))
+    })
 }

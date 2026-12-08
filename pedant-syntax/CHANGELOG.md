@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0](https://github.com/jostled-org/pedant/compare/pedant-syntax-v0.7.2...pedant-syntax-v0.8.0) - 2026-12-08
+
+### Added
+
+- [**breaking**] add JS, TS and Svelte style checks and a dynamic_code capability
+
+### Fixed
+
+- *(pedant-syntax)* give a svelte component no language from a shebang
+- [**breaking**] confine file opens, judge gates per language, split enrichment
+
 ## [0.7.2](https://github.com/jostled-org/pedant/compare/pedant-syntax-v0.7.1...pedant-syntax-v0.7.2) - 2026-12-05
 
 ### Other

@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.9.0](https://github.com/jostled-org/pedant/compare/pedant-lang-v0.8.2...pedant-lang-v0.9.0) - 2026-12-08
+
+### Added
+
+- [**breaking**] add JS, TS and Svelte style checks and a dynamic_code capability
+
+### Fixed
+
+- *(pedant-syntax)* give a svelte component no language from a shebang
+- [**breaking**] confine file opens, judge gates per language, split enrichment
+
 ## [0.8.2](https://github.com/jostled-org/pedant/compare/pedant-lang-v0.8.1...pedant-lang-v0.8.2) - 2026-12-05
 
 ### Other

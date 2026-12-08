@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.0](https://github.com/jostled-org/pedant/compare/pedant-mcp-v0.16.2...pedant-mcp-v0.17.0) - 2026-12-08
+
+### Added
+
+- [**breaking**] add JS, TS and Svelte style checks and a dynamic_code capability
+
+### Fixed
+
+- *(pedant-mcp)* [**breaking**] read changed files in one pass, watch virtual workspace roots
+- *(pedant-mcp)* [**breaking**] read again what kqueue leaves unreported, watch before read
+- *(pedant-mcp)* [**breaking**] follow new directories on kqueue by reading them
+- [**breaking**] confine file opens, judge gates per language, split enrichment
+
 ## [0.16.2](https://github.com/jostled-org/pedant/compare/pedant-mcp-v0.16.1...pedant-mcp-v0.16.2) - 2026-12-05
 
 ### Other

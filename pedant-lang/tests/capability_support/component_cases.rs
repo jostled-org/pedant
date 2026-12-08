@@ -106,6 +106,39 @@ fn a_callable_in_a_component_is_declared_where_the_author_wrote_it() {
     );
 }
 
+/// Markup the Svelte grammar's own scan misreads or has no rule for is read
+/// by region, not as text: each capability is the TypeScript the script's
+/// `lang` names, at its place in the component.
+#[cfg(feature = "ts-svelte")]
+#[test]
+fn markup_the_grammar_misreads_is_read_by_region() {
+    let source = r#"<script lang="ts">
+  let { url, areas } = $props();
+</script>
+{#if /^https?:\/\//.test(url)}{fetch(url)}{/if}
+<div {@attach (node) => fetch(node.id)}></div>
+{#each areas as area}{eval(area)}{/each}
+{const page = fetch(url)}
+"#;
+    let analysis = analyze(source);
+    let mut found = rows(&analysis);
+    found.sort_by_key(|row| (row.2, row.3));
+    let ts = Language::TypeScript;
+    assert_eq!(
+        found,
+        [
+            (Capability::Network, "fetch".into(), 4, 32, ts),
+            (Capability::Network, "fetch".into(), 5, 25, ts),
+            (Capability::DynamicCode, "eval".into(), 6, 23, ts),
+            (Capability::Network, "fetch".into(), 7, 15, ts),
+        ]
+    );
+    assert_eq!(
+        analysis.symbol_attribution,
+        SymbolAttributionStatus::Complete
+    );
+}
+
 #[cfg(feature = "ts-svelte")]
 #[test]
 fn an_unparsable_component_falls_back_to_the_text_tier() {

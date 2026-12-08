@@ -44,11 +44,11 @@ type Row = (
     &'static str,
 );
 
-fn expression(site: ExpressionSite) -> RegionRole {
+pub(super) fn expression(site: ExpressionSite) -> RegionRole {
     RegionRole::Expression(site)
 }
 
-fn attribute(name: &str) -> RegionRole {
+pub(super) fn attribute(name: &str) -> RegionRole {
     expression(ExpressionSite::Attribute(name.into()))
 }
 
@@ -122,7 +122,7 @@ fn expected_rows() -> Vec<Row> {
     ]
 }
 
-fn rows(source: &str) -> Vec<(RegionRole, Language, &str, usize, usize, String)> {
+pub(super) fn rows(source: &str) -> Vec<(RegionRole, Language, &str, usize, usize, String)> {
     let parsed = component(source).unwrap();
     parsed
         .regions

@@ -437,6 +437,10 @@ mod bash;
 #[path = "enclosing_unit_support/svelte.rs"]
 mod svelte;
 
+#[cfg(feature = "ts-svelte")]
+#[path = "enclosing_unit_support/svelte_view.rs"]
+mod svelte_view;
+
 /// Needs every backend linked, so it runs in the all-features configuration the
 /// plan proof names.
 #[cfg(all(

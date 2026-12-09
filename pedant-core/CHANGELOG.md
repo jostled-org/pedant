@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.27.0](https://github.com/jostled-org/pedant/compare/pedant-core-v0.26.0...pedant-core-v0.27.0) - 2026-12-09
+
+### Fixed
+
+- *(pedant-syntax)* [**breaking**] parse svelte markup the grammar scanner misreads
+
 ## [0.26.0](https://github.com/jostled-org/pedant/compare/pedant-core-v0.25.2...pedant-core-v0.26.0) - 2026-12-08
 
 ### Added

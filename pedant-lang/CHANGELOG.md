@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.10.0](https://github.com/jostled-org/pedant/compare/pedant-lang-v0.9.0...pedant-lang-v0.10.0) - 2026-12-09
+
+### Fixed
+
+- *(pedant-syntax)* [**breaking**] parse svelte markup the grammar scanner misreads
+
 ## [0.9.0](https://github.com/jostled-org/pedant/compare/pedant-lang-v0.8.2...pedant-lang-v0.9.0) - 2026-12-08
 
 ### Added

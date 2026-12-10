@@ -1,10 +1,10 @@
 {
   "spec_version": "0.1.0",
-  "source_hash": "1d306a7f61c06ec1f23617cf5142ecf55ddf633fa47e32f0f54586d152bd0408",
+  "source_hash": "52e0b9ff913023a2725b228ca3b6efd86a1ecf9d3700e13ad066de802c7e6fa2",
   "crate_name": "serde_derive",
-  "crate_version": "1.0.229",
+  "crate_version": "1.0.230",
   "analysis_tier": "syntactic",
-  "timestamp": 1796592903,
+  "timestamp": 1796819870,
   "analysis_completeness": {
     "analyzed_files": 28,
     "skipped_files": 0

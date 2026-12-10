@@ -1,15 +1,15 @@
 {
   "spec_version": "0.1.0",
-  "source_hash": "717e88ec38180b0bc6288d0c48a9054824e0e45d2a9d1a6c989788486a69cc9a",
-  "crate_name": "serde",
-  "crate_version": "1.0.229",
+  "source_hash": "aee9ff3ee04b080bc3e599d5672e516dd96e7710ed4b3b46c020347af0fd6a82",
+  "crate_name": "serde_core",
+  "crate_version": "1.0.230",
   "analysis_tier": "syntactic",
-  "timestamp": 1796592903,
+  "timestamp": 1796819870,
   "analysis_completeness": {
-    "analyzed_files": 5,
+    "analyzed_files": 4,
     "skipped_files": 0
   },
-  "rust_version": "1.56",
+  "rust_version": "1.71",
   "profile": {
     "findings": [
       {

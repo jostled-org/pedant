@@ -50,6 +50,71 @@ mod script_config;
 #[path = "script_style_support/component.rs"]
 mod script_component;
 
+/// The facts one walk extracts from a Kotlin source.
+#[cfg(feature = "kotlin-ir")]
+#[path = "kotlin_style_support/facts.rs"]
+mod kotlin_facts;
+
+/// The types a Kotlin source declares, and how they connect.
+#[cfg(feature = "kotlin-ir")]
+#[path = "kotlin_style_support/types.rs"]
+mod kotlin_types;
+
+/// Deeply nested and wide Kotlin sources, read in bounded time.
+#[cfg(feature = "kotlin-ir")]
+#[path = "kotlin_style_support/nesting.rs"]
+mod kotlin_nesting;
+
+/// How often a Kotlin source is parsed.
+#[cfg(feature = "kotlin-ir")]
+#[path = "kotlin_style_support/ownership.rs"]
+mod kotlin_ownership;
+
+/// What the shared checks report on Kotlin.
+#[cfg(feature = "kotlin-checks")]
+#[path = "kotlin_style_support/checks.rs"]
+mod kotlin_checks;
+
+/// Which checks run on a Kotlin path.
+#[cfg(feature = "kotlin-checks")]
+#[path = "kotlin_style_support/config.rs"]
+mod kotlin_config;
+
+/// Whether a `throw` in a clause passes on what the clause caught.
+#[cfg(feature = "kotlin-checks")]
+#[path = "kotlin_style_support/causes.rs"]
+mod kotlin_causes;
+
+/// Each Kotlin check fires on its pattern and no near miss.
+#[cfg(feature = "kotlin-checks")]
+#[path = "kotlin_style_support/idioms.rs"]
+mod kotlin_idioms;
+
+/// What a Kotlin `catch` clause is told, and where code can be cancelled.
+#[cfg(feature = "kotlin-checks")]
+#[path = "kotlin_style_support/cancellation.rs"]
+mod kotlin_cancellation;
+
+/// What other files can see, what a script is, and what can be replaced.
+#[cfg(feature = "kotlin-checks")]
+#[path = "kotlin_style_support/scope.rs"]
+mod kotlin_scope;
+
+/// The exact message of each Kotlin check.
+#[cfg(feature = "kotlin-checks")]
+#[path = "kotlin_style_support/messages.rs"]
+mod kotlin_messages;
+
+/// One entry for every language that has a style pass of its own.
+#[cfg(all(feature = "script-checks", feature = "kotlin-checks"))]
+#[path = "kotlin_style_support/entry.rs"]
+mod source_entry;
+
+/// A build that judges scripts and not Kotlin.
+#[cfg(all(feature = "script-checks", not(feature = "kotlin-checks")))]
+#[path = "script_style_support/kotlin_absent.rs"]
+mod kotlin_absent;
+
 /// Configs the style cases start from.
 #[path = "integration_support/common.rs"]
 mod common;
@@ -57,6 +122,20 @@ mod common;
 /// Nesting depth, nested conditionals, and `else` chains in Rust source.
 #[path = "integration_support/nesting.rs"]
 mod nesting;
+
+/// The exact message of each check whose judge serves more than one language.
+#[path = "integration_support/messages.rs"]
+mod messages;
+
+#[path = "integration_support/rationale.rs"]
+mod rationale;
+/// The rationale of each check.
+#[path = "integration_support/readme_catalog.rs"]
+mod readme_catalog;
+
+/// Each Kotlin rationale names the fixes its reader chooses between.
+#[path = "integration_support/kotlin_rationale.rs"]
+mod kotlin_rationale;
 
 /// Configured bans on attributes, types, calls, and macros.
 #[path = "integration_support/forbidden.rs"]
@@ -144,6 +223,97 @@ cases!(#[cfg(feature = "script-checks")] script_component: [
     svelte_markup_the_grammar_misreads_is_read_whole,
 ]);
 
+cases!(#[cfg(feature = "kotlin-ir")] kotlin_facts: [
+    kotlin_control_flow_uses_the_rust_vocabulary,
+    kotlin_function_values_add_no_level,
+    kotlin_else_if_sits_at_its_chain_head,
+    kotlin_control_flow_names_its_function_and_loops,
+    kotlin_callables_carry_name_span_params_and_body_lines,
+    kotlin_error_tree_refuses_with_its_position,
+]);
+
+cases!(#[cfg(feature = "kotlin-ir")] kotlin_types: [
+    kotlin_types_count_their_own_non_override_methods,
+    kotlin_forwarders_hand_the_whole_job_to_a_property,
+    kotlin_type_graph_edges_follow_the_mixed_concerns_meaning,
+    kotlin_script_statements_connect_the_types_they_name,
+]);
+
+cases!(#[cfg(feature = "kotlin-ir")] kotlin_nesting: [
+    nested_kotlin_control_flow_reads_in_bounded_time,
+    kotlin_comment_runs_read_in_bounded_time,
+    wide_kotlin_declarations_read_in_bounded_time,
+    nested_and_wide_kotlin_sites_read_in_bounded_time,
+    a_kotlin_lookup_ends_within_a_fixed_number_of_levels,
+]);
+
+cases!(#[cfg(feature = "kotlin-ir")] kotlin_ownership: [
+    kotlin_extraction_binds_one_session,
+]);
+
+cases!(#[cfg(feature = "kotlin-checks")] kotlin_ownership: [
+    kotlin_style_pass_extracts_once,
+]);
+
+cases!(#[cfg(feature = "kotlin-checks")] kotlin_checks: [
+    shared_checks_judge_kotlin,
+    kotlin_else_chains_and_bans_name_when,
+    kotlin_forwarders_count_when_configured,
+    kotlin_violations_come_back_in_source_order,
+    source_style_judges_kotlin_by_its_path,
+    refused_kotlin_source_returns_no_violations,
+]);
+
+cases!(kotlin_rationale: [
+    kotlin_rationales_name_their_alternatives,
+    each_kotlin_rationale_is_exact,
+]);
+
+cases!(#[cfg(feature = "kotlin-checks")] kotlin_idioms: [
+    kotlin_error_checks_fire_on_their_pattern,
+    kotlin_coroutine_checks_fire_on_their_pattern,
+    kotlin_declaration_checks_fire_on_their_pattern,
+    kotlin_shape_checks_fire_on_their_pattern,
+    gradle_test_source_sets_follow_the_rule,
+]);
+
+cases!(#[cfg(feature = "kotlin-checks")] kotlin_causes: [
+    a_caught_exception_is_followed_to_the_one_thrown,
+]);
+
+cases!(#[cfg(feature = "kotlin-checks")] kotlin_cancellation: [
+    one_verdict_per_catch_clause,
+    a_clause_falls_to_the_next_check_that_is_on,
+    clause_verdicts_stand_at_the_clause_and_name_its_type,
+    suspend_context_follows_the_rule,
+]);
+
+cases!(#[cfg(feature = "kotlin-checks")] kotlin_scope: [
+    every_mutable_spelling_is_read,
+    only_a_visible_declaration_is_judged,
+    a_script_exposes_nothing_and_is_its_own_main,
+    a_dispatcher_is_judged_where_nothing_can_replace_it,
+]);
+
+cases!(#[cfg(feature = "kotlin-checks")] kotlin_messages: [
+    each_kotlin_message_is_exact,
+]);
+
+cases!(#[cfg(feature = "kotlin-checks")] kotlin_config: [
+    a_disabled_path_skips_kotlin_style,
+    a_shared_switch_silences_its_check_on_kotlin,
+    kotlin_checks_are_off_until_config_turns_each_on,
+]);
+
+cases!(#[cfg(all(feature = "script-checks", feature = "kotlin-checks"))] source_entry: [
+    source_style_chooses_by_path,
+    the_deprecated_entry_judges_scripts_alone,
+]);
+
+cases!(#[cfg(all(feature = "script-checks", not(feature = "kotlin-checks")))] kotlin_absent: [
+    kotlin_path_has_no_style_without_kotlin_checks,
+]);
+
 cases!(nesting: [
     test_nested_if_detection,
     test_if_in_match_detection,
@@ -153,6 +323,25 @@ cases!(nesting: [
     test_clean_code_no_violations,
     test_disabled_checks,
     test_custom_max_depth,
+]);
+
+cases!(messages: [
+    rust_messages_match_the_golden,
+]);
+
+cases!(#[cfg(feature = "script-checks")] messages: [
+    script_messages_match_the_golden,
+]);
+
+cases!(readme_catalog: [
+    kotlin_check_row_lists_exactly_the_kotlin_codes,
+    check_table_lists_every_check_once,
+    readme_language_lists_name_kotlin,
+    readme_build_hook_note_names_the_context_table,
+]);
+
+cases!(rationale: [
+    every_rationale_matches_the_golden,
 ]);
 
 cases!(forbidden: [

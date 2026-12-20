@@ -60,7 +60,18 @@ pub(super) fn check_mixed_concerns(
         .chain(impl_iter)
         .chain(fn_edges);
 
-    let Some(message) = find_disconnected_groups(&defined_types, all_edges) else {
+    check_connections(&defined_types, all_edges, fp, violations);
+}
+
+/// Report a file whose `defined_types` fall into more than one group that no
+/// edge joins, for a file in any language.
+pub(in crate::style) fn check_connections<'a>(
+    defined_types: &BTreeSet<&'a str>,
+    all_edges: impl Iterator<Item = (&'a str, &'a str)>,
+    fp: &Arc<str>,
+    violations: &mut Vec<Violation>,
+) {
+    let Some(message) = find_disconnected_groups(defined_types, all_edges) else {
         return;
     };
     emit_violation(
@@ -72,6 +83,8 @@ pub(super) fn check_mixed_concerns(
     );
 }
 
+/// The message that names each group of `defined_types` no edge joins to another,
+/// when there is more than one group.
 fn find_disconnected_groups<'a>(
     defined_types: &BTreeSet<&'a str>,
     all_edges: impl Iterator<Item = (&'a str, &'a str)>,

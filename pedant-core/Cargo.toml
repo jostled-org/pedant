@@ -32,8 +32,14 @@ script-ir = [
     "pedant-syntax/ts-typescript",
     "pedant-syntax/ts-svelte",
 ]
-# The judgment over those facts: `style::script` and `lint::analyze_script`.
+# Kotlin facts: `ir::kotlin`, one walk over a tree-sitter tree. Default-off, and
+# it selects only the Kotlin grammar in `pedant-syntax`, so a build without it
+# links no Kotlin grammar through this crate.
+kotlin-ir = ["dep:pedant-syntax", "pedant-syntax/ts-kotlin"]
+# The judgment over the script facts: `style::script` and `lint::analyze_script`.
 script-checks = ["checks", "script-ir"]
+# The judgment over the Kotlin facts: `style::kotlin` and `lint::analyze_kotlin`.
+kotlin-checks = ["checks", "kotlin-ir"]
 # Proof-only observation of the production project and snapshot loaders. No
 # default or non-dev edge selects it; ordinary builds compile no instrumentation.
 resolution-test-support = []
@@ -61,10 +67,10 @@ serde = { version = "1", features = ["derive", "rc"], optional = true }
 proc-macro2 = { version = "1", features = ["span-locations"] }
 quote = "1"
 pedant-types = { version = "0.20.0", path = "../pedant-types" }
-# Optional, and selected by `go-resolution` and `script-ir`. Each feature names
-# its own grammars, and the edge itself names none, so a Go build links no
-# JavaScript grammar and a script build links no Go grammar. `default-features =
-# false` keeps the Rust backend out of both.
+# Optional, and selected by `go-resolution`, `kotlin-ir`, and `script-ir`. Each
+# feature names its own grammars, and the edge itself names none, so a Go build
+# links no JavaScript grammar and a script build links no Go grammar.
+# `default-features = false` keeps the Rust backend out of all three.
 pedant-syntax = { version = "0.10.0", path = "../pedant-syntax", default-features = false, optional = true }
 thiserror = "2"
 sha2 = "0.11"

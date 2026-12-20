@@ -9,7 +9,7 @@
 //! syntax-only. A source a slice did reach, whose declaration no graph node
 //! states, is unavailable.
 //!
-//! Four of the six languages this build parses resolve no project, and one Cargo
+//! Most of the languages this build parses resolve no project, and one Cargo
 //! package in the repository states a manifest no loader can read. Every one of
 //! those refuses here, per language and per failure, because "syntax-only" is a
 //! claim about a source rather than a property of one grammar: a build that

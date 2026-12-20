@@ -71,9 +71,9 @@ const PACKAGED_INSTALL_STEPS: &[&str] = &[
 /// Every source the journey repository holds, one per admitted language plus
 /// the three project authorities.
 ///
-/// The whole table is the claim. This build links six grammars and both graph
-/// producers, and a fixture of one language would let a packaged binary that
-/// lost five of them pass the journey unchanged.
+/// The whole table is the claim. This build links seven grammars and both graph
+/// producers. The all-language search reads every row, because a fixture nobody
+/// asks about lets a binary that lost a language pass the journey unchanged.
 const JOURNEY_FIXTURE_SOURCES: &[&str] = &[
     "${journey_root}/Cargo.toml",
     "${journey_root}/crate-a/Cargo.toml",
@@ -85,16 +85,18 @@ const JOURNEY_FIXTURE_SOURCES: &[&str] = &[
     "${journey_root}/scripts/tool.sh",
     "${journey_root}/web/app.js",
     "${journey_root}/web/app.ts",
+    "${journey_root}/android/Assemble.kt",
 ];
 
 /// Every question the CLI journey asks, in order.
 ///
-/// The nine commands this product publishes less the server, which the MCP
+/// Every command this product publishes less the server, which the MCP
 /// journey owns. A journey that asked only the cheap ones would leave the graph
 /// commands — the ones whose feature closure the archive install is most likely
 /// to have dropped — unasked.
 const JOURNEY_QUESTIONS: &[&str] = &[
     "ask_journey projects list-projects",
+    "ask_journey languages search \"\" --mode contains",
     "ask_journey search search make --mode exact --language rust",
     "ask_journey entry search main --mode exact --language rust",
     "ask_journey outline outline crate-a/src/lib.rs",
@@ -111,9 +113,11 @@ const JOURNEY_QUESTIONS: &[&str] = &[
 /// What each of those answers has to say.
 ///
 /// One field per question, and never only the exit status: a binary that
-/// printed an empty envelope for everything would answer zero to all nine.
+/// printed an empty envelope for everything would answer zero to every one.
 const JOURNEY_EXPECTATIONS: &[&str] = &[
     "assert_journey_field projects '[.result[].language] | sort | unique | join(\",\")' \"go,rust\"",
+    "assert_journey_field languages '[.result[].language] | unique | join(\",\")' \
+     \"bash,go,java_script,kotlin,python,rust,type_script\"",
     "assert_journey_field search '.result | length' 1",
     "assert_journey_field entry '.result | length' 1",
     "assert_journey_field outline '.result.structures | length' 1",
@@ -128,12 +132,12 @@ const JOURNEY_EXPECTATIONS: &[&str] = &[
 /// The one index every answer of one journey is about.
 ///
 /// The first question states the revision and every later one has to agree with
-/// it. Nine processes indexing one tree either state one identity or the
+/// it. The processes indexing one tree either state one identity or the
 /// identity is not the repository's, and no single answer can say which.
 ///
 /// Read inside the function that asks the questions. The same block sitting
 /// anywhere in the script would agree with nothing: an agreement moved out of
-/// `ask_journey` into a function nobody calls leaves nine answers unreconciled
+/// `ask_journey` into a function nobody calls leaves every answer unreconciled
 /// and reads, from the whole file, exactly like one that runs.
 const JOURNEY_INDEX_AGREEMENT: &[&str] = &[
     "case \"${journey_revision}\" in",

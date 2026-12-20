@@ -28,7 +28,7 @@
 //! state answering `Ok` forever from an index nothing would ever advance again.
 
 use std::path::Path;
-use std::sync::{Arc, Mutex, MutexGuard, RwLock};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 
 use crate::index::{
     CanonicalRoot, CodeIntelligenceIndexer, CodeIntelligenceLimits, CodeIntelligenceState,
@@ -176,8 +176,12 @@ impl LiveCore {
     /// the batch keyed against rules one reload old. The applying thread has no
     /// such gap: [`applied_reports`](Self::applied_reports) does both halves
     /// under one hold of the indexer's lock.
+    ///
+    /// A poisoned state is read as it stands, because one assignment publishes
+    /// it whole. The transaction this batch is for states the refusal.
     pub(super) fn normalized(&self, observed: &[ObservedChange]) -> EventBatch {
-        self.rules.normalized(&self.root, observed)
+        let published = Arc::clone(&self.state.read().unwrap_or_else(PoisonError::into_inner));
+        self.rules.normalized(&self.root, &published, observed)
     }
 
     /// Normalize one sequence of reported changes and apply what it comes to.

@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use pedant_core::gate::{GateScope, GateVerdict, evaluate_capability_gate};
-use pedant_core::lint::analyze_script_style;
+use pedant_core::lint::analyze_source_style;
 use pedant_core::project::FileShape;
 use pedant_core::{AnalysisResult, Config, GateConfig, SemanticContext, Violation};
 use pedant_lang::FileClassification;
@@ -30,7 +30,7 @@ pub(super) struct Analyzed {
     pub(super) result: AnalysisResult,
     /// The file's shape, when it is a Rust file the project checks read.
     pub(super) shape: Option<FileShape>,
-    /// Why the file's style could not be judged: a script the grammar could
+    /// Why the file's style could not be judged: a source the grammar could
     /// not read whole. Its capabilities are in `result` all the same. Boxed,
     /// because it is rare and an error is many times the size of a result.
     pub(super) unjudged: Option<Box<IndexError>>,
@@ -117,8 +117,8 @@ fn indexed_files(layout: &CrateLayout) -> (Box<[PathBuf]>, Box<[Unreadable]>) {
 /// Analyze one file the way its role requires.
 ///
 /// Returns `None` when a `[overrides]` rule disables analysis for a Rust
-/// file's path, matching the CLI's per-file `resolve_for_path` contract. A
-/// script under such a rule keeps its capabilities and gets no style, which is
+/// file's path, matching the CLI's per-file `resolve_for_path` contract. Any other
+/// file under such a rule keeps its capabilities and gets no style, which is
 /// what the CLI reports for it.
 /// `semantic` gives the semantic workspace; it is called only for a Rust file
 /// the overrides leave in, so a file they keep out never loads one.
@@ -205,12 +205,13 @@ fn compute_gate_verdicts(
     )
 }
 
-/// Analyze a non-Rust file: its capabilities, and for a script its style.
+/// Analyze a non-Rust file: its capabilities, and its style when its language
+/// has checks.
 fn analyze_non_rust(path: &Path, config: &WorkspaceConfig) -> Result<Analyzed, IndexError> {
     let source = read_file(path)?;
     let mut result = analyze_non_rust_or_manifest(path, &source);
     let path_str = path.to_string_lossy();
-    let unjudged = match judge_script(&path_str, &source, config) {
+    let unjudged = match judge_style(&path_str, &source, config) {
         Ok(violations) => {
             result.violations = violations;
             None
@@ -224,9 +225,10 @@ fn analyze_non_rust(path: &Path, config: &WorkspaceConfig) -> Result<Analyzed, I
     })
 }
 
-/// The style violations of a script or a Svelte component under its own
-/// path's config. Any other file, and a path an override disables, has none.
-fn judge_script(
+/// The style violations of a script, a Svelte component, or a Kotlin file under
+/// its own path's config. Any other file, and a path an override disables, has
+/// none.
+fn judge_style(
     path_str: &str,
     source: &str,
     config: &WorkspaceConfig,
@@ -234,11 +236,8 @@ fn judge_script(
     let Some(cfg) = config.resolve_for_path(path_str) else {
         return Ok(Box::new([]));
     };
-    let judged = analyze_script_style(path_str, source, &cfg).unwrap_or(Ok(Box::new([])));
-    judged.map_err(|source| IndexError::ScriptStyle {
-        path: path_str.into(),
-        source,
-    })
+    let judged = analyze_source_style(path_str, source, &cfg).unwrap_or(Ok(Box::new([])));
+    judged.map_err(|refusal| IndexError::style(path_str, refusal))
 }
 
 /// Analyze a non-Rust source file or manifest via `pedant-lang`.

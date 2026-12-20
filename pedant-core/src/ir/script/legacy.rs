@@ -9,9 +9,9 @@
 use pedant_syntax::tree_sitter::{Node, node_text, walk_descendants};
 
 use crate::ir::IrSpan;
+use crate::ir::tree::span_of;
 
 use super::facts::{ScriptSite, ScriptSiteKind};
-use super::syntax::span_of;
 
 /// The Svelte 4 names for a component's props and slots.
 const LEGACY_IDENTIFIERS: &[&str] = &["$$props", "$$restProps", "$$slots"];

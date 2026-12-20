@@ -6,6 +6,9 @@ pub mod dataflow;
 pub mod extract;
 /// IR data structures: fact types, spans, and enums.
 pub mod facts;
+/// Kotlin facts, from one walk over a tree-sitter tree.
+#[cfg(feature = "kotlin-ir")]
+pub mod kotlin;
 /// JavaScript and TypeScript facts, from one walk over a tree-sitter tree.
 #[cfg(feature = "script-ir")]
 pub mod script;
@@ -17,6 +20,9 @@ pub mod script;
 pub mod semantic;
 /// The authoritative definition and reference site inventory.
 pub mod sites;
+/// Questions about a tree-sitter node that every language asks.
+#[cfg(any(feature = "kotlin-ir", feature = "script-ir"))]
+mod tree;
 pub(crate) mod type_introspection;
 
 pub use dataflow::*;

@@ -1,18 +1,21 @@
 //! The identity a feature profile states, and the receipt the configuration
 //! harness compares across profiles.
 //!
-//! This is the one index predicate that runs in every profile, so it indexes an
+//! The identity predicate is compared across profiles, so it indexes an
 //! empty repository: equal admitted bytes, equal authorities, equal limits, and
 //! equal project keys in all of them. What is left to differ is the enabled
 //! language vector and the graph-coverage vector, which is exactly the claim
 //! under test.
 //!
+//! The second predicate runs in every profile too. It indexes one source of each
+//! language, and states which of them this profile reads.
+//!
 //! The cross-profile comparison itself belongs to the shell harness that runs
-//! this predicate twelve times. A test process links one profile and cannot see
+//! this predicate once for each profile. A test process links one profile and cannot see
 //! another, so the receipt line below is how it hands its answer over.
 
 use pedant_snippet::{CodeIntelligenceIndex, CodeIntelligenceLimits};
-use pedant_types::Language;
+use pedant_types::{Language, StructureKind};
 
 use super::root::TempRoot;
 
@@ -77,6 +80,63 @@ fn code_intelligence_revision_language_profiles_change_identity() {
     }
 }
 
+/// One source in each language the workspace parses, in the order the published
+/// vector claims.
+const SOURCES: &[(Language, &str, &str)] = &[
+    (Language::Rust, "a.rs", "fn a() {}\n"),
+    (Language::Python, "a.py", "def a():\n    return 1\n"),
+    (Language::JavaScript, "a.js", "function a() {}\n"),
+    (Language::TypeScript, "a.ts", "function a(): void {}\n"),
+    (Language::Go, "a.go", "package a\n\nfunc a() {}\n"),
+    (Language::Bash, "a.sh", "a() {\n  true\n}\n"),
+    (Language::Kotlin, "a.kt", "fun a() {}\n"),
+];
+
+/// A build reads every source in a language it links, and passes over the rest
+/// in silence.
+#[test]
+fn code_intelligence_profiles_admit_only_their_own_languages() {
+    let repository = TempRoot::new();
+    for (_, path, contents) in SOURCES {
+        std::fs::write(repository.canonical().join(path), contents)
+            .expect("the fixture source is written");
+    }
+    let state = CodeIntelligenceIndex::build(
+        repository.canonical(),
+        &[],
+        CodeIntelligenceLimits::default(),
+    )
+    .expect("a repository of seven languages indexes in every profile");
+
+    let enabled = expected_languages();
+    let mut expected: Vec<&str> = SOURCES
+        .iter()
+        .filter(|(language, _, _)| enabled.contains(language))
+        .map(|(_, path, _)| *path)
+        .collect();
+    expected.sort_unstable();
+    let admitted: Vec<&str> = state
+        .index()
+        .files()
+        .iter()
+        .map(|file| file.path())
+        .collect();
+    assert_eq!(admitted, expected);
+    assert!(state.issues().is_empty(), "{:?}", state.issues());
+    for path in admitted {
+        let outline = state
+            .outline_file(path)
+            .unwrap_or_else(|error| panic!("{path} outlines: {error}"));
+        // Some languages state the file's module or package beside it.
+        let functions = outline
+            .result()
+            .structures()
+            .iter()
+            .filter(|structure| structure.kind() == StructureKind::Function);
+        assert_eq!(functions.count(), 1, "{path} states its one function");
+    }
+}
+
 /// Every language this profile's features select an inventory for.
 ///
 /// One row per language, each pairing the feature that selects it with the
@@ -92,6 +152,7 @@ fn expected_languages() -> Box<[Language]> {
         (cfg!(feature = "lang-typescript"), Language::TypeScript),
         (cfg!(feature = "lang-go"), Language::Go),
         (cfg!(feature = "lang-bash"), Language::Bash),
+        (cfg!(feature = "lang-kotlin"), Language::Kotlin),
     ])
 }
 

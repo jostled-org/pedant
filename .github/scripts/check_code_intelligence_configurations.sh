@@ -17,7 +17,7 @@
 # before any list is read, because a build that selected no unit and a build
 # that selected the wrong ones print the same clean status.
 #
-# The rows are the closed feature table: no feature, each of the six languages
+# The rows are the closed feature table: no feature, each of the seven languages
 # on its own, each resolved language, the combined selection, the installed
 # default, and everything at once. The reduced profiles are default-off, so no
 # other job in this repository lints or documents them — the liveness section
@@ -54,7 +54,7 @@
 # documentation, and the product is required to state at least one example — a
 # doctest job over a crate with no examples is a compiler that read nothing.
 #
-# Which features each of the twelve profiles selects is stated once, in
+# Which features each of the thirteen profiles selects is stated once, in
 # `code_intelligence_profiles.sh`, and every section here reads it. Four
 # authorities used to spell those selections — the compile arguments, the
 # identity tokens, the liveness arguments, and the dependency closure's rows —
@@ -163,7 +163,7 @@ readonly GRAPH_MEMBERS="${SYNTAX_MEMBERS} pedant-core pedant-graph"
 #
 # Recorded as each row runs, and read at that section's own foot. The rows are
 # written out one per label — which is what the row table models and mutates —
-# so nothing in this file could see a thirteenth profile added to the shared
+# so nothing in this file could see another profile added to the shared
 # table: it would be compiled by no row, given no identity, run by no liveness
 # row, and reported by nothing. A list of the rows this file ought to state
 # would be the second authority the shared table exists to remove; these are a
@@ -362,6 +362,11 @@ check_profile snippet-lang-bash \
     "${SYNTAX_MEMBERS}" \
     "$(grammar_complement tree-sitter-bash)"
 
+check_profile snippet-lang-kotlin \
+    "pedant-snippet pedant-syntax tree-sitter tree-sitter-kotlin-codanna" \
+    "${SYNTAX_MEMBERS}" \
+    "$(grammar_complement tree-sitter-kotlin-codanna)"
+
 # ---------------------------------------------------------------------------
 # Resolved languages: the substrate and the projector compile, and the judgment
 # surface above them never does.
@@ -390,12 +395,12 @@ check_profile snippet-combined \
     "$(grammar_complement tree-sitter-go tree-sitter-typescript)"
 
 check_profile snippet-default \
-    "pedant-snippet pedant-core pedant-graph syn tree-sitter tree-sitter-go tree-sitter-python tree-sitter-javascript tree-sitter-typescript tree-sitter-bash" \
+    "pedant-snippet pedant-core pedant-graph syn tree-sitter tree-sitter-go tree-sitter-python tree-sitter-javascript tree-sitter-typescript tree-sitter-bash tree-sitter-kotlin-codanna" \
     "${GRAPH_MEMBERS}" \
     "$(grammar_complement "${SNIPPET_GRAMMARS[@]}")"
 
 check_profile snippet-all-features \
-    "pedant-snippet pedant-core pedant-graph syn tree-sitter tree-sitter-go tree-sitter-python tree-sitter-javascript tree-sitter-typescript tree-sitter-bash" \
+    "pedant-snippet pedant-core pedant-graph syn tree-sitter tree-sitter-go tree-sitter-python tree-sitter-javascript tree-sitter-typescript tree-sitter-bash tree-sitter-kotlin-codanna" \
     "${GRAPH_MEMBERS}" \
     "$(grammar_complement "${SNIPPET_GRAMMARS[@]}")"
 
@@ -418,7 +423,7 @@ fi
 # equal project keys in every row, so the only thing left to differ is the pair
 # of language vectors the profile selects. The predicate itself asserts that its
 # own vectors are the ones its features state; what only a caller running all
-# twelve can assert is how those vectors relate, which is the table below.
+# thirteen can assert is how those vectors relate, which is the table below.
 # ---------------------------------------------------------------------------
 
 # The exact public predicate every identity row runs.
@@ -441,9 +446,9 @@ IDENTITY_RECEIPT=""
 # One path with one trap rather than one `mktemp` per row. This script runs
 # under `set -euo pipefail`, so a row that failed between its own `mktemp` and
 # its own `rm` — a `cat` of an unreadable receipt is enough — left the file in
-# `TMPDIR`, and an interrupt anywhere in the twelve-row loop left one too. The
-# receipt is a fixed one-line document that the predicate rewrites in full, so
-# twelve rows need one file and not twelve.
+# `TMPDIR`, and an interrupt anywhere in the row loop left one too. The
+# receipt is a fixed one-line document that the predicate rewrites in full, so the
+# table needs one file and not one for each row.
 #
 # This script opens one receipt rather than a fixture tree, so it owns the
 # receipt and its cleanup directly.
@@ -497,7 +502,7 @@ identity_row() {
     # holding the whole `languages=… coverage=…` text — never empty, so the
     # emptiness guard below could not fire, and derived from the same two
     # vectors as the key, so equal keys carried equal "revisions" and different
-    # keys carried different ones. `compare_identities` then passed 12 of 12 on
+    # keys carried different ones. `compare_identities` then passed every row on
     # a receipt that stated no identity at all: the exact regression this
     # section exists to catch, read as clean.
     case "${line}" in
@@ -528,8 +533,8 @@ identity_row() {
 
 # Hold every recorded pair to the two rules the claim states.
 #
-# The floor is the shared table's own length rather than a written-down twelve.
-# A thirteenth profile has to state an identity like every other one, and a
+# The floor is the shared table's own length rather than a written-down number.
+# A new profile has to state an identity like every other one, and a
 # number typed beside the rows would keep admitting the table it was written to
 # close.
 compare_identities() {
@@ -575,6 +580,7 @@ identity_row snippet-lang-python
 identity_row snippet-lang-javascript
 identity_row snippet-lang-typescript
 identity_row snippet-lang-bash
+identity_row snippet-lang-kotlin
 identity_row snippet-graph-rust
 identity_row snippet-graph-go
 identity_row snippet-combined
@@ -721,6 +727,7 @@ liveness_row snippet-lang-python
 liveness_row snippet-lang-javascript
 liveness_row snippet-lang-typescript
 liveness_row snippet-lang-bash
+liveness_row snippet-lang-kotlin
 liveness_row snippet-graph-rust
 liveness_row snippet-graph-go
 liveness_row snippet-combined

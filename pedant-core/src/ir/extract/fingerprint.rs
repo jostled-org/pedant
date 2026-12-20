@@ -36,6 +36,7 @@ fn fnv1a_discriminant(state: u64, kind: ControlFlowKind) -> u64 {
         ControlFlowKind::WhileLoop => 3,
         ControlFlowKind::Loop => 4,
         ControlFlowKind::Closure => 5,
+        ControlFlowKind::Try => 6,
     };
     fnv1a_bytes(state, &[tag])
 }

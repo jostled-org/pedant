@@ -29,10 +29,7 @@ macro_rules! define_checks {
                 code: $code:expr,
                 description: $desc:literal,
                 category: $cat:expr,
-                problem: $problem:expr,
-                fix: $fix:expr,
-                exception: $exception:expr,
-                llm_specific: $llm:expr $(,)?
+                rationale: $rationale:expr $(,)?
             }
         ),+ $(,)?
     ) => {
@@ -71,12 +68,7 @@ macro_rules! define_checks {
             pub fn rationale(&self) -> $crate::violation::CheckRationale {
                 match self {
                     $(
-                        Self::$variant $({ $field: _ })? => $crate::violation::CheckRationale {
-                            problem: $problem,
-                            fix: $fix,
-                            exception: $exception,
-                            llm_specific: $llm,
-                        },
+                        Self::$variant $({ $field: _ })? => $rationale,
                     )+
                 }
             }
@@ -86,12 +78,7 @@ macro_rules! define_checks {
         pub fn lookup_rationale(code: &str) -> Option<$crate::violation::CheckRationale> {
             match code {
                 $(
-                    $code => Some($crate::violation::CheckRationale {
-                        problem: $problem,
-                        fix: $fix,
-                        exception: $exception,
-                        llm_specific: $llm,
-                    }),
+                    $code => Some($rationale),
                 )+
                 _ => None,
             }
@@ -104,7 +91,7 @@ macro_rules! define_checks {
                     code: $code,
                     description: $desc,
                     category: $cat,
-                    llm_specific: $llm,
+                    llm_specific: $rationale.llm_specific,
                 },
             )+
         ];

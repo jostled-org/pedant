@@ -145,7 +145,7 @@ fn run_check(args: CheckArgs, stderr: &mut impl Write) -> ExitCode {
         file_config: file_config.as_ref(),
         flags: Some(&args.config),
         semantic: semantic.as_ref(),
-        script_style: true,
+        source_style: true,
     };
     let request = AnalysisRequest {
         files: &files,
@@ -186,7 +186,7 @@ fn run_capabilities(args: CapabilitiesArgs, stderr: &mut impl Write) -> ExitCode
         file_config: None,
         flags: None,
         semantic: semantic.as_ref(),
-        script_style: false,
+        source_style: false,
     };
     let request = AnalysisRequest {
         files: &files,
@@ -214,7 +214,7 @@ fn run_attestation(args: AttestationArgs, stderr: &mut impl Write) -> ExitCode {
         file_config: None,
         flags: None,
         semantic: semantic.as_ref(),
-        script_style: false,
+        source_style: false,
     };
     let request = AnalysisRequest {
         files: &files,

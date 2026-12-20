@@ -1,8 +1,8 @@
 //! What one reported path is to this repository, before a batch folds it.
 //!
-//! Three answers rather than two. A path is keyed, discarded, or beneath the
-//! root with no repository spelling at all — and that third answer used to be
-//! folded into the second. The corpus walk records exactly that refusal as an
+//! A path is keyed, discarded, unrecognized, or beneath the
+//! root with no repository spelling at all — and that last answer used to be
+//! folded into "discarded". The corpus walk records exactly that refusal as an
 //! issue against the file it names, so a live update that discarded it left the
 //! two readers of one tree disagreeing about the same name: a newly created
 //! unkeyable name was an issue in a rebuild and invisible to a live update, and
@@ -28,9 +28,8 @@ use super::change::ChangeRole;
 
 /// What normalization made of one reported path.
 pub(super) enum Keyed {
-    /// Not this repository's, or not one this index admits: outside the root,
-    /// inside a hard exclusion, of no interest to the corpus, or kept out of it
-    /// by the repository's own ignore rules.
+    /// Not this repository's, or in a place the walk never enters: outside the
+    /// root, or inside a hard exclusion.
     Discarded,
     /// A repository key and the role that path plays in the corpus.
     Admitted {
@@ -38,6 +37,13 @@ pub(super) enum Keyed {
         relative: Box<str>,
         /// What the path is to the corpus.
         role: ChangeRole,
+    },
+    /// A name that is no corpus member: not one the corpus reads, or one the
+    /// repository's ignore rules keep out. It may name a directory, whose files
+    /// can be members. [`Directories`](super::directory::Directories) decides.
+    Unrecognized {
+        /// The normalized repository spelling.
+        relative: Box<str>,
     },
     /// A `.git` entry: where a repository's git rules stop. Whether a report
     /// about it changes the rules depends on what the report says happened,
@@ -53,10 +59,10 @@ pub(super) enum Keyed {
 
 /// The repository key and corpus role one reported path has, if it has one.
 ///
-/// Discarded for a path outside the root, one inside a hard exclusion, one this
-/// index would never admit, and one the repository's own ignore rules keep out
-/// of the corpus. Each of those is a path a rebuild would reach exactly the
-/// same conclusion about, and reaching it here costs no rebuild.
+/// Discarded for a path outside the root and one inside a hard exclusion. A
+/// rebuild would reach exactly the same conclusion about either, and reaching
+/// it here costs no rebuild. A name the index would never admit, or one the
+/// ignore rules keep out, is unrecognized, because it may be a directory's.
 ///
 /// A stated refusal is none of those. The `Result` is read rather than
 /// discarded, because a path escape and a name with no UTF-8 spelling are
@@ -107,7 +113,7 @@ fn corpus_member(rules: &mut IgnoreRules, relative: Box<str>) -> Keyed {
     }
     match admitted(rules, &relative) {
         Some(role) => Keyed::Admitted { relative, role },
-        None => Keyed::Discarded,
+        None => Keyed::Unrecognized { relative },
     }
 }
 

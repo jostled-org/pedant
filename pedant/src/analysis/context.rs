@@ -12,10 +12,10 @@ pub(crate) struct AnalysisContext<'a> {
     /// The caller's style flags, for a command that takes them.
     pub(crate) flags: Option<&'a ConfigArgs>,
     pub(crate) semantic: Option<&'a SemanticContext>,
-    /// Whether JavaScript and TypeScript files get the style pass. Only
+    /// Whether a file in a language other than Rust gets the style pass. Only
     /// `check` reports violations, so only `check` asks for it, and no other
-    /// command fails on a script the grammar cannot read.
-    pub(crate) script_style: bool,
+    /// command fails on a source the grammar cannot read.
+    pub(crate) source_style: bool,
 }
 
 impl<'a> AnalysisContext<'a> {

@@ -2,9 +2,11 @@
 
 use pedant_syntax::tree_sitter::{Node, node_text};
 
+use crate::ir::tree::{lines_of, span_of};
+
 use super::facts::{ScriptClass, ScriptFunction};
 use super::syntax::{
-    code_children, is_function, member_parts, plain_name, sole_child, span_of, unparenthesized,
+    code_children, is_function, member_parts, plain_name, sole_child, unparenthesized,
 };
 
 /// The declarations without a body that still state a parameter list.
@@ -34,9 +36,7 @@ pub(super) fn function(
     if !is_function(node) && !SIGNATURE_KINDS.contains(&node.kind()) {
         return None;
     }
-    let body_line_count = node.child_by_field_name("body").map_or(0, |body| {
-        body.end_position().row - body.start_position().row + 1
-    });
+    let body_line_count = node.child_by_field_name("body").map_or(0, lines_of);
     Some(ScriptFunction {
         name: name_of(node, holder, source),
         span: span_of(node),

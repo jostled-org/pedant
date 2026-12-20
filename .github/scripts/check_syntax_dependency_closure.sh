@@ -95,12 +95,13 @@ check_tree_closure "syntax pedant-lang" \
 
 # The other direction of the same sibling claim. `pedant-core` reaches the
 # substrate directly and nothing else. Its `pedant-syntax` edge is the one
-# `go-resolution` and `script-ir` select: default-off, versioned, and carrying
-# only the grammars the selecting feature names. `direct:` rather than
-# `require:` is the point — the edge must stay declared in this manifest. A `pedant-core` that reached the grammar through a
-# sibling would read it from beside itself, not below. Its forbid set is derived
-# the same way every other one is, so `pedant-snippet` and `pedant-lang` are
-# closed to it without being named here.
+# `go-resolution`, `kotlin-ir`, and `script-ir` select: default-off, versioned,
+# and carrying only the grammars the selecting feature names. `direct:` rather
+# than `require:` is the point — the edge must stay declared in this manifest. A
+# `pedant-core` that reached the grammar through a sibling would read it from
+# beside itself, not below. Its forbid set is derived the same way every other
+# one is, so `pedant-snippet` and `pedant-lang` are closed to it without being
+# named here.
 check_tree_closure "syntax pedant-core" \
     -p pedant-core --all-features -e "${CLOSURE_EDGE_KINDS}" -- \
     member:pedant-core member:pedant-types member:pedant-syntax \

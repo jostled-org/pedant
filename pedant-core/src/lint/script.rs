@@ -39,11 +39,23 @@ pub fn analyze_component(
 }
 
 /// Judge the style of a JavaScript or TypeScript file, or of a Svelte
-/// component, chosen by its path. `None` for a file that is neither.
+/// component, chosen by its path. `None` for a file that is neither, Kotlin
+/// included.
+#[deprecated(note = "use analyze_source_style, which judges Kotlin as well")]
+pub fn analyze_script_style(
+    file_path: &str,
+    source: &str,
+    config: &CheckConfig,
+) -> Option<Result<Box<[Violation]>, ir::script::ScriptParseError>> {
+    analyze_by_path(file_path, source, config)
+}
+
+/// Judge the style of a script or a component, chosen by its path. `None` for
+/// a file that is neither.
 ///
 /// One rule for every caller: a `.svelte` path is a component, and any other
 /// path is a script when [`ir::script::ScriptDialect::detect`] names a dialect.
-pub fn analyze_script_style(
+pub(super) fn analyze_by_path(
     file_path: &str,
     source: &str,
     config: &CheckConfig,

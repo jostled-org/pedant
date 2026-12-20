@@ -2,7 +2,7 @@
 
 use pedant_syntax::tree_sitter::{Node, node_text};
 
-use crate::ir::IrSpan;
+use crate::ir::tree::{children, sole};
 
 /// The node kinds that begin a function body: a callback, a method, or a
 /// declaration.
@@ -14,16 +14,6 @@ const FUNCTION_KINDS: &[&str] = &[
     "arrow_function",
     "method_definition",
 ];
-
-/// Where `node` starts: a 1-based line and a 0-based column, as [`IrSpan`]
-/// states every position.
-pub(super) fn span_of(node: Node<'_>) -> IrSpan {
-    let start = node.start_position();
-    IrSpan {
-        line: start.row + 1,
-        column: start.column,
-    }
-}
 
 /// Whether `node` is a function with a body.
 pub(super) fn is_function(node: Node<'_>) -> bool {
@@ -82,11 +72,7 @@ pub(super) fn first_argument(node: Node<'_>) -> Option<Node<'_>> {
 
 /// The one code child of `node`, if it has exactly one.
 pub(super) fn sole_child(node: Node<'_>) -> Option<Node<'_>> {
-    let mut children = code_children(node);
-    match (children.next(), children.next()) {
-        (Some(only), None) => Some(only),
-        _ => None,
-    }
+    sole(code_children(node))
 }
 
 /// The text of the callee of a call when it is a name or a member of one:
@@ -106,16 +92,6 @@ pub(super) fn callee_text<'s>(node: Node<'_>, source: &'s [u8]) -> Option<&'s st
 }
 
 /// The named children of `node` that are code rather than comments.
-///
-/// One cursor steps through them. A lookup by index counts from the first
-/// child, and a run of comments would cost its length squared.
 pub(super) fn code_children<'tree>(node: Node<'tree>) -> impl Iterator<Item = Node<'tree>> {
-    let mut cursor = node.walk();
-    let mut at_child = cursor.goto_first_child();
-    std::iter::from_fn(move || {
-        let child = at_child.then(|| cursor.node());
-        at_child = at_child && cursor.goto_next_sibling();
-        child
-    })
-    .filter(|child| child.is_named() && child.kind() != "comment")
+    children(node).filter(|child| child.is_named() && child.kind() != "comment")
 }

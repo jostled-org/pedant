@@ -1,6 +1,7 @@
 use std::io::ErrorKind;
 use std::path::PathBuf;
 
+use pedant_core::lint::SourceStyleError;
 use thiserror::Error;
 
 /// Failure modes during workspace indexing.
@@ -47,9 +48,28 @@ pub enum IndexError {
         /// Where the grammar stopped reading it.
         source: pedant_core::ir::script::ScriptParseError,
     },
+    /// A Kotlin file's style could not be judged, because the grammar could not
+    /// read it whole. Its capabilities are still indexed.
+    #[error("failed to judge the Kotlin style of {path}: {source}")]
+    KotlinStyle {
+        /// Path of the Kotlin file.
+        path: Box<str>,
+        /// Where the grammar stopped reading it.
+        source: pedant_core::ir::kotlin::KotlinParseError,
+    },
 }
 
 impl IndexError {
+    /// Why the style of the file at `path` could not be judged, under the
+    /// variant of the file's own language.
+    pub(super) fn style(path: &str, refusal: SourceStyleError) -> Self {
+        let path = path.into();
+        match refusal {
+            SourceStyleError::Script(source) => Self::ScriptStyle { path, source },
+            SourceStyleError::Kotlin(source) => Self::KotlinStyle { path, source },
+        }
+    }
+
     /// Whether the path the read named, or a directory on the way to it, was
     /// no longer there. Nothing at such a path is missing from the index, so
     /// it is gone rather than unreadable.
@@ -57,7 +77,10 @@ impl IndexError {
         let kind = match self {
             Self::Io { source, .. } => Some(source.kind()),
             Self::Walk { source, .. } => source.io_error().map(std::io::Error::kind),
-            Self::Project { .. } | Self::RustAnalysis { .. } | Self::ScriptStyle { .. } => None,
+            Self::Project { .. }
+            | Self::RustAnalysis { .. }
+            | Self::ScriptStyle { .. }
+            | Self::KotlinStyle { .. } => None,
         };
         matches!(kind, Some(ErrorKind::NotFound | ErrorKind::NotADirectory))
     }

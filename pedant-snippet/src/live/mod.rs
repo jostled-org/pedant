@@ -23,6 +23,7 @@
 mod batch;
 mod change;
 mod core;
+mod directory;
 mod error;
 mod fold;
 mod index;

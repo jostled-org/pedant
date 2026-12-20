@@ -91,7 +91,9 @@ pub(crate) use analysis::SliceAnalysis;
 pub(crate) use claim::CursorBinding;
 #[cfg(not(feature = "test-support"))]
 pub(crate) use claim::{PagedQuery, QueryField, RevisionClaim, RevisionClaimInput};
-pub(crate) use discovery::{EXCLUDED_DIRECTORIES, authority_language, recognized};
+pub(crate) use discovery::{
+    EXCLUDED_DIRECTORIES, authority_language, holds_project_file, recognized,
+};
 pub(crate) use error::capacity;
 pub(crate) use hex::Hex;
 pub(crate) use ignore_rules::{IgnoreRules, RuleSource, rule_source};

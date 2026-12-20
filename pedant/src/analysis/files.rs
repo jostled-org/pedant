@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use pedant_core::check_config::CheckConfig;
 use pedant_core::lint::{
-    analyze_build_script_with_shape, analyze_script_style, analyze_with_shape,
+    analyze_build_script_with_shape, analyze_source_style, analyze_with_shape,
     discover_build_script, discover_crate_root,
 };
 use pedant_core::project::FileShape;
@@ -143,9 +143,9 @@ fn record_capabilities(analysis: CapabilityAnalysis, acc: &mut AnalysisAccumulat
         .extend(analysis.into_profile().findings.into_vec());
 }
 
-/// Judge a script's or a Svelte component's style under the config of its own
-/// path, when the command asks for style. Any other file has no style here.
-/// A path an override disables is skipped, as a Rust file's is; a source the
+/// Judge the style of a script, a Svelte component, or a Kotlin file under the config
+/// of its own path, when the command asks for style. Any other file has no style
+/// here. A path an override disables is skipped, as a Rust file's is; a source the
 /// grammar cannot read is an error, as a Rust file that does not parse is.
 fn analyze_style(
     file_path: &str,
@@ -154,13 +154,13 @@ fn analyze_style(
     acc: &mut AnalysisAccumulator,
     stderr: &mut impl Write,
 ) {
-    if !ctx.script_style {
+    if !ctx.source_style {
         return;
     }
     let Some(config) = ctx.config_for_path(file_path) else {
         return;
     };
-    let Some(judged) = analyze_script_style(file_path, source, &config) else {
+    let Some(judged) = analyze_source_style(file_path, source, &config) else {
         return;
     };
     match judged {

@@ -27,6 +27,8 @@ pub(crate) const ENABLED_LANGUAGES: &[Language] = &[
     Language::Go,
     #[cfg(feature = "lang-bash")]
     Language::Bash,
+    #[cfg(feature = "lang-kotlin")]
+    Language::Kotlin,
 ];
 
 /// Every language this build links a project resolver and graph producer for.

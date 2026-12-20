@@ -26,7 +26,7 @@ printf '%s\n' "$$" >> "${state}/pids"
 VERSION="0.2.0"
 
 # The one index every canned answer is stated from, so the proof's own reading —
-# that nine separate processes agreed about one repository — has something to
+# that separate processes agreed about one repository — has something to
 # agree on.
 REVISION="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
@@ -136,6 +136,7 @@ case "${1:-}" in
         require_fixture "$@"
         log search
         case "${2:-}" in
+            "") envelope '[{"language":"bash"},{"language":"go"},{"language":"java_script"},{"language":"kotlin"},{"language":"python"},{"language":"rust"},{"language":"type_script"}]' ;;
             make) envelope "$(structure_result 0 'crate-a/src/lib.rs::make')" ;;
             main) envelope "$(structure_result 1 'crate-a/src/main.rs::main')" ;;
             *) refuse "does not implement the search [${2:-}]" ;;

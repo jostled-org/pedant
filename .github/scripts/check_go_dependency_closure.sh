@@ -124,6 +124,47 @@ check_tree_closure "go core-script-checks" \
     absent:tree-sitter-kotlin-codanna no-feature:pedant-syntax/ts-kotlin \
     no-prefix:ra_ap_
 
+# The six sibling grammars a Kotlin-enabled build must leave behind.
+readonly KOTLIN_ONLY=(
+    absent:tree-sitter-go
+    absent:tree-sitter-python
+    absent:tree-sitter-bash
+    absent:tree-sitter-javascript
+    absent:tree-sitter-typescript
+    absent:tree-sitter-svelte-ng
+    no-feature:pedant-syntax/rust
+    no-feature:pedant-syntax/ts-go
+    no-feature:pedant-syntax/ts-python
+    no-feature:pedant-syntax/ts-bash
+    no-feature:pedant-syntax/ts-javascript
+    no-feature:pedant-syntax/ts-typescript
+    no-feature:pedant-syntax/ts-svelte
+)
+
+# `kotlin-ir` links `pedant-syntax` as well, for the Kotlin grammar and no other.
+check_tree_closure "go core-kotlin-ir" \
+    -p pedant-core --no-default-features --features kotlin-ir -e "${CLOSURE_EDGE_KINDS}" -- \
+    member:pedant-core member:pedant-types member:pedant-syntax \
+    require:pedant-core require:pedant-syntax require:tree-sitter-kotlin-codanna \
+    feature:pedant-core/kotlin-ir feature:pedant-syntax/ts-kotlin \
+    no-feature:pedant-core/checks no-feature:pedant-core/script-ir \
+    no-feature:pedant-core/go-resolution no-feature:pedant-core/semantic \
+    "${KOTLIN_ONLY[@]}" \
+    no-prefix:ra_ap_
+
+# `kotlin-checks` adds the judgment over those facts. It brings neither the
+# script checks nor their grammars.
+check_tree_closure "go core-kotlin-checks" \
+    -p pedant-core --no-default-features --features kotlin-checks -e "${CLOSURE_EDGE_KINDS}" -- \
+    member:pedant-core member:pedant-types member:pedant-syntax \
+    require:pedant-core require:pedant-syntax require:tree-sitter-kotlin-codanna \
+    feature:pedant-core/kotlin-checks feature:pedant-core/kotlin-ir \
+    feature:pedant-core/checks feature:pedant-syntax/ts-kotlin \
+    no-feature:pedant-core/script-ir no-feature:pedant-core/script-checks \
+    no-feature:pedant-core/go-resolution no-feature:pedant-core/semantic \
+    "${KOTLIN_ONLY[@]}" \
+    no-prefix:ra_ap_
+
 # ---------------------------------------------------------------------------
 # Go-only: the Go grammar and nothing beside it.
 # ---------------------------------------------------------------------------

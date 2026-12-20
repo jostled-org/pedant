@@ -9,6 +9,7 @@ use crate::profile_gate::complete_profile_modules;
 
 complete_profile_modules!(
     batches,
+    directories,
     failure,
     harness,
     ignore_rules,

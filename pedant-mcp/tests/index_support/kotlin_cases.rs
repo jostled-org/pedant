@@ -4,12 +4,14 @@
 
 use pedant_mcp::index::WorkspaceIndex;
 use pedant_mcp::tools::{
-    QueryCapabilitiesParams, SearchByCapabilityParams, query_capabilities, search_by_capability,
+    QueryCapabilitiesParams, QueryViolationsParams, SearchByCapabilityParams, query_capabilities,
+    query_violations, search_by_capability,
 };
-use pedant_types::Language;
+use pedant_types::{Capability, Language};
 use rmcp::model::CallToolResult;
 use serde_json::Value;
 
+use crate::reindex_support::assert_reindexed;
 use crate::workspace_fixtures::write_file;
 
 /// A crate whose one non-Rust source is Kotlin that opens a socket.
@@ -103,4 +105,62 @@ fn kotlin_file_capabilities_are_indexed() {
             .any(|entry| entry["crate_name"] == "kotlin-crate"),
         "the kotlin filter finds the crate: {results}"
     );
+}
+
+/// A nested `if`, which the default config reports.
+const NESTED_IF: &str = "fun f() {\n    if (a) {\n        if (b) c()\n    }\n}\n";
+
+#[test]
+fn kotlin_violations_are_indexed() {
+    let tmp = kotlin_workspace();
+    let path = tmp.path().join("android/src/main/kotlin/Client.kt");
+    write_file(&path, NESTED_IF);
+    let index = WorkspaceIndex::build(tmp.path(), None).unwrap();
+    let found = answer(&query_violations(
+        QueryViolationsParams {
+            scope: "kotlin-crate".into(),
+            check: Some("nested-if".into()),
+            category: None,
+        },
+        &index,
+    ));
+    let text = found.to_string();
+    assert!(
+        text.contains("Client.kt") && text.contains("nested-if"),
+        "the Kotlin violation is served: {text}"
+    );
+    assert!(!index.is_degraded(&path));
+}
+
+#[test]
+fn kotlin_syntax_error_marks_the_file_degraded() {
+    let tmp = kotlin_workspace();
+    let path = tmp.path().join("android/src/main/kotlin/Client.kt");
+    let source = "import java.net.Socket\n\nfun connect( {\n";
+    write_file(&path, source);
+    let mut index = WorkspaceIndex::build(tmp.path(), None).unwrap();
+    let key = path.to_string_lossy().into_owned();
+
+    let reasons: Vec<(String, String)> = index
+        .crate_degraded_files("kotlin-crate")
+        .expect("the crate is indexed")
+        .map(|(path, reason)| (path.into(), reason.into()))
+        .collect();
+    let expected = format!("failed to judge the Kotlin style of {key}: Kotlin syntax error at 3:1");
+    assert_eq!(reasons, [(key.clone(), expected)]);
+    let stored = index.file_result(&key).expect("the file stays indexed");
+    assert!(stored.violations.is_empty());
+    assert!(
+        stored
+            .capabilities
+            .profile
+            .findings
+            .iter()
+            .any(|finding| finding.capability == Capability::Network),
+        "its capabilities are still served"
+    );
+
+    write_file(&path, NESTED_IF);
+    assert_reindexed(&mut index, &path);
+    assert!(!index.is_degraded(&path), "a clean read withdraws the mark");
 }

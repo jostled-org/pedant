@@ -189,25 +189,27 @@ Directories are searched recursively for any file pedant recognizes. Build direc
 
 | Capability | What triggers it |
 |---|---|
-| `network` | `std::net`, `reqwest`, `curl`, `fetch()`, `net/http`, URL literals |
-| `file_read` | `std::fs`, `open()`, `os.Open()` |
-| `file_write` | `std::fs::write`, `cp`, `mv`, `rm` |
-| `process_exec` | `std::process`, `subprocess`, `exec`, `bash -c` |
-| `env_access` | `std::env::var`, `process.env`, `os.Getenv`, `export` |
-| `unsafe_code` | `unsafe` blocks, `unsafe fn`, `unsafe impl` |
-| `ffi` | `extern` blocks, `ctypes`, `import "C"` |
-| `crypto` | `ring`, `openssl`, PEM blocks, hex keys, credential prefixes |
-| `system_time` | `SystemTime`, `chrono`, `time`, `Date.now()` |
-| `proc_macro` | `#[proc_macro]`, `#[proc_macro_derive]` |
-| `dynamic_code` | `eval()`, `new Function()`, `vm`, `import()` of a computed name (JavaScript and TypeScript) |
+| `network` | `std::net`, `reqwest`, `curl`, `fetch()`, `net/http`, `okhttp3`, `java.net.URL`, URL literals |
+| `file_read` | `std::fs`, `open()`, `os.Open()`, `File.readText()` |
+| `file_write` | `std::fs::write`, `cp`, `mv`, `rm`, `File.writeText()` |
+| `process_exec` | `std::process`, `subprocess`, `exec`, `bash -c`, `ProcessBuilder`, a Gradle `exec { }` |
+| `env_access` | `std::env::var`, `process.env`, `os.Getenv`, `export`, `System.getenv` |
+| `unsafe_code` | `unsafe` blocks, `unsafe fn`, `unsafe impl`, `sun.misc.Unsafe` |
+| `ffi` | `extern` blocks, `ctypes`, `import "C"`, a Kotlin `external fun` |
+| `crypto` | `ring`, `openssl`, `javax.crypto`, PEM blocks, hex keys, credential prefixes |
+| `system_time` | `SystemTime`, `chrono`, `time`, `Date.now()`, `Instant.now()` |
+| `proc_macro` | `#[proc_macro]`, `#[proc_macro_derive]`, a KSP or `javax.annotation` processor |
+| `dynamic_code` | `eval()`, `new Function()`, `vm`, `import()` of a computed name (JavaScript and TypeScript); `Class.forName`, class loaders, `javax.script` (Kotlin) |
 
 Capability-combination rules evaluate per group: one language in one execution context (runtime, build hook, install hook, or generator). A build script, an npm install hook, and the library they ship are three groups, so their findings never combine into one rule. `--cross-language` merges languages only; execution contexts stay apart. The gate judges Rust data flows in the Rust runtime group. The MCP server groups each crate the same way.
 
+Gradle runs some Kotlin files at build time: a `.gradle.kts` script, any file below a `buildSrc` directory, and a file that declares a class or object implementing `Plugin<Project>`, `Plugin<Settings>`, or `Plugin<Gradle>`. Their findings form a build-hook group, so the `build-script-*` rules judge them. An endpoint literal in one of these files gives no `network` finding, because Gradle URLs are configuration, such as a repository mirror. A call that makes a request still does.
+
 See [examples/capability-detection.md](examples/capability-detection.md) for the full guide: output format, all 25 gate rules, multi-language details, string literal analysis, attestation, and diffing.
 
-## Style Checks (Rust, JavaScript, TypeScript, Svelte)
+## Style Checks (Rust, JavaScript, TypeScript, Svelte, Kotlin)
 
-50 checks across seven categories. Nesting checks run by default. Everything else needs `.pedant.toml`: most are off until you enable them, while the rule-driven checks (`item-visibility-policy`, `flat-module-family`, `feature-boundary`) are on by default but stay silent until you give them rules.
+64 checks across eight categories. Nesting checks run by default. Everything else needs `.pedant.toml`: most are off until you enable them, while the rule-driven checks (`item-visibility-policy`, `flat-module-family`, `feature-boundary`) are on by default but stay silent until you give them rules.
 
 ```bash
 pedant check src                    # a directory — pedant recurses it
@@ -229,10 +231,30 @@ Pass directories rather than a `**` glob. Recursion happens inside pedant, so ev
 | Naming | `generic-naming` |
 | Script (JavaScript and TypeScript) | `explicit-any`, `double-assertion`, `non-null-assertion`, `ts-suppression`, `empty-catch`, `dropped-error-cause`, `async-foreach`, `async-promise-executor`, `json-clone`, `nested-ternary`, `console-log` |
 | Svelte | `effect-as-derived`, `state-never-written`, `unbindable-prop-write`, `store-in-component`, `svelte-legacy-syntax`, `raw-html` |
+| Kotlin | `not-null-assertion`, `swallowed-exception`, `dropped-exception-cause`, `generic-catch`, `swallowed-cancellation`, `unstructured-coroutine`, `run-blocking`, `hardcoded-dispatcher`, `exposed-mutable-state`, `mutable-data-class`, `lateinit-usage`, `nested-scope-function`, `tuple-return`, `extension-dump-file` |
 
 `pedant check` judges `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.mts`, and `.cts` files beside Rust ones, under the same config and path overrides. Some Rust checks apply to scripts with the same meaning and switches: `max-depth` counts `if`, `switch`, loops, and `try`; `nested-if`, `else-chain`, and `forbidden-else` read `if` statements; `high-param-count`, `long-function-body`, and `large-source-file` read functions and files; and `high-method-count` reads class members. The script checks are off until you enable them. A script the grammar cannot parse fails `check` with exit 2, as Rust source that does not parse does. Type-aware rules, such as floating promises, need a type checker and are not in pedant.
 
 `pedant check` judges `.svelte` components too. Each region of a component, its `<script>` blocks and each markup expression, is read as JavaScript or TypeScript as its `lang` says, and markup follows the instance script. Every script check applies to every region, and each violation gives the line and column you wrote. `large-source-file` counts the whole component. The Svelte checks are off until you enable them. `effect-as-derived` and `state-never-written` read runes, so they also judge `.svelte.js` and `.svelte.ts` modules. `unbindable-prop-write` judges `$props()`, which only a component declares. `store-in-component`, `svelte-legacy-syntax`, and `raw-html` judge a component's instance script and markup only, because a `<script module>` may export a `let` or make a shared store. A component the Svelte grammar cannot parse, or a region the script grammar cannot parse, fails `check` with exit 2.
+
+`pedant check` judges `.kt` and `.kts` files too. `when` counts as `match` does, so the whole nesting family applies, and `max-depth` also counts loops and `try`. `forbidden-else`, `high-param-count`, `long-function-body`, `high-method-count`, `mixed-concerns`, and `large-source-file` apply with the same meaning and switches as for Rust. A file the Kotlin grammar cannot parse fails `check` with exit 2. The Kotlin checks are off until you enable them. Each one has more than one valid fix, so the author must choose:
+
+| Kotlin check | Reports | Choose between |
+|---|---|---|
+| `not-null-assertion` | `!!` | `?:` with a default or an early return; `?.let`; `requireNotNull` with a message; a smart-cast local `val`; a non-null type upstream |
+| `swallowed-exception` | a `catch` with no statement | handle it; call a non-throwing API; narrow the caught type; let it propagate |
+| `dropped-exception-cause` | a new exception thrown in a `catch` that does not carry the caught one | pass the cause; rethrow the original; return a sealed error that carries it |
+| `generic-catch` | a `catch` of `Exception`, `Throwable`, or `RuntimeException` that does not throw | narrow the type; return a sealed result; let it propagate |
+| `swallowed-cancellation` | suspend code that catches `CancellationException` and goes on, or calls `runCatching` | a rethrowing `CancellationException` clause first; a narrower `catch`; `ensureActive()`; a `try` outside suspend code |
+| `unstructured-coroutine` | `GlobalScope`, or a new scope used where it is made and not stored | `suspend` with `coroutineScope { }`; the owner's scope; a lifecycle scope |
+| `run-blocking` | `runBlocking` outside `main`, a script's top level, and test source sets | make the caller `suspend`; launch in the owning scope; restructure the callback |
+| `hardcoded-dispatcher` | `Dispatchers.IO` and the like, except in a parameter's default or an `@Provides` declaration | inject the dispatcher; make it a default parameter; switch only at the boundary that owns it |
+| `exposed-mutable-state` | a visible property of a mutable collection or state type | a private backing property with a read-only view; a read-only type with `private set`; a read-only copy |
+| `mutable-data-class` | a `var` in a data class constructor | `val` with `copy()`; a plain class; a separate builder |
+| `lateinit-usage` | a `lateinit` property with no annotation, outside test source sets | a constructor parameter; `by lazy`; a nullable type; another initialization order |
+| `nested-scope-function` | `let`, `run`, `with`, `apply`, or `also` inside another | a named local; an extracted function; one scope function |
+| `tuple-return` | a visible declaration of type `Pair` or `Triple` | a named data class; two functions; an existing type |
+| `extension-dump-file` | a file that holds only extensions of one type | move each to the receiver's file or beside its client; make them members |
 
 The project-level checks read the source tree and Cargo metadata rather than a single file, so run them from the workspace root and give them the whole tree — `feature-boundary` shells out to `cargo metadata`.
 
@@ -279,7 +301,7 @@ Tools: `query_capabilities`, `query_gate_verdicts`, `query_violations`, `search_
 
 ### pedant-snippet
 
-`pedant-snippet` indexes one repository and answers navigation questions about it. It parses Rust, Python, JavaScript, TypeScript, TSX, Go, and Bash. The server rebuilds the index as the tree changes, so an answer describes the repository as it is.
+`pedant-snippet` indexes one repository and answers navigation questions about it. It parses Rust, Python, JavaScript, TypeScript, TSX, Go, Bash, and Kotlin. The server rebuilds the index as the tree changes, so an answer describes the repository as it is.
 
 ```bash
 cargo install pedant-snippet
@@ -308,7 +330,7 @@ pedant-snippet search make --mode exact
 
 Every language and both graph producers are default features, so an installed binary answers all eight questions. A build that selects no graph producer serves the first five and advertises no others.
 
-Rust and Go projects are graph-backed, so `relations`, `path`, and `graph` answer from a resolved project graph. JavaScript, TypeScript, Python, and Bash are syntax-only: search, outline, read, and point lookup are complete for them, and a graph request over one of them returns typed syntax-only coverage rather than an empty answer that reads as "no callers". Their graph extractors are later work and change no command, tool, or index.
+Rust and Go projects are graph-backed, so `relations`, `path`, and `graph` answer from a resolved project graph. JavaScript, TypeScript, Python, Bash, and Kotlin are syntax-only: search, outline, read, and point lookup are complete for them, and a graph request over one of them returns typed syntax-only coverage rather than an empty answer that reads as "no callers". Their graph extractors are later work and change no command, tool, or index.
 
 The index reads source files and does nothing else. It writes no file, spawns no process, opens no socket, and invokes no language server or toolchain, so it is safe to point at a repository you did not author.
 
@@ -339,6 +361,10 @@ check_console_log = true
 # Svelte checks, off by default, named the same way.
 check_svelte_legacy_syntax = true
 check_raw_html = true
+
+# Kotlin checks, off by default, named the same way.
+check_not_null_assertion = true
+check_swallowed_cancellation = true
 
 [forbid_calls]
 enabled = true

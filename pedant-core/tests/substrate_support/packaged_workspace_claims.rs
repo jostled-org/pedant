@@ -217,18 +217,18 @@ pub(crate) const UNTRACKED_COPY_STEPS: &[&str] = &[
 ///
 /// Order is the claim: a commit created before the overlay would describe the
 /// base rather than the release, and an empty staged result is refused rather
-/// than committed. The staged commit then moves onto a tracking branch, because
-/// release-plz resolves `@{upstream}` to find the project and refuses a
-/// repository whose HEAD points at no branch.
+/// than committed. The clone's own branch then moves to the staged commit, because
+/// release-plz checks out the branch that `@{upstream}` names and reads the
+/// release there.
 pub(crate) const ISOLATED_STAGING_SEQUENCE: &[&str] = &[
     "clone_isolated_base",
     "overlay_working_tree",
     "git -C \"${clone_root}\" add --all",
     "git -C \"${clone_root}\" diff --cached --quiet",
     "isolated_commit \"${PROOF_COMMIT_SUBJECT}\"",
-    "git -C \"${clone_root}\" checkout --quiet -B \"${PROOF_BRANCH_NAME}\"",
+    "git -C \"${clone_root}\" checkout --quiet -B \"${clone_branch}\"",
     "git -C \"${clone_root}\" branch --quiet \
-     --set-upstream-to=\"origin/${clone_branch}\" \"${PROOF_BRANCH_NAME}\"",
+     --set-upstream-to=\"origin/${clone_branch}\" \"${clone_branch}\"",
 ];
 
 /// The stages the release proof runs, in the order its entry point runs them.

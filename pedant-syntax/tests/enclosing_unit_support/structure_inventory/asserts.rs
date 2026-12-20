@@ -5,13 +5,15 @@ use pedant_syntax::{
     structure_inventory,
 };
 
-/// The one language no structure table states a source for.
+/// The two languages no structure table here states a source for.
 ///
 /// TSX shares TypeScript's row and its recognizer, and the dispatch case proves
 /// that pairing, so a fixture of its own would restate a table already stated.
-/// Named rather than left to a smaller count: an exempt language that gains a
-/// fixture fails below too, so the list cannot go stale.
-const FIXTURE_EXEMPT: [SyntaxLanguage; 1] = [SyntaxLanguage::Tsx];
+/// Kotlin's whole table is stated by the `kotlin` module, which needs its one
+/// grammar alone rather than every grammar this module needs. Named rather than
+/// left to a smaller count: an exempt language that gains a fixture fails below
+/// too, so the list cannot go stale.
+const FIXTURE_EXEMPT: [SyntaxLanguage; 2] = [SyntaxLanguage::Tsx, SyntaxLanguage::Kotlin];
 
 /// A depth ceiling above every fixture's own nesting.
 ///
@@ -27,14 +29,14 @@ pub(super) const AMPLE_STRUCTURES: u32 = 100_000;
 /// Every case here ends with this guard, handing it the languages its loop
 /// actually reached. A count against a written-down length says a loop ran that
 /// many times and nothing more: a table naming one language twice and omitting
-/// another counts identically, and a seventh [`SyntaxLanguage`] — forced into
+/// another counts identically, and a new [`SyntaxLanguage`] — forced into
 /// `language_name`, `extraction_enabled`, and `minimal_declaration` by their
 /// exhaustive matches, and into no hand-written table by anything — would leave
 /// every such count passing. Comparing the reached set against the language
 /// model closes both, and it closes them for the caller's table rather than for
 /// one table standing in for all of them.
 pub(super) fn assert_every_fixture_ran(reached: &[SyntaxLanguage]) {
-    for language in crate::fixtures::ALL_LANGUAGES {
+    for language in crate::variants::ALL_LANGUAGES {
         let stated = reached.iter().filter(|it| **it == language).count();
         assert_eq!(
             stated,

@@ -205,7 +205,7 @@ const ROWS: &[Row] = &[
         enable: |c| c.check_json_clone = true,
         fires: "const c = JSON.parse(JSON.stringify(s));\n",
         at: (1, 11),
-        quiet: "const c = structuredClone(s);\nconst d = JSON.parse(text);\n",
+        quiet: "const c = structuredClone(s);\nconst d = JSON.parse(text);\nconst e = yaml.parse(JSON.stringify(s));\nconst f = JSON.parse(qs.stringify(s));\nconst g = a.JSON.parse(JSON.stringify(s));\n",
     },
     Row {
         code: "nested-ternary",

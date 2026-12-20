@@ -25,8 +25,8 @@ use pedant_types::{
 
 use crate::attribution;
 use crate::string_analysis::{
-    QuotedDialect, detect_call_sites, detect_string_literal_findings, matches_module_prefix,
-    scan_string_literals,
+    EndpointLiterals, QuotedDialect, detect_call_sites, detect_string_literal_findings,
+    matches_module_prefix, scan_string_literals,
 };
 
 /// Import-level pattern: a module, whole or as the package of a submodule,
@@ -105,7 +105,13 @@ pub(crate) fn analyze(path: &Arc<str>, source: &str) -> CapabilityAnalysis {
     // front of it: `x=1#note` is a comment. A tripled quote opens a string that
     // spans lines.
     let literals = scan_string_literals(source, QuotedDialect::Python);
-    detect_string_literal_findings(path, &literals, Language::Python, &mut findings);
+    detect_string_literal_findings(
+        path,
+        &literals,
+        Language::Python,
+        EndpointLiterals::Report,
+        &mut findings,
+    );
 
     #[cfg(feature = "ts-python")]
     let analysis = attribution::symbols::seal(bound, Language::Python, findings.into_boxed_slice());
@@ -336,7 +342,10 @@ fn resolve_aliased_call<'a>(
         "attribute" => {}
         _ => return None,
     }
-    let object_name = node_text(func.child_by_field_name("object")?, source);
+    let object = func
+        .child_by_field_name("object")
+        .filter(|object| object.kind() == "identifier")?;
+    let object_name = node_text(object, source);
     let module = alias_map.get(object_name)?.as_ref();
     let method = node_text(func.child_by_field_name("attribute")?, source);
     let pos = node.start_position();

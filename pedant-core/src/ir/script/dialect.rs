@@ -32,7 +32,8 @@ impl ScriptDialect {
             SyntaxLanguage::Rust
             | SyntaxLanguage::Python
             | SyntaxLanguage::Go
-            | SyntaxLanguage::Bash => None,
+            | SyntaxLanguage::Bash
+            | SyntaxLanguage::Kotlin => None,
         }
     }
 

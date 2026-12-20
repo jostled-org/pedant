@@ -64,6 +64,7 @@ check_tree_closure "go core-default" \
     feature:pedant-core/checks \
     no-feature:pedant-core/go-resolution \
     absent:pedant-syntax absent:tree-sitter absent:tree-sitter-go \
+    absent:tree-sitter-kotlin-codanna no-feature:pedant-syntax/ts-kotlin \
     no-prefix:ra_ap_
 
 check_tree_closure "go core-no-default" \
@@ -74,6 +75,7 @@ check_tree_closure "go core-no-default" \
     no-feature:pedant-core/checks no-feature:pedant-core/go-resolution \
     no-feature:pedant-core/semantic \
     absent:pedant-syntax absent:tree-sitter absent:tree-sitter-go \
+    absent:tree-sitter-kotlin-codanna no-feature:pedant-syntax/ts-kotlin \
     no-prefix:ra_ap_
 
 check_tree_closure "go graph-default" \
@@ -84,13 +86,14 @@ check_tree_closure "go graph-default" \
     no-feature:pedant-graph/go no-feature:pedant-core/go-resolution \
     no-feature:pedant-core/checks \
     absent:pedant-syntax absent:tree-sitter absent:tree-sitter-go \
+    absent:tree-sitter-kotlin-codanna no-feature:pedant-syntax/ts-kotlin \
     no-prefix:ra_ap_
 
 # `script-ir` and `script-checks` link `pedant-syntax` too, for the
 # JavaScript, TypeScript, and Svelte style layer, and that edge must not carry
-# the Go grammar with it. Each row also states what the script build does
-# link: the three script grammars, and the judgment surface only when
-# `script-checks` asks for it.
+# the Go or the Kotlin grammar with it. Each row also states what the script
+# build does link: the three script grammars, and the judgment surface only
+# when `script-checks` asks for it.
 check_tree_closure "go core-script-ir" \
     -p pedant-core --no-default-features --features script-ir -e "${CLOSURE_EDGE_KINDS}" -- \
     member:pedant-core member:pedant-types member:pedant-syntax \
@@ -104,6 +107,7 @@ check_tree_closure "go core-script-ir" \
     no-feature:pedant-core/go-resolution no-feature:pedant-core/semantic \
     no-feature:pedant-syntax/ts-go absent:tree-sitter-go \
     absent:tree-sitter-python absent:tree-sitter-bash \
+    absent:tree-sitter-kotlin-codanna no-feature:pedant-syntax/ts-kotlin \
     no-prefix:ra_ap_
 
 check_tree_closure "go core-script-checks" \
@@ -117,18 +121,19 @@ check_tree_closure "go core-script-checks" \
     no-feature:pedant-core/go-resolution no-feature:pedant-core/semantic \
     no-feature:pedant-syntax/ts-go absent:tree-sitter-go \
     absent:tree-sitter-python absent:tree-sitter-bash \
+    absent:tree-sitter-kotlin-codanna no-feature:pedant-syntax/ts-kotlin \
     no-prefix:ra_ap_
 
 # ---------------------------------------------------------------------------
 # Go-only: the Go grammar and nothing beside it.
 # ---------------------------------------------------------------------------
 
-# The six sibling grammars a Go-enabled build must leave behind, and the
+# The seven sibling grammars a Go-enabled build must leave behind, and the
 # generic recognizer none of them is needed to turn on.
 #
 # `pedant-syntax` selects one backend per feature, and `go-resolution` asks for
 # `ts-go` alone. `ts-go` is the one `ts-*` feature that does not enable
-# `_ts_generic`, so forbidding the six siblings does not forbid `_ts_generic`:
+# `_ts_generic`, so forbidding the seven siblings does not forbid `_ts_generic`:
 # it can be turned on by itself, and a one-character slip would compile the
 # whole generic recognizer into every Go build with nothing red. The manifest
 # claims in prose that a Go-only build compiles no generic recognizer at all,
@@ -139,12 +144,14 @@ readonly OTHER_GRAMMARS=(
     absent:tree-sitter-typescript
     absent:tree-sitter-bash
     absent:tree-sitter-svelte-ng
+    absent:tree-sitter-kotlin-codanna
     no-feature:pedant-syntax/rust
     no-feature:pedant-syntax/ts-python
     no-feature:pedant-syntax/ts-javascript
     no-feature:pedant-syntax/ts-typescript
     no-feature:pedant-syntax/ts-bash
     no-feature:pedant-syntax/ts-svelte
+    no-feature:pedant-syntax/ts-kotlin
     no-feature:pedant-syntax/_ts_generic
 )
 

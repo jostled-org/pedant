@@ -31,39 +31,48 @@ const MODULE_INVENTORY: &[&str] = &[
     "javascript/mod.rs",
     "javascript/patterns.rs",
     "javascript/scan.rs",
-    "javascript/sink.rs",
     "javascript/sites.rs",
     "javascript/text_tier.rs",
     "javascript/tree_tier.rs",
+    "kotlin/context.rs",
+    "kotlin/headers.rs",
+    "kotlin/mod.rs",
+    "kotlin/patterns.rs",
+    "kotlin/scan.rs",
+    "kotlin/text_tier.rs",
+    "kotlin/tree_tier.rs",
     "lib.rs",
     "manifest.rs",
     "python.rs",
+    "sink.rs",
     "string_analysis/c_family.rs",
     "string_analysis/evidence.rs",
     "string_analysis/findings.rs",
     "string_analysis/heredoc.rs",
+    "string_analysis/kotlin.rs",
     "string_analysis/literal.rs",
     "string_analysis/mod.rs",
     "string_analysis/quoted.rs",
     "string_analysis/validation.rs",
 ];
 
-/// The four structured backends as `(module, declaration authority)`: each
+/// The five structured backends as `(module, declaration authority)`: each
 /// binds one session and hands one authority on.
 ///
 /// Go states a different authority from the rest. Its declarations belong to
 /// the fact inventory `pedant-syntax` extracts, so its detection returns that
-/// inventory where the other three return the session they bound. Both are
+/// inventory where the other four return the session they bound. Both are
 /// authorities the projection can ask, which is why the answer is a column here
 /// rather than a second table.
 ///
-/// Closed against discovery below rather than trusted: a fifth backend that
+/// Closed against discovery below rather than trusted: a new backend that
 /// binds a session or seals one is required to be listed here, so it cannot
 /// escape the per-backend counts by simply not being named.
 const STRUCTURED_BACKENDS: &[(&str, &str)] = &[
     ("bash.rs", "-> Option<ParsedSyntax<'source>>"),
     ("go.rs", "-> Option<GoFileFacts<'source>>"),
     ("javascript/scan.rs", "-> Option<ParsedSyntax<'source>>"),
+    ("kotlin/scan.rs", "-> Option<ParsedSyntax<'source>>"),
     ("python.rs", "-> Option<ParsedSyntax<'source>>"),
 ];
 
@@ -159,7 +168,7 @@ fn structured_analyzers_use_one_bound_parse_session() {
 /// The backends are exactly the modules that bind and seal a session, and each
 /// binds one and hands that one on.
 ///
-/// The two derived sets close the hand-written list: a fifth backend added to
+/// The two derived sets close the hand-written list: a new backend added to
 /// the crate arrives in both of them and fails here, rather than skipping every
 /// count below because nobody added its name.
 fn assert_backends_bind_one_session(closure: &Closure) {

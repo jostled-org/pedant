@@ -1,6 +1,7 @@
 //! What a component is made of, as [`super::component`] states it.
 
 use std::ops::Range;
+use std::sync::Arc;
 
 use pedant_types::Language;
 
@@ -68,7 +69,10 @@ pub enum ExpressionSite {
     /// `{…}` in text.
     Text,
     /// The value of the named attribute or directive, quoted or not.
-    Attribute(Box<str>),
+    ///
+    /// Shared: one attribute may hold as many expressions as its value has
+    /// room for, and each states the name.
+    Attribute(Arc<str>),
     /// `{name}`, an attribute named by its own value.
     Shorthand,
     /// `{...props}`. The region holds the spread operand.

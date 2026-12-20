@@ -47,24 +47,33 @@ pub fn first_error(root: Node<'_>) -> Option<Node<'_>> {
 
 /// Walk all descendants of `root` depth-first and call `visitor` for each node.
 pub fn walk_descendants(root: Node<'_>, mut visitor: impl FnMut(Node<'_>)) {
+    walk_levels(root, |node, _| visitor(node));
+}
+
+/// [`walk_descendants`], with each node's level: a child of `root` is at 1.
+///
+/// A visitor that needs what holds a node keeps the open nodes itself, one a
+/// level, because [`Node::parent`] walks down from the root at every call.
+pub fn walk_levels<'tree>(root: Node<'tree>, mut visitor: impl FnMut(Node<'tree>, usize)) {
     let mut cursor = root.walk();
+    let mut depth = 0_usize;
     let mut at_root = true;
 
     loop {
         let node = cursor.node();
         match at_root {
             true => at_root = false,
-            false => visitor(node),
+            false => visitor(node, depth),
         }
 
         if cursor.goto_first_child() {
+            depth = depth.saturating_add(1);
             continue;
         }
 
-        // This walk states no depth and holds no context open, so the shared
-        // step is handed a counter it discards and a leaving step that does
-        // nothing.
-        if !advance(&mut cursor, &mut 0, |_| {}) {
+        // This walk holds no context open, so the shared step is handed a
+        // leaving step that does nothing.
+        if !advance(&mut cursor, &mut depth, |_| {}) {
             return;
         }
     }

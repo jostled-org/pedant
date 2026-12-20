@@ -35,7 +35,7 @@ static EMPTY_ARGS: LazyLock<Map<String, Value>> = LazyLock::new(Map::new);
 static ENTRIES: &[ToolEntry] = &[
     ToolEntry {
         name: "query_capabilities",
-        description: "List capability findings (Rust, Python, JS/TS, Go, Bash) for a crate or file",
+        description: "List capability findings (Rust, Python, JS/TS, Go, Bash, Kotlin) for a crate or file",
         schema: query_capabilities_schema,
         handler: |args, idx| {
             call_with(args, |p: QueryCapabilitiesParams| {
@@ -149,7 +149,7 @@ fn query_capabilities_schema() -> Value {
         "properties": {
             "scope": {
                 "type": "string",
-                "description": "Crate name, file path, or 'workspace'. Includes findings from all languages (Rust, Python, JS/TS, Go, Bash)"
+                "description": "Crate name, file path, or 'workspace'. Includes findings from all languages (Rust, Python, JS/TS, Go, Bash, Kotlin)"
             },
             "capability": {
                 "type": "string",

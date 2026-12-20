@@ -8,7 +8,7 @@
 
 use pedant_syntax::SourceUnitKind;
 
-use crate::fixtures::ALL_KINDS;
+use crate::variants::ALL_KINDS;
 
 #[test]
 fn every_kind_is_extracted_by_some_backend() {
@@ -20,6 +20,7 @@ fn every_kind_is_extracted_by_some_backend() {
         .chain(crate::typescript::TSX_ROWS.iter())
         .chain(crate::go::ROWS.iter())
         .chain(crate::bash::ROWS.iter())
+        .chain(crate::kotlin::units::ROWS.iter())
         .map(|row| row.kind)
         .collect();
 

@@ -213,3 +213,66 @@ pub(crate) const BASH_MODULE_ROWS: [Row; 2] = [
         owner: owned_by(CapabilitySymbolKind::Function, "beta", 7, 1),
     },
 ];
+
+/// A Kotlin import is module-level by grammar, and a call in a class body
+/// outside every method belongs to the class, which states no symbol. Only
+/// `gamma`'s own call reaches a callable.
+#[cfg(feature = "ts-kotlin")]
+pub(crate) const KOTLIN_MODULE_SOURCE: &str = concat!(
+    "import java.net.Socket\n",                 // 1
+    "\n",                                       // 2
+    "fun alpha() {}\n",                         // 3
+    "\n",                                       // 4
+    "class Holder {\n",                         // 5
+    "    val home = System.getenv(\"HOME\")\n", // 6
+    "}\n",                                      // 7
+    "\n",                                       // 8
+    "fun gamma() = System.nanoTime()\n",        // 9
+);
+
+#[cfg(feature = "ts-kotlin")]
+pub(crate) const KOTLIN_MODULE_FAMILIES: [Family; 3] = [
+    Family {
+        name: "import",
+        owned: false,
+    },
+    Family {
+        name: "class-body-call",
+        owned: false,
+    },
+    Family {
+        name: "call",
+        owned: true,
+    },
+];
+
+#[cfg(feature = "ts-kotlin")]
+pub(crate) const KOTLIN_MODULE_ROWS: [Row; 3] = [
+    Row {
+        capability: Capability::Network,
+        evidence: "java.net.Socket",
+        line: 1,
+        column: 1,
+        origin: FindingOrigin::Import,
+        family: "import",
+        owner: None,
+    },
+    Row {
+        capability: Capability::EnvAccess,
+        evidence: "System.getenv",
+        line: 6,
+        column: 16,
+        origin: FindingOrigin::CodeSite,
+        family: "class-body-call",
+        owner: None,
+    },
+    Row {
+        capability: Capability::SystemTime,
+        evidence: "System.nanoTime",
+        line: 9,
+        column: 15,
+        origin: FindingOrigin::CodeSite,
+        family: "call",
+        owner: owned_by(CapabilitySymbolKind::Function, "gamma", 9, 1),
+    },
+];

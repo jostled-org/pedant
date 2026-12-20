@@ -1,9 +1,9 @@
 //! One bounded declaration walk over a parsed tree.
 //!
-//! The four tree-sitter languages that own structures here — JavaScript,
-//! TypeScript, Python, and Bash — share this one walk. It descends the grammar
-//! once, keeps the nearest recognized ancestor as each structure's owner, and
-//! checks both ceilings before it pays for the state they bound.
+//! The five tree-sitter languages that own structures here — JavaScript,
+//! TypeScript, Python, Bash, and Kotlin — share this one walk. It descends the
+//! grammar once, keeps the nearest recognized ancestor as each structure's
+//! owner, and checks both ceilings before it pays for the state they bound.
 
 use std::ops::Range;
 
@@ -15,7 +15,7 @@ use crate::structure::builder::{InventoryBuilder, lines_of};
 use crate::structure::error::StructureError;
 use crate::structure::inventory::StructureInventory;
 use crate::structure::limits::StructureInventoryLimits;
-use crate::structure::recognize::{recognize, source_is_a_module};
+use crate::structure::recognize::{Recognizer, source_is_a_module};
 use crate::tree_sitter::{Node, advance, node_text};
 
 /// One open owner: the tree level it was recognized at, and its position.
@@ -151,6 +151,7 @@ fn walk<'source>(
 ) -> Result<(), StructureError> {
     let bytes = builder.source().as_bytes();
     let mut cursor = root.walk();
+    let mut recognizer = Recognizer::over(root, language);
     let mut open: Vec<OpenOwner> = Vec::new();
     let mut depth = 0_usize;
     let mut at_root = true;
@@ -163,7 +164,7 @@ fn walk<'source>(
         }
         let found = match at_root {
             true => None,
-            false => recognize(node, language),
+            false => recognizer.visit(node, depth),
         };
         at_root = false;
         if let Some(structure) = found {

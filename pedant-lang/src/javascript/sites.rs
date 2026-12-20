@@ -7,12 +7,16 @@
 use pedant_syntax::tree_sitter::{Node, node_text};
 use pedant_types::{Capability, FindingOrigin};
 
-use super::sink::Sink;
 use super::tree_tier::first_argument;
+use crate::sink::Sink;
 
 /// Objects whose members are the global scope's own names: `window.fetch` is
 /// `fetch`.
 const GLOBAL_OBJECTS: &[&str] = &["globalThis", "window", "self"];
+
+/// The longest object, in bytes, that is read when it is not a plain name. The
+/// tables name nothing longer than a dotted pair such as `import.meta`.
+const OBJECT_LIMIT: usize = 64;
 
 /// A call of a global function, by name.
 const GLOBAL_CALLS: &[(&str, Capability, &str)] = &[
@@ -195,5 +199,17 @@ pub(super) fn member_parts<'s>(node: Node<'_>, source: &'s [u8]) -> Option<(&'s 
     }
     let object = node.child_by_field_name("object")?;
     let property = node.child_by_field_name("property")?;
-    Some((node_text(object, source), node_text(property, source)))
+    Some((object_text(object, source), node_text(property, source)))
+}
+
+/// The text of a member's object where a name could match it, and `""` for
+/// any longer expression.
+///
+/// The object of each link in `a.b().c()` holds every link before it, so
+/// reading them all whole costs a chain its length squared.
+pub(super) fn object_text<'s>(object: Node<'_>, source: &'s [u8]) -> &'s str {
+    match object.kind() == "identifier" || object.byte_range().len() <= OBJECT_LIMIT {
+        true => node_text(object, source),
+        false => "",
+    }
 }

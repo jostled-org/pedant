@@ -30,6 +30,11 @@ macro_rules! cases {
 #[path = "script_style_support/facts.rs"]
 mod script_facts;
 
+/// Deeply nested and wide scripts, read in bounded time.
+#[cfg(feature = "script-checks")]
+#[path = "script_style_support/nesting.rs"]
+mod script_nesting;
+
 /// Each script check's pattern and near miss.
 #[cfg(feature = "script-checks")]
 #[path = "script_style_support/checks.rs"]
@@ -98,6 +103,18 @@ cases!(#[cfg(feature = "script-checks")] script_facts: [
     script_depth_skips_for_headers_and_carries_through_callbacks,
     script_sites_come_in_source_order,
     script_extraction_refuses_a_tree_with_errors,
+]);
+
+cases!(#[cfg(feature = "script-checks")] script_nesting: [
+    nested_script_control_flow_reads_in_bounded_time,
+    nested_script_sites_read_in_bounded_time,
+    nested_script_writes_read_in_bounded_time,
+    nested_assignment_targets_read_in_bounded_time,
+    nested_script_patterns_read_without_the_stack,
+    script_comment_runs_read_in_bounded_time,
+    wide_script_declarations_read_in_bounded_time,
+    many_states_and_writes_are_judged_in_bounded_time,
+    script_context_ends_where_its_node_does,
 ]);
 
 cases!(#[cfg(feature = "script-checks")] script_checks: [

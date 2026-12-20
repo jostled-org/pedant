@@ -14,8 +14,6 @@ mod text_tier;
 #[cfg(any(feature = "ts-javascript", feature = "ts-typescript"))]
 mod fs_writes;
 #[cfg(any(feature = "ts-javascript", feature = "ts-typescript"))]
-mod sink;
-#[cfg(any(feature = "ts-javascript", feature = "ts-typescript"))]
 mod sites;
 #[cfg(any(feature = "ts-javascript", feature = "ts-typescript"))]
 mod tree_tier;

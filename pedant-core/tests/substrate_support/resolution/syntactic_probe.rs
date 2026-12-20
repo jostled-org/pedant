@@ -92,6 +92,7 @@ pub const TIER1_SOURCES: &[&str] = &[
     "ir/extract/visitor/rows.rs",
     "ir/facts.rs",
     "ir/mod.rs",
+    "ir/script/around.rs",
     "ir/script/callables.rs",
     "ir/script/component.rs",
     "ir/script/dialect.rs",

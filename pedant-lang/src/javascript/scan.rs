@@ -14,7 +14,7 @@ use super::patterns::CALL_SITE_PATTERNS;
 use super::text_tier::detect_imports;
 use crate::attribution;
 use crate::string_analysis::{
-    detect_call_sites, detect_string_literal_findings, scan_js_string_literals,
+    EndpointLiterals, detect_call_sites, detect_string_literal_findings, scan_js_string_literals,
 };
 
 /// Analyze JavaScript or TypeScript source for capability findings.
@@ -83,7 +83,13 @@ fn literal_findings(
     findings: &mut Vec<CapabilityFinding>,
 ) {
     let literals = scan_js_string_literals(source);
-    detect_string_literal_findings(path, &literals, language, findings);
+    detect_string_literal_findings(
+        path,
+        &literals,
+        language,
+        EndpointLiterals::Report,
+        findings,
+    );
 }
 
 /// Structured extraction through tree-sitter, returning the session that did it.
@@ -143,6 +149,7 @@ fn grammar_enabled(syntax: SyntaxLanguage) -> bool {
         SyntaxLanguage::Rust
         | SyntaxLanguage::Python
         | SyntaxLanguage::Go
-        | SyntaxLanguage::Bash => false,
+        | SyntaxLanguage::Bash
+        | SyntaxLanguage::Kotlin => false,
     }
 }

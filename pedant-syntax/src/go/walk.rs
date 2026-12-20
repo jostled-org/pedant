@@ -102,18 +102,19 @@ pub(super) fn extract<'source>(
 /// answers `kind` with an FFI call and a fresh UTF-8 validation of the result,
 /// and ten recognizers each asking for themselves paid that per node in the
 /// tree.
-fn enter<'source>(
+fn enter<'source, 'tree>(
     inventory: &mut Inventory<'source>,
-    frames: &mut Frames,
-    node: Node<'_>,
+    frames: &mut Frames<'tree>,
+    node: Node<'tree>,
     field: Option<&str>,
     source: &'source str,
 ) -> Result<(), GoFactError> {
     let kind = node.kind();
     let context = frames.context();
-    let opened = admit_declarations(inventory, node, kind, source, context)?;
+    let holder = frames.holder();
+    let opened = admit_declarations(inventory, (node, holder), kind, source, context)?;
     let scope = admit_scope(inventory, node, kind, context)?;
-    let next = advanced(context, node, (kind, field), opened, scope);
+    let next = advanced(context, holder, (kind, field), opened, scope);
     admit_surroundings(inventory, node, (kind, field), source, next)?;
     frames.open(node, context, next);
     Ok(())
@@ -195,15 +196,21 @@ fn package_at<'source>(
 }
 
 /// Every declaration one node states, and the last of them.
+///
+/// The node comes with the one that holds it, which a specification's extent
+/// is read from.
 fn admit_declarations<'source>(
     inventory: &mut Inventory<'source>,
-    node: Node<'_>,
+    (node, holder): (Node<'_>, Option<Node<'_>>),
     kind: &str,
     source: &'source str,
     context: FactContext,
 ) -> Result<Option<(u32, GoDeclarationKind)>, GoFactError> {
     let mut opened = None;
-    for fact in declarations_at(node, kind, source, context).iter().copied() {
+    for fact in declarations_at((node, holder), kind, source, context)
+        .iter()
+        .copied()
+    {
         let index = inventory.declare(fact)?;
         admit_signature(inventory, node, source, (index, fact.kind()))?;
         opened = Some((index, fact.kind()));
@@ -337,7 +344,7 @@ fn admit_reference<'source>(
 /// The context one node's children read.
 fn advanced(
     context: FactContext,
-    node: Node<'_>,
+    holder: Option<Node<'_>>,
     written: (&str, Option<&str>),
     opened: Option<(u32, GoDeclarationKind)>,
     scope: Option<(u32, GoScopeKind)>,
@@ -345,7 +352,7 @@ fn advanced(
     let (kind, field) = written;
     let role = parameter_role(kind, field);
     let mut next = context;
-    next.binds_names = context.binds_names || binds_names(node, kind, field);
+    next.binds_names = context.binds_names || binds_names(holder, kind, field);
     next.parameter_role = match scope {
         // A callable resets the role, so a function type written inside a
         // result list does not label its own parameters as results.
@@ -360,7 +367,7 @@ fn advanced(
         next.scope = index;
         next.scope_kind = kind;
     }
-    if anonymous_composite(node, kind) {
+    if anonymous_composite(holder, kind) {
         next.declaration_kind = None;
     }
     next
@@ -377,12 +384,10 @@ fn parameter_role(kind: &str, field: Option<&str>) -> Option<GoBindingKind> {
 }
 
 /// Whether the identifiers beneath one node are names being bound.
-fn binds_names(node: Node<'_>, kind: &str, field: Option<&str>) -> bool {
+fn binds_names(holder: Option<Node<'_>>, kind: &str, field: Option<&str>) -> bool {
     kind == "expression_list"
         && field == Some("left")
-        && node
-            .parent()
-            .is_some_and(|parent| parent.kind() == "short_var_declaration")
+        && holder.is_some_and(|holder| holder.kind() == "short_var_declaration")
 }
 
 /// Whether a struct or interface body belongs to no named type.
@@ -390,9 +395,7 @@ fn binds_names(node: Node<'_>, kind: &str, field: Option<&str>) -> bool {
 /// An anonymous composite written inside a field, a parameter, or a variable
 /// states members of nothing this model names, so its own members must not be
 /// attributed to the named type that happens to hold it.
-fn anonymous_composite(node: Node<'_>, kind: &str) -> bool {
+fn anonymous_composite(holder: Option<Node<'_>>, kind: &str) -> bool {
     matches!(kind, "struct_type" | "interface_type")
-        && node
-            .parent()
-            .is_some_and(|parent| parent.kind() != "type_spec")
+        && holder.is_some_and(|holder| holder.kind() != "type_spec")
 }

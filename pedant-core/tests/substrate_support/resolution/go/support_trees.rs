@@ -28,6 +28,7 @@ pub const GO_SUPPORT: &[SupportTree] = &[
         directory: "pedant-syntax/tests/enclosing_unit_support",
         whole: false,
         modules: &[
+            "go_fact_edges.rs",
             "go_fact_limits.rs",
             "go_fact_source.rs",
             "go_facts.rs",

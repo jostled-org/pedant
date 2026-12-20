@@ -12,16 +12,18 @@ use pedant_syntax::{
 use super::asserts::{AMPLE_DEPTH, AMPLE_STRUCTURES, assert_every_fixture_ran};
 use super::fixtures::{FIXTURES, StructureFixture};
 
-/// The three languages whose loose sources are generated a declaration at a
+/// The four languages whose loose sources are generated a declaration at a
 /// time, and how many structures a file of theirs holds beyond its own
 /// declarations.
 ///
-/// Python states its file as a module; Rust names its modules with `mod` items
-/// and Bash declares none, so both hold exactly what they declare.
-const GENERATED: [(SyntaxLanguage, usize); 3] = [
+/// Python states its file as a module; Rust names its modules with `mod` items,
+/// and Bash and Kotlin declare none, so those three hold exactly what they
+/// declare.
+const GENERATED: [(SyntaxLanguage, usize); 4] = [
     (SyntaxLanguage::Rust, 0),
     (SyntaxLanguage::Python, 1),
     (SyntaxLanguage::Bash, 0),
+    (SyntaxLanguage::Kotlin, 0),
 ];
 
 /// One source per grammar whose deepest region is written first, beside the
@@ -46,7 +48,7 @@ const GENERATED: [(SyntaxLanguage, usize); 3] = [
 /// package clause and its `var`.
 ///
 /// Held to the language model by the guard that closes the loop below, so a
-/// seventh language cannot leave these hand-written numbers behind.
+/// new language cannot leave these hand-written numbers behind.
 const DEEP_BEFORE_MANY: [(SyntaxLanguage, &str, u32, u32); 6] = [
     (SyntaxLanguage::Rust, RUST_DEEP_FIRST, 6, 9),
     (SyntaxLanguage::Go, GO_DEEP_FIRST, 16, 5),
@@ -242,7 +244,7 @@ fn the_depth_ceiling_refuses_the_level_below_the_source(fixture: &StructureFixtu
 /// truncating implementation keeps whichever declarations the walk reached
 /// first and calls the result complete.
 ///
-/// The one case table here that deliberately names three languages rather than
+/// The one case table here that deliberately names four languages rather than
 /// six, so `assert_every_fixture_ran` cannot close it. The guard it closes with
 /// instead is [`assert_every_written_declaration_is_generated`].
 fn the_same_declarations_in_another_order_refuse_identically() {
@@ -382,11 +384,11 @@ fn generate(language: SyntaxLanguage, names: &[&str]) -> Box<str> {
 /// The two were hand-kept lists with nothing binding them. A language given a
 /// declaration here and no row there is never taken through the reordering
 /// claim at all; a row there whose language this refuses reaches a panic instead
-/// of an assertion. Asked over the whole language model, so a seventh language
+/// of an assertion. Asked over the whole language model, so a new language
 /// is caught in both directions, and by an equality rather than a containment,
 /// so a table naming one language twice fails too.
 fn assert_every_written_declaration_is_generated() {
-    for language in crate::fixtures::ALL_LANGUAGES {
+    for language in crate::variants::ALL_LANGUAGES {
         assert_eq!(
             GENERATED.iter().filter(|(it, _)| *it == language).count(),
             usize::from(declaration(language, "alpha").is_some()),
@@ -400,13 +402,14 @@ fn assert_every_written_declaration_is_generated() {
 ///
 /// Absent for a language this module generates no source for. An answer rather
 /// than a panic, so the guard above can read the arms that answer and compare
-/// them with [`GENERATED`]'s own rows. Exhaustive, so a seventh language fails
+/// them with [`GENERATED`]'s own rows. Exhaustive, so a new language fails
 /// to compile here rather than falling into a catch-all.
 fn declaration(language: SyntaxLanguage, name: &str) -> Option<String> {
     match language {
         SyntaxLanguage::Rust => Some(format!("pub fn {name}() -> u32 {{\n    1\n}}\n\n")),
         SyntaxLanguage::Python => Some(format!("def {name}():\n    return 1\n\n\n")),
         SyntaxLanguage::Bash => Some(format!("{name}() {{\n  echo 1\n}}\n\n")),
+        SyntaxLanguage::Kotlin => Some(format!("fun {name}(): Int {{\n    return 1\n}}\n\n")),
         SyntaxLanguage::Go
         | SyntaxLanguage::JavaScript
         | SyntaxLanguage::TypeScript

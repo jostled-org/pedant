@@ -46,15 +46,39 @@ pub(crate) fn detect_call_sites(
     });
 }
 
+/// Whether an endpoint literal reports `network`.
+///
+/// An explicit policy rather than an execution context: the spec scopes the
+/// rule to Kotlin, so a language that later tags a build hook keeps reporting
+/// endpoints until it states otherwise.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum EndpointLiterals {
+    /// A URL or address literal is a place the code may connect to.
+    Report,
+    /// A URL or address literal is configuration something else resolves, as
+    /// in a Gradle build script. Key material still reports.
+    Ignore,
+}
+
+impl EndpointLiterals {
+    /// Whether this policy admits a literal check that reports `capability`.
+    /// The endpoint check is the one that reports `network`.
+    fn admits(self, capability: Capability) -> bool {
+        self == Self::Report || capability != Capability::Network
+    }
+}
+
 pub(crate) fn detect_string_literal_findings(
     path: &Arc<str>,
     literals: &[(Box<str>, usize, usize)],
     language: Language,
+    endpoints: EndpointLiterals,
     findings: &mut Vec<CapabilityFinding>,
 ) {
     literals.iter().for_each(|(value, line, column)| {
         if let Some(&(_, capability, project)) = STRING_LITERAL_CHECKS
             .iter()
+            .filter(|&&(_, capability, _)| endpoints.admits(capability))
             .find(|&&(checker, _, _)| checker(value))
         {
             let evidence = project(value);

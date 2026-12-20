@@ -20,8 +20,8 @@ jobs:
       - run: sudo apt-get install --yes jq ripgrep
       - name: Install pinned ShellCheck
         env:
-          SHELLCHECK_VERSION: 0.11.0
-          SHELLCHECK_SHA256: 8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
+          SHELLCHECK_VERSION: 0.12.0
+          SHELLCHECK_SHA256: 28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754
         run: |
           set -euo pipefail
           archive="${RUNNER_TEMP}/shellcheck.tar.xz"
@@ -180,6 +180,7 @@ jobs:
       - run: cargo clippy -p pedant-syntax --no-default-features --features ts-go --all-targets -- -D warnings
       - run: cargo clippy -p pedant-syntax --no-default-features --features ts-bash --all-targets -- -D warnings
       - run: cargo clippy -p pedant-syntax --no-default-features --features ts-svelte --all-targets -- -D warnings
+      - run: cargo clippy -p pedant-syntax --no-default-features --features ts-kotlin --all-targets -- -D warnings
       # A doc link to an item behind another feature resolves under
       # `--all-features` and breaks under one grammar alone, so each
       # single-feature configuration is documented too.
@@ -191,6 +192,7 @@ jobs:
       - run: RUSTDOCFLAGS="-D missing_docs -D warnings" cargo doc --no-deps -p pedant-syntax --no-default-features --features ts-go
       - run: RUSTDOCFLAGS="-D missing_docs -D warnings" cargo doc --no-deps -p pedant-syntax --no-default-features --features ts-bash
       - run: RUSTDOCFLAGS="-D missing_docs -D warnings" cargo doc --no-deps -p pedant-syntax --no-default-features --features ts-svelte
+      - run: RUSTDOCFLAGS="-D missing_docs -D warnings" cargo doc --no-deps -p pedant-syntax --no-default-features --features ts-kotlin
       # `pedant-lang` forwards each backend to `pedant-syntax`, so every
       # single-feature configuration is a separate compile path. These carry
       # `--all-targets` for the same reason the block above does:
@@ -203,13 +205,17 @@ jobs:
       - run: cargo clippy -p pedant-lang --no-default-features --features ts-go --all-targets -- -D warnings
       - run: cargo clippy -p pedant-lang --no-default-features --features ts-bash --all-targets -- -D warnings
       - run: cargo clippy -p pedant-lang --no-default-features --features ts-svelte --all-targets -- -D warnings
+      - run: cargo clippy -p pedant-lang --no-default-features --features ts-kotlin --all-targets -- -D warnings
+      # The Kotlin module's tree tier and its tables carry their own feature
+      # gates, so the one-grammar build is where a broken doc link would show.
+      - run: RUSTDOCFLAGS="-D missing_docs -D warnings" cargo doc --no-deps -p pedant-lang --no-default-features --features ts-kotlin
       - run: cargo test -p pedant-lang --no-default-features
       # Clippy proving a mixed `ts-*` configuration compiles is not the same as
       # running it, and until this step no job ran one. Every `#[cfg(feature =
       # "ts-*")]` test in `tests/capability.rs` gates on a single positive
       # feature, so all of them execute under the default-feature `cargo test`
       # above and none under one grammar alone. This run links JavaScript and
-      # leaves TypeScript, Python, Go, and Bash out — the configuration where
+      # leaves every other grammar out — the configuration where
       # `javascript/scan.rs::grammar_enabled` must answer false for a `.ts` file
       # while the tree-sitter path is live for a `.js` one.
       - run: cargo test -p pedant-lang --no-default-features --features ts-javascript
@@ -218,19 +224,26 @@ jobs:
       # still chooses its regex fallback for TypeScript in this graph.
       - run: cargo test -p pedant-lang --no-default-features --features ts-javascript,pedant-syntax/ts-typescript
       - run: cargo test -p pedant-syntax -p pedant-snippet --all-features
-      # The parserless and Rust-only builds are the only ones that execute the
-      # disabled-backend contract: everywhere else `extraction_enabled` is true
-      # for every language and those assertions are skipped, so clippy proving
-      # they compile is not the same as running them.
+      # The parserless and Rust-only builds execute the disabled-backend
+      # contract for every tree-sitter language. Under `--all-features`
+      # `extraction_enabled` is true for every language and those assertions
+      # are skipped, so clippy proving they compile is not the same as running
+      # them.
       - run: cargo test -p pedant-syntax --no-default-features
       - run: cargo test -p pedant-syntax --no-default-features --features rust
-      # One grammar and five disabled ones. This is the only configuration that
-      # compiles the shared tree-sitter support module and still answers false
-      # for `extraction_enabled`, so it is the only one where the disabled-
-      # grammar assertions in that module execute at all. Under `--all-features`
+      # One grammar and six disabled ones. A single-grammar run compiles the
+      # shared tree-sitter support module and still answers false for
+      # `extraction_enabled`, so the disabled-grammar assertions in that module
+      # execute. The `ts-kotlin` run below and the `syntax-go-only` row of
+      # check_go_configurations.sh are the other two. Under `--all-features`
       # their loops run zero bodies, and under the two runs above the module
       # does not compile.
       - run: cargo test -p pedant-syntax --no-default-features --features ts-python
+      # The second single-grammar run. Kotlin's structure table, recovery
+      # refusal, and units are stated in a module that needs `ts-kotlin` alone,
+      # so the build a Kotlin-only consumer compiles runs them with every other
+      # grammar absent.
+      - run: cargo test -p pedant-syntax --no-default-features --features ts-kotlin
       - name: Install pinned cargo-deny
         env:
           # cargo-deny 0.20.2. A full source revision cannot move like a tag.

@@ -1,7 +1,9 @@
 //! Quoted-string scanning shared by Python and shell analysis.
 
 use super::heredoc::{read_bodies, read_operator};
-use super::literal::{Escapes, Lines, Literal, LiteralForm, record_literal, skip_escape};
+use super::literal::{
+    Escapes, Interpolation, Lines, Literal, LiteralForm, record_literal, skip_escape,
+};
 
 /// The quoting rules a scan cannot read from the bytes alone.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -43,7 +45,7 @@ fn python_form(bytes: &[u8], position: usize) -> LiteralForm {
         quote,
         width: 3,
         escapes: Escapes::All,
-        interpolates: false,
+        interpolation: Interpolation::None,
         spans_lines: true,
     };
     match tripled.delimits_at(bytes, position) {
@@ -67,7 +69,7 @@ fn shell_form(bytes: &[u8], position: usize) -> LiteralForm {
         quote,
         width: 1,
         escapes,
-        interpolates: false,
+        interpolation: Interpolation::None,
         spans_lines: true,
     }
 }

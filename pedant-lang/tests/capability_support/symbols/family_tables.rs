@@ -311,3 +311,80 @@ pub(crate) const BASH_FAMILY_ROWS: [Row; 4] = [
         owned_by(CapabilitySymbolKind::Function, "deploy", 3, 1),
     ),
 ];
+
+/// A file-level function, a method, and an extension function, each owning one
+/// family; the import stays module-level.
+#[cfg(feature = "ts-kotlin")]
+pub(crate) const KOTLIN_FAMILY_SOURCE: &str = concat!(
+    "import java.net.Socket\n",                      // 1
+    "\n",                                            // 2
+    "fun connect() {\n",                             // 3
+    "    ProcessBuilder(\"ls\").start()\n",          // 4
+    "}\n",                                           // 5
+    "\n",                                            // 6
+    "class Client {\n",                              // 7
+    "    fun endpoint(): String {\n",                // 8
+    "        return \"https://api.example.test\"\n", // 9
+    "    }\n",                                       // 10
+    "}\n",                                           // 11
+    "\n",                                            // 12
+    "fun String.fetch() = URL(this).openStream()\n", // 13
+);
+
+#[cfg(feature = "ts-kotlin")]
+pub(crate) const KOTLIN_FAMILIES: [Family; 4] = [
+    Family {
+        name: "import",
+        owned: false,
+    },
+    Family {
+        name: "call",
+        owned: true,
+    },
+    Family {
+        name: "member-call",
+        owned: true,
+    },
+    Family {
+        name: "string-literal",
+        owned: true,
+    },
+];
+
+/// The tree tier's findings in source order, then the literals.
+#[cfg(feature = "ts-kotlin")]
+pub(crate) const KOTLIN_FAMILY_ROWS: [Row; 4] = [
+    Row {
+        capability: Capability::Network,
+        evidence: "java.net.Socket",
+        line: 1,
+        column: 1,
+        origin: FindingOrigin::Import,
+        family: "import",
+        owner: None,
+    },
+    Row {
+        capability: Capability::ProcessExec,
+        evidence: "ProcessBuilder",
+        line: 4,
+        column: 5,
+        origin: FindingOrigin::CodeSite,
+        family: "call",
+        owner: owned_by(CapabilitySymbolKind::Function, "connect", 3, 1),
+    },
+    Row {
+        capability: Capability::Network,
+        evidence: "openStream",
+        line: 13,
+        column: 22,
+        origin: FindingOrigin::CodeSite,
+        family: "member-call",
+        owner: owned_by(CapabilitySymbolKind::Function, "fetch", 13, 1),
+    },
+    literal_row(
+        9,
+        16,
+        "https://api.example.test",
+        owned_by(CapabilitySymbolKind::Method, "endpoint", 8, 5),
+    ),
+];

@@ -1,6 +1,6 @@
 //! C-family and Go string literal scanners.
 
-use super::literal::{Escapes, Lines, Literal, LiteralForm, record_literal};
+use super::literal::{Escapes, Interpolation, Lines, Literal, LiteralForm, record_literal};
 use super::quoted::skip_to_eol;
 
 fn skip_block_comment(bytes: &[u8], start: usize, lines: &mut Lines) -> usize {
@@ -54,7 +54,7 @@ const JAVASCRIPT: CFamilyDialect = CFamilyDialect {
         quote: b'`',
         width: 1,
         escapes: Escapes::All,
-        interpolates: true,
+        interpolation: Interpolation::Braces,
         spans_lines: true,
     },
     skips_runes: false,
@@ -67,7 +67,7 @@ const GO: CFamilyDialect = CFamilyDialect {
         quote: b'`',
         width: 1,
         escapes: Escapes::None,
-        interpolates: false,
+        interpolation: Interpolation::None,
         spans_lines: true,
     },
     skips_runes: true,

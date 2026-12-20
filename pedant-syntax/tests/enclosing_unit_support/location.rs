@@ -8,9 +8,9 @@ use pedant_syntax::{Location, SourceUnit, enclosing_unit};
 
 use crate::fixture_support;
 use crate::fixtures;
-use crate::fixtures::ALL_LANGUAGES;
 use crate::positions::point_of;
 use crate::table::assert_rows;
+use crate::variants::ALL_LANGUAGES;
 
 /// The byte length of the multi-byte character every fixture carries.
 const MULTIBYTE: usize = "é".len();

@@ -83,7 +83,7 @@ fi
 # exactly the same wrong reason.
 require_tools shellcheck awk
 
-SHELLCHECK_VERSION="0.11.0"
+SHELLCHECK_VERSION="0.12.0"
 readonly SHELLCHECK_VERSION
 
 # An analyser that resolves and cannot state its version is an unusable machine,

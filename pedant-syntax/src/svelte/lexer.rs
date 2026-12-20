@@ -64,15 +64,38 @@ pub(super) fn tokens(code: &str) -> Vec<Token> {
 
 /// The tokens of the tag body that starts at byte `start` of `source`, and the
 /// offset of the `}` that ends it, when one does.
-pub(super) fn tag(source: &str, start: usize) -> (Vec<Token>, Option<usize>) {
-    let mut found = Vec::new();
-    for token in Lexer::new(source, start) {
-        if token.kind == Kind::Stray {
-            return (found, Some(token.span.start));
-        }
-        found.push(token);
-    }
-    (found, None)
+///
+/// `scanned` goes from tag to tag of one `source`, in order.
+pub(super) fn tag(
+    source: &str,
+    start: usize,
+    scanned: &mut Scanned,
+) -> (Vec<Token>, Option<usize>) {
+    let mut lexer = Lexer::new(source, start);
+    lexer.scanned = *scanned;
+    let mut end = None;
+    let found = lexer
+        .by_ref()
+        .take_while(|token| {
+            end = (token.kind == Kind::Stray).then_some(token.span.start);
+            end.is_none()
+        })
+        .collect();
+    *scanned = lexer.scanned;
+    (found, end)
+}
+
+/// What the scans for a regular expression have found in one text.
+///
+/// A scan that finds no end has read past the tag it is in, so the tags after
+/// it would each read the same bytes again.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct Scanned {
+    /// No `/` before this byte closes a regular expression that starts before
+    /// it: a scan came this far and met a bracket or the end of the line.
+    clear_to: usize,
+    /// The end of the last line a scan read whole and found no end in.
+    failed_to: usize,
 }
 
 /// The text of `token` in the `code` it was scanned from.
@@ -93,6 +116,7 @@ struct Lexer<'code> {
     /// Whether the last token was a `.`, after which a keyword is a
     /// property name.
     after_dot: bool,
+    scanned: Scanned,
 }
 
 impl<'code> Lexer<'code> {
@@ -106,6 +130,7 @@ impl<'code> Lexer<'code> {
             low: 0,
             regex_allowed: true,
             after_dot: false,
+            scanned: Scanned::default(),
         }
     }
 
@@ -212,14 +237,26 @@ impl<'code> Lexer<'code> {
 
     /// A regular expression from the `/` at the current byte, to the `/` that
     /// closes it outside any `[…]` class. Its flags read as the word after it.
+    /// None goes past the end of its line.
+    ///
+    /// Every scan of one line stands in the same state after the same bracket.
+    /// So once one scan has found no end, a later one finds none either, unless
+    /// it does before its first bracket, and each byte is read a few times at
+    /// most.
     fn regex(&mut self) -> bool {
+        if self.at < self.scanned.clear_to {
+            return false;
+        }
+        let failed_before = self.at < self.scanned.failed_to;
         let mut at = self.at + 1;
-        let mut class = false;
+        let mut bracket = None;
         while let Some(byte) = self.bytes.get(at).copied() {
             match byte {
-                b'\\' => at += 1,
-                b'[' | b']' => class = byte == b'[',
-                b'/' if !class => {
+                b'\n' => break,
+                b'\\' if self.bytes.get(at + 1) != Some(&b'\n') => at += 1,
+                b'[' | b']' if failed_before => break,
+                b'[' | b']' => bracket = Some((bracket.map_or(at, |(first, _)| first), byte)),
+                b'/' if !matches!(bracket, Some((_, b'['))) => {
                     self.at = at + 1;
                     return true;
                 }
@@ -227,6 +264,10 @@ impl<'code> Lexer<'code> {
             }
             at += 1;
         }
+        self.scanned = Scanned {
+            clear_to: bracket.map_or(at, |(first, _)| first),
+            failed_to: self.scanned.failed_to.max(at),
+        };
         false
     }
 
@@ -246,6 +287,10 @@ impl<'code> Lexer<'code> {
             Kind::Literal => token_text.ends_with("${"),
             Kind::Open | Kind::Stray => true,
             Kind::Regex | Kind::Close => false,
+            // Before an operand a `!` negates it. After one it is TypeScript's
+            // assertion that the operand is not null, and the operand has ended.
+            // As for any `/` there, the `)` of an `if (…)` reads as an operand.
+            Kind::Punct if token_text == "!" => self.regex_allowed,
             Kind::Punct => !self.ends_increment(token),
         }
     }

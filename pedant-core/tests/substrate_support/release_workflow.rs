@@ -24,8 +24,8 @@ pub(crate) const RELEASE_WORKFLOW: &str = ".github/workflows/release-plz.yml";
 /// alone.
 pub(crate) const READINESS_GATE: &str = ".github/scripts/check_release_readiness.sh";
 
-const SHELLCHECK_VERSION: &str = "0.11.0";
-const SHELLCHECK_DIGEST: &str = "8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198";
+const SHELLCHECK_VERSION: &str = "0.12.0";
+const SHELLCHECK_DIGEST: &str = "28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754";
 const CARGO_DENY_REVISION: &str = "bca0dde53651ee946720e4540b5ce2610bec8f06";
 
 /// The one tracked owner of Cargo proof status.

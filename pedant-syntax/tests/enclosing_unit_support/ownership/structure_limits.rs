@@ -28,6 +28,12 @@ const BUILDER_MODULE: &str = "structure/builder.rs";
 /// The shared tree-sitter declaration walk.
 const TS_MODULE: &str = "structure/ts.rs";
 
+/// The node table, which holds the open nodes of the walk it answers.
+const RECOGNIZE_MODULE: &str = "structure/recognize.rs";
+
+/// Kotlin's rows of that table, which hold the scope of each open node.
+const KOTLIN_MODULE: &str = "structure/kotlin.rs";
+
 /// The loose-Rust declaration walk.
 const RUST_MODULE: &str = "structure/rust.rs";
 
@@ -95,7 +101,14 @@ fn structure_limit_checks_dominate_descent_and_retention() {
     );
 
     assert_single_owner(&structure, DESCENT_ROUTE, &[TS_MODULE]);
-    assert_single_owner(&structure, INSERTION_ROUTE, &[BUILDER_MODULE, TS_MODULE]);
+    // Only the builder inserts a structure. The others push what a walk holds
+    // open, one entry a level, and the depth check admits a level before the
+    // walk reaches a node on it.
+    assert_single_owner(
+        &structure,
+        INSERTION_ROUTE,
+        &[BUILDER_MODULE, KOTLIN_MODULE, RECOGNIZE_MODULE, TS_MODULE],
+    );
     assert_single_owner(&structure, DEPTH_CHECK, &[RUST_MODULE, TS_MODULE]);
     assert_eq!(
         member(&closure, BUILDER_MODULE)
@@ -104,6 +117,13 @@ fn structure_limit_checks_dominate_descent_and_retention() {
         1,
         "{BUILDER_MODULE} must retain a structure in exactly one place"
     );
+    for (module, held) in [(RECOGNIZE_MODULE, 2), (KOTLIN_MODULE, 1)] {
+        assert_eq!(
+            member(&closure, module).scan.reaches(INSERTION_ROUTE),
+            held,
+            "{module} must hold only what a walk is inside, one entry a level"
+        );
+    }
 
     assert_single_owner(&structure, STRUCTURE_CHECK, &[BUILDER_MODULE]);
 

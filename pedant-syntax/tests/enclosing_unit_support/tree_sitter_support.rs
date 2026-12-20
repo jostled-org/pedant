@@ -60,7 +60,7 @@ struct LanguageCases {
     unsupported: UnsupportedCase,
 }
 
-const CASES: [LanguageCases; 6] = [
+const CASES: [LanguageCases; 7] = [
     LanguageCases {
         language: SyntaxLanguage::Python,
         grammar: GrammarCase {
@@ -173,6 +173,25 @@ const CASES: [LanguageCases; 6] = [
         unsupported: UnsupportedCase {
             source: "if [ -n \"$1\" ]; then\n  echo hi\nfi\n",
             probe: "echo hi",
+        },
+    },
+    LanguageCases {
+        language: SyntaxLanguage::Kotlin,
+        grammar: GrammarCase {
+            source: "fun outer(value: Int): Int = value\n",
+            root_kind: "source_file",
+            marker_kind: "function_value_parameters",
+            marker_text: "(value: Int)",
+        },
+        malformed: MalformedCase {
+            source: "fun good(): Int {\n    return 1\n}\n\nfun broken( {\n",
+            declaration_kind: "function_declaration",
+            declaration_text: "fun good(): Int {\n    return 1\n}",
+            probe: "return 1",
+        },
+        unsupported: UnsupportedCase {
+            source: "val total = listOf(1, 2).sum()\n",
+            probe: "listOf(1, 2)",
         },
     },
 ];

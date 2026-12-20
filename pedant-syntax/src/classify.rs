@@ -64,6 +64,9 @@ pub(crate) fn classify_extension(path: &Path) -> FileClassification {
         Some("ts" | "tsx" | "mts" | "cts") => FileClassification::Source(Language::TypeScript),
         Some("go") => FileClassification::SourceAndManifest(Language::Go),
         Some("sh" | "bash" | "zsh") => FileClassification::Source(Language::Bash),
+        // A Gradle Kotlin script is Kotlin source. Where it runs is a
+        // capability question, so it takes no manifest classification.
+        Some("kt" | "kts") => FileClassification::Source(Language::Kotlin),
         Some("svelte") => FileClassification::Component,
         _ => FileClassification::Unsupported,
     }
@@ -116,6 +119,7 @@ fn language_from_interpreter(name: &str) -> Option<Language> {
         "bash" | "sh" | "zsh" => Some(Language::Bash),
         "python" | "python3" => Some(Language::Python),
         "node" => Some(Language::JavaScript),
+        "kotlin" => Some(Language::Kotlin),
         _ => None,
     }
 }

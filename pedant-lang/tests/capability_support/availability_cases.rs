@@ -12,7 +12,8 @@
     feature = "ts-javascript",
     feature = "ts-typescript",
     feature = "ts-go",
-    feature = "ts-bash"
+    feature = "ts-bash",
+    feature = "ts-kotlin"
 )))]
 use std::collections::BTreeSet;
 
@@ -182,7 +183,8 @@ fn recovery_tree_keeps_flat_findings_and_marks_attribution_unavailable() {
     feature = "ts-javascript",
     feature = "ts-typescript",
     feature = "ts-go",
-    feature = "ts-bash"
+    feature = "ts-bash",
+    feature = "ts-kotlin"
 )))]
 const FALLBACK_CORPUS: &[Fallback] = &[
     PYTHON_FALLBACK,
@@ -216,18 +218,31 @@ const FALLBACK_CORPUS: &[Fallback] = &[
         source: "curl https://example.test/root\n",
         occurrences: &[(Capability::Network, "curl", 1, 1, FindingOrigin::CodeSite)],
     },
+    Fallback {
+        language: Language::Kotlin,
+        path: "fallback.kt",
+        source: "import java.net.Socket\n",
+        occurrences: &[(
+            Capability::Network,
+            "java.net.Socket",
+            1,
+            1,
+            FindingOrigin::Import,
+        )],
+    },
 ];
 
 /// Whether this crate's own scanners answer for `language`.
 ///
-/// Exhaustive by variant on purpose: a seventh `Language` fails to compile here
+/// Exhaustive by variant on purpose: a new `Language` fails to compile here
 /// rather than quietly leaving the corpus one row short.
 #[cfg(not(any(
     feature = "ts-python",
     feature = "ts-javascript",
     feature = "ts-typescript",
     feature = "ts-go",
-    feature = "ts-bash"
+    feature = "ts-bash",
+    feature = "ts-kotlin"
 )))]
 fn analyzed_here(language: Language) -> bool {
     match language {
@@ -238,7 +253,8 @@ fn analyzed_here(language: Language) -> bool {
         | Language::JavaScript
         | Language::TypeScript
         | Language::Go
-        | Language::Bash => true,
+        | Language::Bash
+        | Language::Kotlin => true,
     }
 }
 
@@ -248,7 +264,8 @@ fn analyzed_here(language: Language) -> bool {
     feature = "ts-javascript",
     feature = "ts-typescript",
     feature = "ts-go",
-    feature = "ts-bash"
+    feature = "ts-bash",
+    feature = "ts-kotlin"
 )))]
 fn analyzed_languages() -> BTreeSet<Language> {
     [
@@ -258,6 +275,7 @@ fn analyzed_languages() -> BTreeSet<Language> {
         Language::TypeScript,
         Language::Go,
         Language::Bash,
+        Language::Kotlin,
     ]
     .into_iter()
     .filter(|&language| analyzed_here(language))
@@ -271,7 +289,8 @@ fn analyzed_languages() -> BTreeSet<Language> {
     feature = "ts-javascript",
     feature = "ts-typescript",
     feature = "ts-go",
-    feature = "ts-bash"
+    feature = "ts-bash",
+    feature = "ts-kotlin"
 )))]
 #[test]
 fn no_default_language_analysis_keeps_flat_findings_and_marks_symbols_unavailable() {

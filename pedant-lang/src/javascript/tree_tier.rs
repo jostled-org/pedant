@@ -8,8 +8,8 @@ use pedant_types::{Capability, CapabilityFinding, FindingOrigin, Language};
 
 use super::fs_writes::FsWrites;
 use super::patterns::module_pattern;
-use super::sink::Sink;
 use super::sites;
+use crate::sink::Sink;
 
 /// Every finding the tree under `root` states, in source order.
 pub(super) fn read(
@@ -64,9 +64,11 @@ fn call_expression<'s>(
         return;
     };
     let arguments = node.child_by_field_name("arguments");
-    match (callee.kind(), node_text(callee, source)) {
-        ("import", _) => module_load(node, arguments, source, sink, "import(expr)"),
-        (_, "require") => module_load(node, arguments, source, sink, "require(expr)"),
+    match callee.kind() {
+        "import" => module_load(node, arguments, source, sink, "import(expr)"),
+        "identifier" if node_text(callee, source) == "require" => {
+            module_load(node, arguments, source, sink, "require(expr)")
+        }
         _ => {
             sites::call(node, callee, arguments, source, sink);
             fs_writes.member_call(node, callee, source);

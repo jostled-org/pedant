@@ -289,3 +289,43 @@ fn positions_after_an_inserted_as_keep_their_component_columns() {
         }
     );
 }
+
+/// The code of each region of `source`, as a parser reads it.
+fn codes(source: &str) -> Vec<String> {
+    let read = component(source).expect("the component parses");
+    read.regions
+        .iter()
+        .map(|region| region.code.to_string())
+        .collect()
+}
+
+/// A `/` after a TypeScript `!` divides, so it hides nothing to its right. A
+/// `/` after a `!` that negates starts a regular expression.
+#[test]
+fn a_division_after_a_non_null_operand_hides_nothing() {
+    for (source, code) in [
+        ("<p>{total! / count}</p>\n", "(total! / count)"),
+        ("<p>{!/[}]/.test(a)}</p>\n", "(!/[}]/.test(a))"),
+        ("<p>{a != /[}]/}</p>\n", "(a != /[}]/)"),
+    ] {
+        assert_eq!(codes(source), [code]);
+    }
+}
+
+/// No regular expression goes past the end of its line, not even after a `\`,
+/// so a `/` that only looks like the start of one hides no later line.
+#[test]
+fn a_regular_expression_ends_on_its_line() {
+    for line in ["{+/c}", "{+/c} C:\\"] {
+        let source = format!("{line}\n<i>/</i>{{d}}\n");
+        assert_eq!(codes(&source), ["(+/c)", "(d)"], "{line:?}");
+    }
+}
+
+/// Whitespace may come before the `#`, `/`, or `@` of a tag.
+#[test]
+fn a_tag_may_start_with_whitespace() {
+    assert_eq!(codes("{ #if a}{b}{ /if}<p>/</p>\n"), ["(a)", "(b)"]);
+    assert_eq!(codes("{ #each areas}{b}{ /each}\n"), ["(areas)", "(b)"]);
+    assert_eq!(codes("<p { @attach f}></p>\n"), ["(f)"]);
+}

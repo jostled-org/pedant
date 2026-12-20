@@ -212,7 +212,7 @@ fn type_aliases_are_recognized() {
 /// `SourceUnitKind::Enum` reached only the Rust backend until the TypeScript
 /// recognizer named `enum_declaration`, so the model carried a kind this
 /// grammar returned nothing for. The exported form is a child of an
-/// `export_statement`, which is the shape `js_declared_range` widens, and a
+/// `export_statement`, which is the shape `Openings` widens, and a
 /// `const enum` takes the same node — so the returned text opens at `export`
 /// rather than at `enum`.
 #[test]

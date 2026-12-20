@@ -9,7 +9,10 @@
 //! declaration's target, and every row of a backend's table are the same
 //! statement. The driver in `table.rs` consumes them.
 
-use pedant_syntax::{LineSpan, SourceUnitKind, SyntaxLanguage};
+use pedant_syntax::{LineSpan, SourceUnitKind};
+// Read only by the fixtures below, which a build linking no backend omits.
+#[cfg(any(feature = "rust", feature = "_ts"))]
+use pedant_syntax::SyntaxLanguage;
 
 /// One recognized-declaration row: the declaration holding `needle`.
 ///
@@ -368,6 +371,53 @@ pub const BASH: Fixture = Fixture {
     },
 };
 
+/// The Kotlin source. Its tail states a top-level property, an enum, an
+/// interface whose method has no body, and a type alias, so the unit narrowing
+/// has a structure with no unit, units that are not callables, and a bodiless
+/// member to read.
+#[cfg(feature = "ts-kotlin")]
+pub const KOTLIN_SOURCE: &str = r#"package demo
+
+import kotlin.math.max
+
+class Service(private val base: Int) {
+    fun run(label: String): String {
+        val greeting = "héllo $label"
+        return greeting
+    }
+}
+
+fun build(count: Int): Int {
+    return max(count, 1)
+}
+
+val limit = 3
+
+enum class Speed {
+    Fast, Slow
+}
+
+interface Probe {
+    fun ping()
+}
+
+typealias Handler = (Int) -> Unit
+"#;
+
+#[cfg(feature = "ts-kotlin")]
+pub const KOTLIN: Fixture = Fixture {
+    language: SyntaxLanguage::Kotlin,
+    source: KOTLIN_SOURCE,
+    outside: "import kotlin.math.max",
+    target: Row {
+        needle: "return greeting",
+        kind: SourceUnitKind::Method,
+        name: Some("run"),
+        span: LineSpan { start: 6, end: 9 },
+        text: "fun run(label: String): String {\n        val greeting = \"héllo $label\"\n        return greeting\n    }",
+    },
+};
+
 /// Every fixture whose extraction backend this build enables.
 ///
 /// A compile-time slice, because every fixture is a `const` of static text and
@@ -389,78 +439,6 @@ pub const ENABLED: &[Fixture] = &[
     GO,
     #[cfg(feature = "ts-bash")]
     BASH,
+    #[cfg(feature = "ts-kotlin")]
+    KOTLIN,
 ];
-
-/// Declare one enum's variant array and its exhaustive spelling table from a
-/// single list.
-///
-/// A hand-written fixed-size array of listed variants keeps compiling when the
-/// model gains a variant: only an exhaustive match breaks, and the array
-/// silently stays one short. Generating both from one list closes that. The
-/// match fails to compile until the new variant is listed, listing it grows the
-/// array, and a duplicated or transposed entry fails as an unreachable arm.
-///
-/// Re-exported below, because the failure it closes is not this module's alone:
-/// every closed vocabulary this root asserts over needs it, and a second copy
-/// of the macro would be a second thing to keep in step.
-macro_rules! declare_variants {
-    ($enum:ident, $array:ident, $spelling:ident, $($variant:ident => $name:literal),+ $(,)?) => {
-        /// Every variant this list names, in declaration order.
-        ///
-        /// Generated beside the spelling table below, so the two cannot
-        /// disagree about which variants the model declares.
-        pub const $array: [$enum; [$(stringify!($variant)),+].len()] = [$($enum::$variant),+];
-
-        /// The snake_case serialized spelling of one variant.
-        ///
-        /// An exhaustive match, so a new variant fails to compile until its
-        /// spelling is stated in the list above.
-        pub fn $spelling(value: $enum) -> &'static str {
-            match value {
-                $($enum::$variant => $name),+
-            }
-        }
-    };
-}
-
-// Gated with the one root that reads it. The structure-inventory model is the
-// only other closed vocabulary in this root, and it compiles only where every
-// grammar is linked; an ungated re-export would be an unused import in every
-// narrower profile.
-#[cfg(all(
-    feature = "rust",
-    feature = "ts-python",
-    feature = "ts-javascript",
-    feature = "ts-typescript",
-    feature = "ts-go",
-    feature = "ts-bash"
-))]
-pub(crate) use declare_variants;
-
-declare_variants!(
-    SyntaxLanguage,
-    ALL_LANGUAGES,
-    language_name,
-    Rust => "rust",
-    Python => "python",
-    JavaScript => "java_script",
-    TypeScript => "type_script",
-    Tsx => "tsx",
-    Go => "go",
-    Bash => "bash",
-);
-
-declare_variants!(
-    SourceUnitKind,
-    ALL_KINDS,
-    kind_name,
-    Function => "function",
-    Method => "method",
-    Struct => "struct",
-    Enum => "enum",
-    Union => "union",
-    Trait => "trait",
-    TypeAlias => "type_alias",
-    Impl => "impl",
-    Class => "class",
-);

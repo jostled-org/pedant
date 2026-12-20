@@ -1,6 +1,6 @@
 //! Multi-language capability detection for pedant.
 //!
-//! Analyzes Python, JavaScript/TypeScript, Go, and Bash source files
+//! Analyzes Python, JavaScript/TypeScript, Go, Bash, and Kotlin source files
 //! for capability findings. Produces the same `CapabilityAnalysis` envelope as
 //! Rust analysis in `pedant-core`, with explicit language metadata: the flat
 //! `CapabilityProfile` every persisted and policy consumer reads, the callables
@@ -13,8 +13,10 @@ mod bash;
 mod component;
 mod go;
 mod javascript;
+mod kotlin;
 mod manifest;
 mod python;
+mod sink;
 mod string_analysis;
 
 pub use analyze::{analyze_file, analyze_manifest};

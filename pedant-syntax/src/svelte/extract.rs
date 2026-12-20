@@ -1,9 +1,11 @@
 //! The one walk over a component's Svelte tree.
 
 use std::ops::Range;
+use std::sync::Arc;
 
 use pedant_types::Language;
 
+use super::depth::too_deep;
 use super::error::ComponentError;
 use super::model::{
     Component, ComponentPosition, ExpressionSite, Region, RegionRole, TemplateText,
@@ -11,7 +13,7 @@ use super::model::{
 use super::position::LineStarts;
 use super::split::{await_parts, each_parts, trimmed};
 use super::view::GrammarView;
-use crate::tree_sitter::{Node, first_error, parse_component, walk_descendants};
+use crate::tree_sitter::{ComponentRefusal, Node, first_error, parse_component, walk_levels};
 
 /// Parse `source` as a Svelte component and state its regions, directives,
 /// and elements.
@@ -20,20 +22,24 @@ use crate::tree_sitter::{Node, first_error, parse_component, walk_descendants};
 /// what its own scan misreads and restates the Svelte 5 forms it has no rule
 /// for; every region's text comes from `source` itself. A tree the grammar had
 /// to recover is refused with the position of its first error, so no region
-/// holds code the parser guessed at.
+/// holds code the parser guessed at. One that makes the grammar read it over
+/// and over is refused the same way, near the place that began it.
 pub fn component(source: &str) -> Result<Component, ComponentError> {
     let text = Text::new(source);
-    let tree = parse_component(text.view.text()).ok_or(ComponentError::NoTree)?;
+    if let Some(at) = too_deep(text.view.text()) {
+        return Err(text.refused_at(at));
+    }
+    let tree = match parse_component(text.view.text()) {
+        Ok(tree) => tree,
+        Err(ComponentRefusal::NoTree) => return Err(ComponentError::NoTree),
+        Err(ComponentRefusal::Reread(at)) => return Err(text.refused_at(at)),
+    };
     let root = tree.root_node();
     if let Some(error) = first_error(root) {
-        let start = text.start(error);
-        return Err(ComponentError::Syntax {
-            line: start.line,
-            column: start.column,
-        });
+        return Err(text.refused_at(error.start_byte()));
     }
-    let mut walk = Walk::new(text);
-    walk_descendants(root, |node| walk.visit(node));
+    let mut walk = Walk::new(text, root);
+    walk_levels(root, |node, depth| walk.visit(node, depth));
     Ok(walk.finish())
 }
 
@@ -69,8 +75,21 @@ impl<'source> Text<'source> {
 
     /// Where in the component `node` starts.
     fn start(&self, node: Node<'_>) -> ComponentPosition {
-        self.lines
-            .position(self.view.source_offset(node.start_byte()))
+        self.position(node.start_byte())
+    }
+
+    /// Where in the component the view's byte `offset` is.
+    fn position(&self, offset: usize) -> ComponentPosition {
+        self.lines.position(self.view.source_offset(offset))
+    }
+
+    /// The refusal of a component the grammar could not read at `offset`.
+    fn refused_at(&self, offset: usize) -> ComponentError {
+        let start = self.position(offset);
+        ComponentError::Syntax {
+            line: start.line,
+            column: start.column,
+        }
     }
 
     fn of(&self, node: Node<'_>) -> &'source str {
@@ -105,8 +124,21 @@ impl<'source> Text<'source> {
     }
 }
 
-struct Walk<'source> {
+/// One node the walk is inside, and the attribute it sits in, if any.
+///
+/// Carried down the walk, because a parent lookup walks down from the root and
+/// a component may nest as deep as it is long.
+#[derive(Clone)]
+struct Open<'tree> {
+    node: Node<'tree>,
+    /// The attribute's name, shared by every expression in its value.
+    attribute: Option<Arc<str>>,
+}
+
+struct Walk<'source, 'tree> {
     text: Text<'source>,
+    /// The node under visit, last, and every node that holds it.
+    open: Vec<Open<'tree>>,
     pending: Vec<Pending>,
     directives: Vec<TemplateText>,
     elements: Vec<TemplateText>,
@@ -115,10 +147,14 @@ struct Walk<'source> {
     module: Option<Language>,
 }
 
-impl<'source> Walk<'source> {
-    fn new(text: Text<'source>) -> Self {
+impl<'source, 'tree> Walk<'source, 'tree> {
+    fn new(text: Text<'source>, root: Node<'tree>) -> Self {
         Self {
             text,
+            open: vec![Open {
+                node: root,
+                attribute: None,
+            }],
             pending: Vec::new(),
             directives: Vec::new(),
             elements: Vec::new(),
@@ -128,10 +164,17 @@ impl<'source> Walk<'source> {
         }
     }
 
-    fn visit(&mut self, node: Node<'_>) {
+    fn visit(&mut self, node: Node<'tree>, depth: usize) {
+        self.open.truncate(depth);
+        let holder = self.open.last().cloned();
+        let attribute = match node.kind() {
+            "attribute" => Some(self.text.attribute_name(node).into()),
+            _ => holder.as_ref().and_then(|holder| holder.attribute.clone()),
+        };
+        self.open.push(Open { node, attribute });
         match node.kind() {
             "script_element" => self.script(node),
-            "svelte_raw_text" => self.raw_text(node),
+            "svelte_raw_text" => self.raw_text(node, holder),
             "attribute" => self.directive(node),
             "element" => self.element(node),
             "attribute_value" => self.values.push(self.text.at(node)),
@@ -185,16 +228,17 @@ impl<'source> Walk<'source> {
 
     /// One piece of markup raw text, as the region or regions its parent
     /// makes it.
-    fn raw_text(&mut self, node: Node<'_>) {
-        let Some(parent) = node.parent() else {
+    fn raw_text(&mut self, node: Node<'_>, holder: Option<Open<'_>>) {
+        let Some(holder) = holder else {
             return;
         };
+        let parent = holder.node;
         let span = trimmed(self.text.source, self.text.range(node));
         let role = match parent.kind() {
             "await_start" => return self.await_regions(span),
             "each_start" => return self.each_regions(parent, node, span),
             "attribute_name" => return self.spread_attach_or_shorthand(span),
-            _ => self.single_role(parent),
+            _ => Self::single_role(holder),
         };
         let declares = self
             .text
@@ -212,9 +256,9 @@ impl<'source> Walk<'source> {
         }
     }
 
-    fn single_role(&self, parent: Node<'_>) -> Option<RegionRole> {
-        let site = match parent.kind() {
-            "expression" => self.expression_site(parent),
+    fn single_role(holder: Open<'_>) -> Option<RegionRole> {
+        let site = match holder.node.kind() {
+            "expression" => Self::expression_site(holder),
             "if_start" | "else_if_start" => ExpressionSite::Condition,
             "key_start" => ExpressionSite::Key,
             "html_tag" => ExpressionSite::Html,
@@ -229,10 +273,10 @@ impl<'source> Walk<'source> {
     }
 
     /// Text, or the value of the attribute the expression sits in.
-    fn expression_site(&self, expression: Node<'_>) -> ExpressionSite {
-        enclosing_attribute(expression).map_or(ExpressionSite::Text, |attribute| {
-            ExpressionSite::Attribute(self.text.attribute_name(attribute).into())
-        })
+    fn expression_site(expression: Open<'_>) -> ExpressionSite {
+        expression
+            .attribute
+            .map_or(ExpressionSite::Text, ExpressionSite::Attribute)
     }
 
     fn await_regions(&mut self, span: Range<usize>) {
@@ -335,19 +379,6 @@ fn named_children<'tree>(node: Node<'tree>, kind: &str) -> Vec<Node<'tree>> {
     node.named_children(&mut cursor)
         .filter(|child| child.kind() == kind)
         .collect()
-}
-
-/// The attribute an expression sits in, stopping at the tag that holds it.
-fn enclosing_attribute(node: Node<'_>) -> Option<Node<'_>> {
-    let mut current = node.parent();
-    while let Some(ancestor) = current {
-        match ancestor.kind() {
-            "attribute" => return Some(ancestor),
-            "start_tag" | "self_closing_tag" | "element" | "document" => return None,
-            _ => current = ancestor.parent(),
-        }
-    }
-    None
 }
 
 /// Whether markup text `code` is a declaration tag, `{const …}` or

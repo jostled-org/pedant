@@ -26,7 +26,8 @@ use pedant_types::{
 
 use crate::attribution;
 use crate::string_analysis::{
-    QuotedDialect, detect_string_literal_findings, is_shell_command_boundary, scan_string_literals,
+    EndpointLiterals, QuotedDialect, detect_string_literal_findings, is_shell_command_boundary,
+    scan_string_literals,
 };
 
 /// Network commands: the command name at a word boundary mapped to capability.
@@ -142,7 +143,13 @@ pub(crate) fn analyze(path: &Arc<str>, source: &str) -> CapabilityAnalysis {
     // scanner skips `#` comments, which shell shares — but only at a word
     // start, so `$#` and `${var##*/}` keep the rest of their line as code.
     let literals = scan_string_literals(source, QuotedDialect::Shell);
-    detect_string_literal_findings(path, &literals, Language::Bash, &mut findings);
+    detect_string_literal_findings(
+        path,
+        &literals,
+        Language::Bash,
+        EndpointLiterals::Report,
+        &mut findings,
+    );
 
     #[cfg(feature = "ts-bash")]
     let analysis = attribution::symbols::seal(bound, Language::Bash, findings.into_boxed_slice());

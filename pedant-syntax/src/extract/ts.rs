@@ -7,9 +7,8 @@
 //! unit model declares.
 //!
 //! What stays here is the shape of a node the table cannot state for itself:
-//! whether a Python definition is the one a decorator wraps, whether a class
-//! body owns it, and how far an exported or decorated ECMAScript declaration
-//! reaches. Those answer the same way for both readers, so the table calls
+//! whether a Python definition is the one a decorator wraps, and whether a class
+//! body owns it. Those answer the same way for both readers, so the table calls
 //! them.
 
 #[cfg(feature = "_ts_generic")]
@@ -18,10 +17,10 @@ use std::ops::Range;
 use crate::extract::select::UnitSelector;
 use crate::language::SyntaxLanguage;
 #[cfg(feature = "_ts_generic")]
-use crate::structure::recognize::Recognized;
+use crate::structure::recognize::{Recognized, Recognizer};
 use crate::tree_sitter::Node;
 #[cfg(feature = "_ts_generic")]
-use crate::tree_sitter::{node_text, walk_descendants};
+use crate::tree_sitter::{node_text, walk_levels};
 #[cfg(feature = "_ts_generic")]
 use crate::unit::SourceUnitKind;
 
@@ -120,8 +119,9 @@ fn offer_recognized<'s>(
     selector: &mut UnitSelector<'s>,
 ) -> Result<(), DeclarationRefusal> {
     let bytes = source.as_bytes();
-    walk_descendants(root, |node| {
-        let Some(declaration) = recognize(node, language) else {
+    let mut recognizer = Recognizer::over(root, language);
+    walk_levels(root, |node, depth| {
+        let Some(declaration) = recognizer.visit(node, depth).and_then(declared) else {
             return;
         };
         // Containment first: a declaration that misses the location needs no
@@ -136,7 +136,7 @@ fn offer_recognized<'s>(
     Ok(())
 }
 
-/// The declaration `node` represents in `language`, if any.
+/// The declaration one recognized structure states, if it states one.
 ///
 /// One table answers for every language, and it is the structure recognizer's:
 /// the node kinds, the child that names each one, and the byte range each
@@ -149,8 +149,7 @@ fn offer_recognized<'s>(
 /// absence its feature leaves — covers this route too, because this route is
 /// that route.
 #[cfg(feature = "_ts_generic")]
-fn recognize<'t>(node: Node<'t>, language: SyntaxLanguage) -> Option<Declaration<'t>> {
-    let found = crate::structure::recognize::recognize(node, language)?;
+fn declared(found: Recognized<'_>) -> Option<Declaration<'_>> {
     Some(Declaration {
         kind: unit_kind(&found)?,
         range: found.bytes,
@@ -185,73 +184,26 @@ fn unit_kind(found: &Recognized<'_>) -> Option<SourceUnitKind> {
 /// A definition a decorator already owns is not a candidate, because its
 /// decorated form is the one that carries the full text.
 #[cfg(feature = "ts-python")]
-pub(crate) fn python_inner(node: Node<'_>) -> Option<Node<'_>> {
+pub(crate) fn python_inner<'t>(node: Node<'t>, parent: Option<Node<'_>>) -> Option<Node<'t>> {
     match node.kind() {
         "decorated_definition" => node.child_by_field_name("definition"),
-        "function_definition" | "class_definition" => (!owned_by_decorator(node)).then_some(node),
+        "function_definition" | "class_definition" => (!owned_by_decorator(parent)).then_some(node),
         _ => None,
     }
 }
 
-/// Whether a decorator wraps `node`.
+/// Whether the node that holds a definition is the one its decorators make.
 #[cfg(feature = "ts-python")]
-fn owned_by_decorator(node: Node<'_>) -> bool {
-    node.parent()
-        .is_some_and(|parent| parent.kind() == "decorated_definition")
+fn owned_by_decorator(parent: Option<Node<'_>>) -> bool {
+    parent.is_some_and(|parent| parent.kind() == "decorated_definition")
 }
 
-/// Whether a class body declares `outer` directly.
+/// Whether a class body declares a definition directly.
 ///
-/// `outer` is the outermost form [`python_inner`] accepted — the
-/// `decorated_definition`, or a definition no decorator wraps — so the
-/// relationship that function established is read, not re-derived.
+/// `grandparent` holds the body that holds the outermost form [`python_inner`]
+/// accepted — the `decorated_definition`, or a definition no decorator wraps —
+/// so the relationship that function established is read, not re-derived.
 #[cfg(feature = "ts-python")]
-pub(crate) fn owner_is_class(outer: Node<'_>) -> bool {
-    outer
-        .parent()
-        .and_then(|body| body.parent())
-        .is_some_and(|owner| owner.kind() == "class_definition")
-}
-
-/// The nodes one JavaScript or TypeScript declaration's returned text opens at
-/// and closes at.
-///
-/// The grammar states a declaration's modifiers outside the declaration node
-/// itself, so the bare node loses text every other backend keeps — Python
-/// widens to `decorated_definition`, Go to `type_declaration`, and a Rust span
-/// already covers its attributes. Two shapes need widening:
-///
-/// - An `export_statement` introduces the declaration, so `export`,
-///   `export default`, and any decorator the statement holds open the text.
-/// - A decorator on a class member is a preceding sibling inside the
-///   `class_body` rather than a child, so the text opens at the first of the
-///   run. A bare class states its decorators as children and needs neither.
-///
-/// The pair rather than a byte range, because both readers of this answer want
-/// the lines the text covers as well as the bytes, and the grammar already
-/// reports each node's position: returning the range alone would leave the
-/// caller to rediscover which nodes the widened extent runs between.
-///
-/// The extent can be wider than the node, and selection compares byte length,
-/// so an inner `method_definition` still beats the class that exports it.
-#[cfg(any(feature = "ts-javascript", feature = "ts-typescript"))]
-pub(crate) fn js_declared_bounds<'t>(node: Node<'t>) -> (Node<'t>, Node<'t>) {
-    let outer = node
-        .parent()
-        .filter(|parent| parent.kind() == "export_statement")
-        .unwrap_or(node);
-    (leading_decorator(outer).unwrap_or(outer), outer)
-}
-
-/// The first decorator of the run immediately preceding `node`, if any.
-#[cfg(any(feature = "ts-javascript", feature = "ts-typescript"))]
-fn leading_decorator(node: Node<'_>) -> Option<Node<'_>> {
-    std::iter::successors(decorator_before(node), |current| decorator_before(*current)).last()
-}
-
-/// The decorator immediately preceding `node` among its siblings.
-#[cfg(any(feature = "ts-javascript", feature = "ts-typescript"))]
-fn decorator_before(node: Node<'_>) -> Option<Node<'_>> {
-    node.prev_sibling()
-        .filter(|sibling| sibling.kind() == "decorator")
+pub(crate) fn owner_is_class(grandparent: Option<Node<'_>>) -> bool {
+    grandparent.is_some_and(|owner| owner.kind() == "class_definition")
 }

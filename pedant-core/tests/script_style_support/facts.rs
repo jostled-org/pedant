@@ -49,7 +49,7 @@ const b = y!.z;
 function h(this: Window, p: number, q: string) {}
 class K {
   m() { return this.inner.m(1); }
-  n() { return 1; }
+  n() { return other.inner.n(1); }
 }
 interface I { sig(a: string, b: string): void }
 const handler = async (r: Req) => { await go(r); };

@@ -1,9 +1,10 @@
 //! The one walk that states a script's facts.
 
-use pedant_syntax::tree_sitter::{Node, first_error, parse_bound, walk_descendants};
+use pedant_syntax::tree_sitter::{Node, first_error, parse_bound, walk_levels};
 
 use crate::ir::IrSpan;
 
+use super::around::Around;
 use super::error::ScriptParseError;
 use super::facts::{ScriptClass, ScriptControlFlow, ScriptFacts, ScriptFunction, ScriptSite};
 use super::runes::{self, RuneFacts};
@@ -106,12 +107,20 @@ pub(super) fn walk(source: &str, dialect: ScriptDialect) -> Result<Walked, Scrip
 
     let bytes = source.as_bytes();
     let mut walked = Walked::default();
-    walk_descendants(root, |node| {
-        walked.control_flow.extend(nesting::control_flow(node));
-        walked.functions.extend(callables::function(node, bytes));
-        walked.classes.extend(callables::class(node, bytes));
-        walked.sites.extend(sites::site(node, bytes));
-        walked.runes.visit(node, bytes);
+    let mut around = Around::new(root, bytes);
+    walk_levels(root, |node, depth| {
+        around.enter(node, depth);
+        let holder = around.holder();
+        let control_flow = around
+            .place()
+            .and_then(|place| nesting::control_flow(node, place));
+        walked.control_flow.extend(control_flow);
+        walked
+            .functions
+            .extend(callables::function(node, holder, bytes));
+        walked.classes.extend(callables::class(node, holder, bytes));
+        walked.sites.extend(sites::site(node, &around, bytes));
+        walked.runes.visit(node, &around, bytes);
         walked.constructs.extend(legacy::construct(node, bytes));
     });
     walked.literal = is_one_literal(root);

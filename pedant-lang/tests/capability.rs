@@ -51,6 +51,19 @@ mod go_fact_cases;
 #[path = "capability_support/bash_cases.rs"]
 mod bash_cases;
 
+/// The spec's Kotlin capability table, one source line per cell.
+#[cfg(feature = "ts-kotlin")]
+#[path = "capability_support/kotlin_table.rs"]
+mod kotlin_table;
+
+/// What the Kotlin scanner reports, in both tiers.
+#[path = "capability_support/kotlin_cases.rs"]
+mod kotlin_cases;
+
+/// The execution context each Kotlin file's findings carry.
+#[path = "capability_support/kotlin_context_cases.rs"]
+mod kotlin_context_cases;
+
 /// What a manifest declares, and the execution context its hooks carry.
 #[path = "capability_support/manifest_cases.rs"]
 mod manifest_cases;
@@ -80,7 +93,8 @@ mod retained_behavior;
     feature = "ts-javascript",
     feature = "ts-typescript",
     feature = "ts-go",
-    feature = "ts-bash"
+    feature = "ts-bash",
+    feature = "ts-kotlin"
 ))]
 #[path = "capability_support/symbols/mod.rs"]
 mod symbols;

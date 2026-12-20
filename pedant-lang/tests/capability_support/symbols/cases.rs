@@ -123,6 +123,27 @@ const BASH: LanguageCase = LanguageCase {
     },
 };
 
+#[cfg(feature = "ts-kotlin")]
+const KOTLIN: LanguageCase = LanguageCase {
+    language: Language::Kotlin,
+    extension: "kt",
+    families: SubCase {
+        source: family_tables::KOTLIN_FAMILY_SOURCE,
+        families: &family_tables::KOTLIN_FAMILIES,
+        rows: &family_tables::KOTLIN_FAMILY_ROWS,
+    },
+    nesting: SubCase {
+        source: nesting_tables::KOTLIN_NESTED_SOURCE,
+        families: &nesting_tables::NESTED_FAMILIES,
+        rows: &nesting_tables::KOTLIN_NESTED_ROWS,
+    },
+    module: SubCase {
+        source: module_tables::KOTLIN_MODULE_SOURCE,
+        families: &module_tables::KOTLIN_MODULE_FAMILIES,
+        rows: &module_tables::KOTLIN_MODULE_ROWS,
+    },
+};
+
 /// Every backend this build links a grammar for.
 ///
 /// One array with a `cfg` per element, so a disabled grammar drops its row at
@@ -140,6 +161,8 @@ fn enabled_cases() -> Box<[LanguageCase]> {
         GO,
         #[cfg(feature = "ts-bash")]
         BASH,
+        #[cfg(feature = "ts-kotlin")]
+        KOTLIN,
     ]
     .into_iter()
     .collect()

@@ -5,13 +5,15 @@
 //! read as the binding. The calls resolve after the walk, because a function
 //! may call through a binding declared below it.
 
+use std::collections::BTreeMap;
+
 use pedant_syntax::tree_sitter::{Node, node_text};
 use pedant_types::{Capability, FindingOrigin};
 
 use super::patterns::module_pattern;
-use super::sink::Sink;
-use super::sites::member_parts;
+use super::sites::{member_parts, object_text};
 use super::tree_tier::{first_argument, literal};
+use crate::sink::Sink;
 
 /// Functions of Node's `fs` that create, change, or remove a file or
 /// directory. `fs/promises` and `fs.promises` name the same functions.
@@ -81,8 +83,9 @@ const PROMISES: &str = "promises";
 /// The `fs` bindings and member calls of one source.
 #[derive(Default)]
 pub(super) struct FsWrites<'s> {
-    /// Each name bound to a filesystem module, with the module's label.
-    bindings: Vec<(&'s str, &'static str)>,
+    /// Each name bound to a filesystem module, with the module's label. The
+    /// first binding of a name keeps it.
+    bindings: BTreeMap<&'s str, &'static str>,
     /// Each `name.function(…)` call, with its zero-based position.
     calls: Vec<MemberCall<'s>>,
 }
@@ -125,7 +128,7 @@ impl<'s> FsWrites<'s> {
             return;
         };
         match name.kind() {
-            "identifier" => self.bindings.push((node_text(name, source), label)),
+            "identifier" => self.bind(node_text(name, source), label),
             "object_pattern" => self.object_pattern(name, label, source, sink),
             _ => {}
         }
@@ -141,7 +144,7 @@ impl<'s> FsWrites<'s> {
         };
         let object = match member_parts(object, source) {
             Some((inner, PROMISES)) => inner,
-            _ => node_text(object, source),
+            _ => object_text(object, source),
         };
         let start = node.start_position();
         self.calls.push(MemberCall {
@@ -154,7 +157,7 @@ impl<'s> FsWrites<'s> {
     /// Report each remembered call that writes through a binding.
     pub(super) fn resolve(self, sink: &mut Sink<'_>) {
         for call in &self.calls {
-            let Some(&(_, label)) = self.bindings.iter().find(|b| b.0 == call.object) else {
+            let Some(&label) = self.bindings.get(call.object) else {
                 continue;
             };
             if is_fs_write(label, call.function) {
@@ -169,6 +172,15 @@ impl<'s> FsWrites<'s> {
         }
     }
 
+    /// Bind `name` to a filesystem module, unless an earlier binding holds it.
+    ///
+    /// A recovered tree can state a binding with no name, which binds nothing.
+    fn bind(&mut self, name: &'s str, label: &'static str) {
+        if !name.is_empty() {
+            self.bindings.entry(name).or_insert(label);
+        }
+    }
+
     /// The names one `import_clause` binds.
     fn import_clause(
         &mut self,
@@ -180,7 +192,7 @@ impl<'s> FsWrites<'s> {
         let mut cursor = clause.walk();
         for part in clause.named_children(&mut cursor) {
             match part.kind() {
-                "identifier" => self.bindings.push((node_text(part, source), label)),
+                "identifier" => self.bind(node_text(part, source), label),
                 "namespace_import" => self.namespace(part, label, source),
                 "named_imports" => self.named_imports(part, label, source, sink),
                 _ => {}
@@ -191,7 +203,7 @@ impl<'s> FsWrites<'s> {
     /// `* as name`.
     fn namespace(&mut self, part: Node<'_>, label: &'static str, source: &'s [u8]) {
         if let Some(name) = part.named_child(0) {
-            self.bindings.push((node_text(name, source), label));
+            self.bind(node_text(name, source), label);
         }
     }
 
@@ -255,7 +267,7 @@ impl<'s> FsWrites<'s> {
         sink: &mut Sink<'_>,
     ) {
         if name == PROMISES {
-            self.bindings.push((local, label));
+            self.bind(local, label);
             return;
         }
         if is_fs_write(label, name) {
@@ -277,7 +289,7 @@ fn required_fs_module(node: Node<'_>, source: &[u8]) -> Option<&'static str> {
         return None;
     }
     let callee = value.child_by_field_name("function")?;
-    if node_text(callee, source) != "require" {
+    if callee.kind() != "identifier" || node_text(callee, source) != "require" {
         return None;
     }
     let first = value

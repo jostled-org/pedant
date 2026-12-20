@@ -63,6 +63,11 @@ fn go_fact_limit_checks_dominate_descent_and_insertion() {
         1,
         "{INVENTORY_MODULE} must retain a fact in exactly one place"
     );
+    assert_eq!(
+        member(&closure, FRAME_MODULE).scan.reaches(INSERTION_ROUTE),
+        2,
+        "{FRAME_MODULE} must hold only the open contexts and the nodes around them"
+    );
 
     let walk = &member(&closure, WALK_MODULE).file;
     assert_check_precedes(

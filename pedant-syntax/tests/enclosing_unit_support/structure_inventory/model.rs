@@ -3,7 +3,7 @@
 use pedant_syntax::{StructureInventoryLimits, StructureKind, SyntaxLanguage};
 use serde_json::json;
 
-use crate::fixtures::declare_variants;
+use crate::variants::declare_variants;
 
 use super::asserts::{AMPLE_DEPTH, AMPLE_STRUCTURES, inventory_of};
 use super::fixtures::{FIXTURES, STRUCTURE_RUST_SOURCE};

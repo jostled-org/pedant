@@ -25,7 +25,7 @@
 
 use std::ops::Range;
 
-use super::lexer::{self, Kind, Token};
+use super::lexer::{self, Kind, Scanned, Token};
 
 /// The byte the view writes over hidden text.
 const INERT: u8 = b'_';
@@ -36,9 +36,16 @@ const ATTACH_AS_SPREAD: &[u8; 7] = b"...    ";
 /// A component as the grammar reads it, and the way back to the component.
 pub(super) struct GrammarView {
     text: String,
-    /// Each insertion: the component offset it sits before, and its length,
-    /// in component order.
-    insertions: Vec<(usize, usize)>,
+    /// In component order, which is their order in the view too.
+    insertions: Vec<Insertion>,
+}
+
+/// Text the view holds and the component does not.
+struct Insertion {
+    /// The component offset it sits before.
+    source: usize,
+    /// Its bytes in the view.
+    view: Range<usize>,
 }
 
 impl GrammarView {
@@ -48,6 +55,7 @@ impl GrammarView {
             source,
             bytes: source.as_bytes().to_vec(),
             insertions: Vec::new(),
+            scanned: Scanned::default(),
         };
         let mut at = 0;
         while let Some(found) = edits.next_markup(at) {
@@ -64,15 +72,13 @@ impl GrammarView {
     /// The component offset of view offset `offset`. An offset inside
     /// inserted text maps to where the insertion sits.
     pub(super) fn source_offset(&self, offset: usize) -> usize {
-        let mut shift = 0;
-        for (at, length) in &self.insertions {
-            let start = at + shift;
-            if offset < start + length {
-                return offset.min(start) - shift;
-            }
-            shift += length;
+        let passed = self
+            .insertions
+            .partition_point(|insertion| insertion.view.start <= offset);
+        match self.insertions.get(..passed).and_then(<[_]>::last) {
+            Some(last) => last.source + offset.saturating_sub(last.view.end),
+            None => offset,
         }
-        offset - shift
     }
 
     /// The component bytes view bytes `range` name. Inserted text names none.
@@ -88,6 +94,7 @@ struct Edits<'source> {
     bytes: Vec<u8>,
     /// Each insertion: the component offset it sits before, and its text.
     insertions: Vec<(usize, &'static str)>,
+    scanned: Scanned,
 }
 
 impl Edits<'_> {
@@ -110,7 +117,7 @@ impl Edits<'_> {
     /// tag holds static attributes, so its braces are hidden.
     fn skip_element(&mut self, start: usize, rest: &str) -> Option<usize> {
         if rest.starts_with("<!--") {
-            return Some(find_ignoring_case(rest, "-->").map_or(rest.len(), |end| end + 3));
+            return Some(comment_end(rest).unwrap_or(rest.len()));
         }
         let name = ["script", "style"]
             .into_iter()
@@ -120,30 +127,35 @@ impl Edits<'_> {
             matches!(byte, b'{' | b'}')
         });
         let close = format!("</{name}");
-        Some(find_ignoring_case(rest, &close).map_or(rest.len(), |end| end + close.len()))
+        // From the start tag's end, so a start tag that spells the end tag is
+        // passed once and not once for each time it does.
+        let body = rest.get(tag_end..).unwrap_or("");
+        let length = find_ignoring_case(body, &close).map_or(body.len(), |end| end + close.len());
+        Some(tag_end + length)
     }
 
     /// Edit the tag whose `{` is at `open`, and answer the offset after it.
     fn tag(&mut self, open: usize) -> usize {
-        let head = match self.source.as_bytes().get(open + 1) {
-            Some(b'/') if closes_block(self.source, open + 2) => {
+        let sigil = sigil(self.source, open);
+        let head = match self.source.as_bytes().get(sigil) {
+            Some(b'/') if closes_block(self.source, sigil + 1) => {
                 return after_close(self.source, open);
             }
-            Some(b'#' | b':' | b'@') => tag_head(self.source, open + 2),
+            Some(b'#' | b':' | b'@') => tag_head(self.source, sigil + 1),
             _ => "",
         };
         let body = match head.is_empty() {
             true => open + 1,
-            false => open + 2 + head.len(),
+            false => sigil + 1 + head.len(),
         };
-        let (tokens, end) = lexer::tag(self.source, body);
+        let (tokens, end) = lexer::tag(self.source, body, &mut self.scanned);
         let end = end.unwrap_or(self.source.len());
         for regex in tokens.iter().filter(|token| token.kind == Kind::Regex) {
             self.hide(&regex.span, |_| true);
         }
         match head {
             "each" => self.each(&tokens, body, end),
-            "attach" => self.write(open + 1, ATTACH_AS_SPREAD),
+            "attach" => self.write(sigil, ATTACH_AS_SPREAD),
             _ => {}
         }
         end + 1
@@ -195,20 +207,22 @@ impl Edits<'_> {
     /// The view: the changed bytes, with each insertion in its place.
     fn finish(self) -> GrammarView {
         let mut text = Vec::with_capacity(self.bytes.len() + 8 * self.insertions.len());
+        let mut insertions = Vec::with_capacity(self.insertions.len());
         let mut copied = 0;
         for (at, inserted) in &self.insertions {
             text.extend_from_slice(self.bytes.get(copied..*at).unwrap_or(&[]));
+            let start = text.len();
             text.extend_from_slice(inserted.as_bytes());
+            insertions.push(Insertion {
+                source: *at,
+                view: start..text.len(),
+            });
             copied = *at;
         }
         text.extend_from_slice(self.bytes.get(copied..).unwrap_or(&[]));
         GrammarView {
             text: String::from_utf8(text).unwrap_or_else(|_| self.source.to_owned()),
-            insertions: self
-                .insertions
-                .iter()
-                .map(|(at, inserted)| (*at, inserted.len()))
-                .collect(),
+            insertions,
         }
     }
 }
@@ -241,10 +255,27 @@ fn start_tag_end(rest: &str) -> usize {
     rest.len()
 }
 
-fn find_ignoring_case(text: &str, needle: &str) -> Option<usize> {
+/// The length of the comment `rest` opens. Its `<!--` shares no dash with its
+/// end, so `<!-->` ends nothing, as the grammar and the compiler read it.
+pub(super) fn comment_end(rest: &str) -> Option<usize> {
+    let opened = "<!--".len();
+    rest.get(opened..)?
+        .find("-->")
+        .map(|end| opened + end + "-->".len())
+}
+
+/// Where `needle` first stands in `text`, in any case.
+pub(super) fn find_ignoring_case(text: &str, needle: &str) -> Option<usize> {
     text.as_bytes()
         .windows(needle.len())
         .position(|window| window.eq_ignore_ascii_case(needle.as_bytes()))
+}
+
+/// Where the sigil of the tag whose `{` is at `open` stands, when it has one:
+/// whitespace may come before it.
+pub(super) fn sigil(source: &str, open: usize) -> usize {
+    let rest = source.get(open + 1..).unwrap_or("");
+    open + 1 + rest.len() - rest.trim_start().len()
 }
 
 /// The block or tag name after a sigil at `start`, such as `each` or `html`.
@@ -257,7 +288,7 @@ fn tag_head(source: &str, start: usize) -> &str {
 /// Whether the text at `start`, after a `{/`, is a block name and the `}`
 /// that closes the tag, as in `{/if}`. A regular expression cannot take that
 /// shape, since it would have no closing `/`.
-fn closes_block(source: &str, start: usize) -> bool {
+pub(super) fn closes_block(source: &str, start: usize) -> bool {
     let rest = source.get(start..).unwrap_or("");
     let name = tag_head(source, start);
     let after = rest.get(name.len()..).unwrap_or("").trim_start();
@@ -265,7 +296,7 @@ fn closes_block(source: &str, start: usize) -> bool {
 }
 
 /// The offset after the `}` that ends a closing tag such as `{/if}`.
-fn after_close(source: &str, open: usize) -> usize {
+pub(super) fn after_close(source: &str, open: usize) -> usize {
     source
         .get(open..)
         .and_then(|rest| rest.find('}'))

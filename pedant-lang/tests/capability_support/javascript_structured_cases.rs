@@ -2,6 +2,8 @@
 //! call sites, constructors, and member reads, which text cannot tell apart
 //! from comments, strings, and longer names.
 
+use std::time::{Duration, Instant};
+
 use pedant_types::{Capability, CapabilityFinding, FindingOrigin, Language};
 
 use crate::language_probe::findings_for;
@@ -347,5 +349,94 @@ fn literal_dynamic_import_reports_its_module() {
             "import('child_process') in {} names the module, got {found:?}",
             dialect.0
         );
+    }
+}
+
+/// A call chain is read once, not once per link. Each link's receiver holds
+/// every link before it, so reading receivers whole takes minutes here; the
+/// limit is far above what a single reading needs.
+#[test]
+fn a_long_call_chain_reads_in_bounded_time() {
+    const LINKS: usize = 40_000;
+    const LIMIT: Duration = Duration::from_secs(20);
+    let link = format!(".then(\"{}\")", "x".repeat(300));
+    let source = format!("work{};\nprocess.env;\n", link.repeat(LINKS));
+    for (path, language) in dialects().into_iter().take(1) {
+        let started = Instant::now();
+        let findings = findings_for(&source, path, language);
+        let elapsed = started.elapsed();
+        let evidence: Box<[&str]> = findings.iter().map(|finding| &*finding.evidence).collect();
+        assert_eq!(evidence.as_ref(), ["process.env"]);
+        assert!(elapsed < LIMIT, "{LINKS} links took {elapsed:?}");
+    }
+}
+
+/// An `fs` binding is looked up by name, not searched for at every call, and
+/// a declarator's callee is read only where it can be `require`.
+#[test]
+fn fs_bindings_resolve_in_bounded_time() {
+    const COPIES: usize = 50_000;
+    const DEPTH: usize = 8_000;
+    const LIMIT: Duration = Duration::from_secs(20);
+    let imports: String = (0..COPIES)
+        .map(|index| format!("import q{index:05} from 'fs-extra';\n"))
+        .collect();
+    let bindings = format!("{imports}{}", "z00000.writeFile();\n".repeat(COPIES * 2));
+    let nested = format!(
+        "{}{}{}\n",
+        "const a=(()=>{".repeat(DEPTH),
+        format_args!("/*{}*/", "é".repeat(COPIES * 80)),
+        "})();".repeat(DEPTH)
+    );
+    for (path, language) in dialects().into_iter().take(1) {
+        for (label, source) in [("many bindings", &bindings), ("nested calls", &nested)] {
+            let started = Instant::now();
+            let findings = findings_for(source, path, language);
+            let elapsed = started.elapsed();
+            assert!(
+                findings
+                    .iter()
+                    .all(|finding| finding.capability != Capability::FileWrite),
+                "{label}"
+            );
+            assert!(elapsed < LIMIT, "{label} took {elapsed:?}");
+        }
+    }
+}
+
+/// The first of two bindings of one name decides the module, and a receiver of
+/// any length still resolves when its object is a plain name.
+#[test]
+fn fs_binding_names_resolve_to_their_first_module() {
+    let long = "x".repeat(80);
+    let source = format!(
+        "import a from 'fs';\nimport a from 'fs-extra';\nimport {long} from 'fs';\na.writeFile(p);\na.outputFile(p);\n{long}.promises.rm(p);\n"
+    );
+    for (path, language) in dialects() {
+        let writes: Box<[(Box<str>, usize)]> = findings_for(&source, path, language)
+            .iter()
+            .filter(|finding| finding.capability == Capability::FileWrite)
+            .map(|finding| (finding.evidence.as_ref().into(), finding.location.line))
+            .collect();
+        assert_eq!(
+            writes.as_ref(),
+            [("fs.writeFile".into(), 4), ("fs.rm".into(), 6)],
+            "{path}"
+        );
+    }
+}
+
+/// A half-typed import binds no name, so it cannot match a call whose receiver
+/// is too long to read.
+#[test]
+fn an_import_with_no_name_binds_nothing() {
+    let source = format!(
+        "import {{ promises as }} from 'fs';\na{}.writeFile(p);\n",
+        ".b".repeat(40)
+    );
+    for (path, language) in dialects() {
+        let findings = findings_for(&source, path, language);
+        let evidence: Box<[&str]> = findings.iter().map(|finding| &*finding.evidence).collect();
+        assert_eq!(evidence.as_ref(), ["fs"], "{path}");
     }
 }

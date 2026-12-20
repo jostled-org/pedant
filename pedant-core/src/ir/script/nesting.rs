@@ -1,8 +1,8 @@
 //! Control flow: what adds a nesting level, how deep each construct sits, and
 //! which branch encloses it.
 //!
-//! Depth is read from a construct's ancestors rather than carried through the
-//! walk, so the rule is stated once, here, as what an ancestor contributes:
+//! A node's [`Place`] follows from its holder's, so the rule is stated once,
+//! here, as what a holder contributes to what sits in it:
 //!
 //! - an `if`, `switch`, `while`, `do`, or `try` adds a level to all of itself;
 //! - a `for` or `for…in` adds one to its body alone, as a Rust `for` adds none
@@ -16,17 +16,99 @@ use pedant_syntax::tree_sitter::Node;
 use super::facts::{ScriptBranch, ScriptControlFlow, ScriptControlKind};
 use super::syntax::{code_children, span_of};
 
-/// The control-flow fact `node` states, if it is a construct that nests.
-pub(super) fn control_flow(node: Node<'_>) -> Option<ScriptControlFlow> {
+/// Where a node stands in the control flow around it. An `else if` link stands
+/// where its chain's leading `if` does.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Place<'tree> {
+    /// The levels the constructs around it add.
+    levels: usize,
+    /// The nearest `if` or `switch` around it.
+    branch: Option<ScriptBranch>,
+    /// Whether it is the `if` of an `else if`.
+    link: bool,
+    /// What it adds to what it holds.
+    adds: Adds<'tree>,
+}
+
+/// Which of a node's children sit a level deeper than the node.
+#[derive(Debug, Clone, Copy)]
+enum Adds<'tree> {
+    Nothing,
+    Whole,
+    /// A loop's body alone. It is looked up once, where the loop is entered: a
+    /// lookup reads every child, so one for each child would cost their square.
+    Body(Option<Node<'tree>>),
+}
+
+impl<'tree> Adds<'tree> {
+    /// An `else if` link stands at its leading `if`'s place, so the level it adds
+    /// is the one the whole chain adds.
+    fn of(node: Node<'tree>) -> Self {
+        match control_kind(node) {
+            Some(ScriptControlKind::For | ScriptControlKind::ForIn) => {
+                Self::Body(node.child_by_field_name("body"))
+            }
+            Some(_) => Self::Whole,
+            None => Self::Nothing,
+        }
+    }
+
+    fn reaches(self, child: Node<'tree>) -> bool {
+        match self {
+            Self::Nothing => false,
+            Self::Whole => true,
+            Self::Body(body) => body == Some(child),
+        }
+    }
+}
+
+impl<'tree> Place<'tree> {
+    /// The place of `node` in `holder`, whose own holder stands at `owner`.
+    pub(super) fn of(
+        node: Node<'tree>,
+        holder: Option<(Node<'tree>, Self)>,
+        owner: Option<Self>,
+    ) -> Self {
+        let adds = Adds::of(node);
+        let Some((around, place)) = holder else {
+            return Self {
+                levels: 0,
+                branch: None,
+                link: false,
+                adds,
+            };
+        };
+        // Only an `if` holds an `else` clause.
+        let leads =
+            owner.filter(|_| node.kind() == "if_statement" && around.kind() == "else_clause");
+        if let Some(head) = leads {
+            // Both are an `if`, so the link adds what its leading `if` does.
+            return Self { link: true, ..head };
+        }
+        Self {
+            levels: place.levels + usize::from(place.adds.reaches(node)),
+            branch: match around.kind() {
+                "if_statement" => Some(ScriptBranch::If),
+                "switch_statement" => Some(ScriptBranch::Switch),
+                _ => place.branch,
+            },
+            link: false,
+            adds,
+        }
+    }
+}
+
+/// The control-flow fact `node` states at `place`, if it is a construct that
+/// nests.
+pub(super) fn control_flow(node: Node<'_>, place: Place<'_>) -> Option<ScriptControlFlow> {
     let kind = control_kind(node)?;
-    let head = chain_head(node);
     let is_if = kind == ScriptControlKind::If;
     Some(ScriptControlFlow {
         kind,
         span: span_of(node),
-        depth: 1 + enclosing_levels(head),
-        parent_branch: enclosing_branch(head),
-        chain_len: (is_if && head == node).then(|| chain_len(node)).flatten(),
+        depth: 1 + place.levels,
+        parent_branch: place.branch,
+        chain_len: (is_if && !place.link).then(|| chain_len(node)).flatten(),
         else_span: is_if.then(|| else_clause(node)).flatten().map(span_of),
     })
 }
@@ -56,30 +138,6 @@ fn else_body(clause: Node<'_>) -> Option<Node<'_>> {
     code_children(clause).next()
 }
 
-/// Whether `node` is the `if` of an `else if`.
-fn is_else_if_link(node: Node<'_>) -> bool {
-    node.kind() == "if_statement"
-        && node.parent().is_some_and(|clause| {
-            clause.kind() == "else_clause"
-                && clause
-                    .parent()
-                    .is_some_and(|owner| owner.kind() == "if_statement")
-        })
-}
-
-/// The `if` that leads the chain `node` belongs to; `node` itself when it
-/// is not an `else if` link.
-fn chain_head(node: Node<'_>) -> Node<'_> {
-    let mut head = node;
-    while is_else_if_link(head) {
-        match head.parent().and_then(|clause| clause.parent()) {
-            Some(owner) => head = owner,
-            None => return head,
-        }
-    }
-    head
-}
-
 /// The branches of the chain `head` leads, when it has an `else`: the `if`,
 /// each `else if`, and the final `else`.
 fn chain_len(head: Node<'_>) -> Option<usize> {
@@ -95,42 +153,4 @@ fn chain_len(head: Node<'_>) -> Option<usize> {
             None => return Some(branches),
         }
     }
-}
-
-/// The levels `node`'s ancestors add.
-fn enclosing_levels(node: Node<'_>) -> usize {
-    let mut levels = 0;
-    let mut child = node;
-    while let Some(ancestor) = child.parent() {
-        if adds_level(ancestor, child) {
-            levels += 1;
-        }
-        child = ancestor;
-    }
-    levels
-}
-
-/// Whether `ancestor` adds a level to what sits in its `child`.
-fn adds_level(ancestor: Node<'_>, child: Node<'_>) -> bool {
-    match control_kind(ancestor) {
-        Some(ScriptControlKind::For | ScriptControlKind::ForIn) => {
-            ancestor.child_by_field_name("body") == Some(child)
-        }
-        Some(ScriptControlKind::If) => !is_else_if_link(ancestor),
-        Some(_) => true,
-        None => false,
-    }
-}
-
-/// The nearest `if` or `switch` around `node`.
-fn enclosing_branch(node: Node<'_>) -> Option<ScriptBranch> {
-    let mut current = node.parent();
-    while let Some(ancestor) = current {
-        match ancestor.kind() {
-            "if_statement" => return Some(ScriptBranch::If),
-            "switch_statement" => return Some(ScriptBranch::Switch),
-            _ => current = ancestor.parent(),
-        }
-    }
-    None
 }

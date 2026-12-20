@@ -12,6 +12,8 @@ mod attribution;
 mod bash;
 mod component;
 mod go;
+#[cfg(any(feature = "ts-python", feature = "ts-bash"))]
+mod held;
 mod javascript;
 mod kotlin;
 mod manifest;

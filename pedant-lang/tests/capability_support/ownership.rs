@@ -24,9 +24,16 @@ const MODULE_INVENTORY: &[&str] = &[
     "attribution/envelope.rs",
     "attribution/mod.rs",
     "attribution/symbols.rs",
-    "bash.rs",
+    "bash/commands.rs",
+    "bash/expansion.rs",
+    "bash/mod.rs",
+    "bash/patterns.rs",
+    "bash/runtime_code.rs",
+    "bash/scan.rs",
+    "bash/shell_input.rs",
     "component.rs",
     "go.rs",
+    "held.rs",
     "javascript/fs_writes.rs",
     "javascript/mod.rs",
     "javascript/patterns.rs",
@@ -43,7 +50,12 @@ const MODULE_INVENTORY: &[&str] = &[
     "kotlin/tree_tier.rs",
     "lib.rs",
     "manifest.rs",
-    "python.rs",
+    "python/context.rs",
+    "python/mod.rs",
+    "python/patterns.rs",
+    "python/scan.rs",
+    "python/text_tier.rs",
+    "python/tree_tier.rs",
     "sink.rs",
     "string_analysis/c_family.rs",
     "string_analysis/evidence.rs",
@@ -69,11 +81,11 @@ const MODULE_INVENTORY: &[&str] = &[
 /// binds a session or seals one is required to be listed here, so it cannot
 /// escape the per-backend counts by simply not being named.
 const STRUCTURED_BACKENDS: &[(&str, &str)] = &[
-    ("bash.rs", "-> Option<ParsedSyntax<'source>>"),
+    ("bash/scan.rs", "-> Option<ParsedSyntax<'source>>"),
     ("go.rs", "-> Option<GoFileFacts<'source>>"),
     ("javascript/scan.rs", "-> Option<ParsedSyntax<'source>>"),
     ("kotlin/scan.rs", "-> Option<ParsedSyntax<'source>>"),
-    ("python.rs", "-> Option<ParsedSyntax<'source>>"),
+    ("python/scan.rs", "-> Option<ParsedSyntax<'source>>"),
 ];
 
 /// Every structured backend's module, in the order the table states them.

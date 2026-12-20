@@ -28,6 +28,9 @@ pub(super) fn callable(node: Node<'_>, source: &[u8]) -> Option<KotlinCallable> 
         name: Box::from(name),
         span: span_of(node),
         param_count: parameters(node).count(),
+        // Only the colon of a result type is a child of the callable itself,
+        // except in a constructor, whose colon delegates to another.
+        states_result: node.kind() != "secondary_constructor" && child_of_kind(node, ":").is_some(),
         body_line_count: body_lines(node),
     })
 }

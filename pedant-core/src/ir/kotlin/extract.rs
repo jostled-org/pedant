@@ -3,12 +3,14 @@
 use pedant_syntax::SyntaxLanguage;
 use pedant_syntax::tree_sitter::{first_error, parse_bound, walk_levels};
 
-use super::around::Around;
+use crate::ir::CallableContents;
+use crate::ir::around::Around;
+
 use super::error::KotlinParseError;
 use super::facts::KotlinFacts;
 use super::graph::Connections;
 use super::sites::Sites;
-use super::{callables, nesting, types};
+use super::{callables, nesting, syntax, types};
 
 /// Parse `source` as Kotlin and state its facts.
 ///
@@ -29,10 +31,11 @@ pub fn extract_kotlin(source: &str) -> Result<KotlinFacts, KotlinParseError> {
     let bytes = source.as_bytes();
     let mut control_flow = Vec::new();
     let mut found_callables = Vec::new();
+    let mut contents = CallableContents::default();
     let mut found_types = Vec::new();
     let mut graph = Connections::new(root, bytes);
     let mut sites = Sites::new(bytes);
-    let mut around = Around::new(root);
+    let mut around = Around::new(root, nesting::construct);
     walk_levels(root, |node, depth| {
         let callable = callables::callable(node, bytes);
         around.enter(
@@ -41,18 +44,17 @@ pub fn extract_kotlin(source: &str) -> Result<KotlinFacts, KotlinParseError> {
             callable.as_ref().map(|_| found_callables.len()),
         );
         found_callables.extend(callable);
-        let flow = around
-            .place()
-            .and_then(|place| nesting::control_flow(node, place, around.callable()));
-        control_flow.extend(flow);
+        control_flow.extend(around.control_flow());
+        contents.add(around.callable(), syntax::part(node, bytes));
         found_types.extend(types::kotlin_type(node, bytes));
-        graph.visit(node, depth, around.holder());
-        sites.visit(node, depth, around.holder());
+        graph.visit(node, depth, around.holder(depth));
+        sites.visit(node, depth, around.holder(depth));
     });
     Ok(KotlinFacts {
         line_count: source.lines().count(),
         control_flow: control_flow.into_boxed_slice(),
         callables: found_callables.into_boxed_slice(),
+        contents,
         types: found_types.into_boxed_slice(),
         type_graph: graph.into_fact(),
         sites: sites.into_facts(),

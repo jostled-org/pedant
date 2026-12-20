@@ -150,4 +150,20 @@ pub struct PathOverride {
     pub check_tuple_return: Option<bool>,
     /// Replace extension-dump-file check state.
     pub check_extension_dump_file: Option<bool>,
+    /// Replace discarded-error check state.
+    pub check_discarded_error: Option<bool>,
+    /// Replace unstoppable-goroutine check state.
+    pub check_unstoppable_goroutine: Option<bool>,
+    /// Replace library-panic check state.
+    pub check_library_panic: Option<bool>,
+    /// Replace stored-context check state.
+    pub check_stored_context: Option<bool>,
+    /// Replace blocking-in-async check state.
+    pub check_blocking_in_async: Option<bool>,
+    /// Replace mutable-module-state check state.
+    pub check_mutable_module_state: Option<bool>,
+    /// Replace hidden-failure check state.
+    pub check_hidden_failure: Option<bool>,
+    /// Replace unchecked-cd check state.
+    pub check_unchecked_cd: Option<bool>,
 }

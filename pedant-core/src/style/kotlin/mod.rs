@@ -7,7 +7,6 @@
 //! has its own switch, off by default.
 
 mod dispatch;
-mod extent;
 mod sites;
 
 pub use dispatch::check_kotlin;

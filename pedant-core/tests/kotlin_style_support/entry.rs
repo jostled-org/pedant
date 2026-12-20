@@ -19,7 +19,11 @@ pub(crate) fn source_style_chooses_by_path() {
         let judged = analyze_source_style(path, source, &config)
             .unwrap_or_else(|| panic!("{path} has style"))
             .unwrap_or_else(|error| panic!("{path}: {error}"));
-        let codes: Vec<_> = judged.iter().map(|v| v.violation_type.code()).collect();
+        let codes: Vec<_> = judged
+            .violations
+            .iter()
+            .map(|v| v.violation_type.code())
+            .collect();
         assert_eq!(codes, ["nested-if"], "{path}");
     }
     let refused = analyze_source_style("a.ts", "function (\n", &config)

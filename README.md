@@ -197,9 +197,11 @@ Directories are searched recursively for any file pedant recognizes. Build direc
 | `unsafe_code` | `unsafe` blocks, `unsafe fn`, `unsafe impl`, `sun.misc.Unsafe` |
 | `ffi` | `extern` blocks, `ctypes`, `import "C"`, a Kotlin `external fun` |
 | `crypto` | `ring`, `openssl`, `javax.crypto`, PEM blocks, hex keys, credential prefixes |
-| `system_time` | `SystemTime`, `chrono`, `time`, `Date.now()`, `Instant.now()` |
+| `system_time` | `SystemTime`, `chrono`, `Date.now()`, `Instant.now()`, `time.Now()` (Go), `time.time()` and `datetime.now()` (Python), `date` and `$EPOCHSECONDS`, also bare in `$(( ))` (Bash) |
 | `proc_macro` | `#[proc_macro]`, `#[proc_macro_derive]`, a KSP or `javax.annotation` processor |
-| `dynamic_code` | `eval()`, `new Function()`, `vm`, `import()` of a computed name (JavaScript and TypeScript); `Class.forName`, class loaders, `javax.script` (Kotlin) |
+| `dynamic_code` | `eval()`, `new Function()`, `vm`, `import()` of a computed name (JavaScript and TypeScript); `Class.forName`, class loaders, `javax.script` (Kotlin); `plugin.Open` and embedded interpreters (Go); `eval`, `exec`, `compile`, `importlib.import_module` of a computed name (Python); `eval`, `curl … \| bash`, `source <(…)`, `bash -c "$cmd"` (Bash) |
+
+A `setup.py` that imports `setuptools` or `distutils`, or passes `cmdclass` to `setup()`, runs when the package is built or installed, so its findings form a build-hook group, as a Gradle build file's do. Its `url=` is metadata and gives no `network` finding. A Python `from X import Y` binds `Y`, so `Y()` matches the row for `X.Y`.
 
 Capability-combination rules evaluate per group: one language in one execution context (runtime, build hook, install hook, or generator). A build script, an npm install hook, and the library they ship are three groups, so their findings never combine into one rule. `--cross-language` merges languages only; execution contexts stay apart. The gate judges Rust data flows in the Rust runtime group. The MCP server groups each crate the same way.
 
@@ -207,9 +209,9 @@ Gradle runs some Kotlin files at build time: a `.gradle.kts` script, any file be
 
 See [examples/capability-detection.md](examples/capability-detection.md) for the full guide: output format, all 25 gate rules, multi-language details, string literal analysis, attestation, and diffing.
 
-## Style Checks (Rust, JavaScript, TypeScript, Svelte, Kotlin)
+## Style Checks (Rust, JavaScript, TypeScript, Svelte, Kotlin, Go, Python, Bash)
 
-64 checks across eight categories. Nesting checks run by default. Everything else needs `.pedant.toml`: most are off until you enable them, while the rule-driven checks (`item-visibility-policy`, `flat-module-family`, `feature-boundary`) are on by default but stay silent until you give them rules.
+72 checks across twelve categories. Nesting checks run by default. Everything else needs `.pedant.toml`: most are off until you enable them, while the rule-driven checks (`item-visibility-policy`, `flat-module-family`, `feature-boundary`) are on by default but stay silent until you give them rules.
 
 ```bash
 pedant check src                    # a directory — pedant recurses it
@@ -231,7 +233,11 @@ Pass directories rather than a `**` glob. Recursion happens inside pedant, so ev
 | Naming | `generic-naming` |
 | Script (JavaScript and TypeScript) | `explicit-any`, `double-assertion`, `non-null-assertion`, `ts-suppression`, `empty-catch`, `dropped-error-cause`, `async-foreach`, `async-promise-executor`, `json-clone`, `nested-ternary`, `console-log` |
 | Svelte | `effect-as-derived`, `state-never-written`, `unbindable-prop-write`, `store-in-component`, `svelte-legacy-syntax`, `raw-html` |
-| Kotlin | `not-null-assertion`, `swallowed-exception`, `dropped-exception-cause`, `generic-catch`, `swallowed-cancellation`, `unstructured-coroutine`, `run-blocking`, `hardcoded-dispatcher`, `exposed-mutable-state`, `mutable-data-class`, `lateinit-usage`, `nested-scope-function`, `tuple-return`, `extension-dump-file` |
+| Exceptions (Kotlin and Python) | `swallowed-exception`, `dropped-exception-cause`, `generic-catch` |
+| Kotlin | `not-null-assertion`, `swallowed-cancellation`, `unstructured-coroutine`, `run-blocking`, `hardcoded-dispatcher`, `exposed-mutable-state`, `mutable-data-class`, `lateinit-usage`, `nested-scope-function`, `tuple-return`, `extension-dump-file` |
+| Go | `discarded-error`, `unstoppable-goroutine`, `library-panic`, `stored-context` |
+| Python | `blocking-in-async`, `mutable-module-state` |
+| Bash | `hidden-failure`, `unchecked-cd` |
 
 `pedant check` judges `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.mts`, and `.cts` files beside Rust ones, under the same config and path overrides. Some Rust checks apply to scripts with the same meaning and switches: `max-depth` counts `if`, `switch`, loops, and `try`; `nested-if`, `else-chain`, and `forbidden-else` read `if` statements; `high-param-count`, `long-function-body`, and `large-source-file` read functions and files; and `high-method-count` reads class members. The script checks are off until you enable them. A script the grammar cannot parse fails `check` with exit 2, as Rust source that does not parse does. Type-aware rules, such as floating promises, need a type checker and are not in pedant.
 
@@ -255,6 +261,34 @@ Pass directories rather than a `**` glob. Recursion happens inside pedant, so ev
 | `nested-scope-function` | `let`, `run`, `with`, `apply`, or `also` inside another | a named local; an extracted function; one scope function |
 | `tuple-return` | a visible declaration of type `Pair` or `Triple` | a named data class; two functions; an existing type |
 | `extension-dump-file` | a file that holds only extensions of one type | move each to the receiver's file or beside its client; make them members |
+
+`pedant check` judges Go, Python, and Bash files too: `.go`, `.py`, `.sh`, `.bash`, and `.zsh`, a script with no extension that names its interpreter on a `#!` line, and `setup.py`, which is also read as a manifest. `max-depth` counts each language's branches and loops: `if`, `for`, `switch`, and `select` in Go; `if`, `for`, `while`, `match`, and `try` in Python; `if`, `for`, `while`, `until`, `select`, and `case` in Bash. A function literal, a lambda, a comprehension, `with`, a subshell, and a brace group add no level. `nested-if`, `else-chain`, `forbidden-else`, `high-param-count`, `long-function-body`, and `large-source-file` apply with the same meaning and switches as for Rust. The match family applies to Python, whose `case` takes a guard, and not to Go or Bash. `high-method-count` counts a Go type's methods in this file and a Python class's distinct `def` names; Bash has no methods. A Go `if` that only returns an error is an error guard and is no nested `if`. In Python, `self` and `cls` are no parameters, and a docstring is no body. In Bash, the parameters are the highest `$N` the function reads.
+
+A Go file that says a program generated it (`// Code generated … DO NOT EDIT.`) gets no style pass: an edit to it is lost. A Go or Python file the grammar cannot parse fails `check` with exit 2. The Bash grammar cannot read some valid Bash, so a Bash file is never refused: pedant judges the statements it read, prints `<path>: Bash not judged at lines L-M` on stderr for the rest, and does not change the exit code.
+
+The Go, Python, and Bash checks are off until you enable them. Each one has more than one valid fix:
+
+| Go check | Reports | Choose between |
+|---|---|---|
+| `discarded-error` | `_ = f(…)`; a blank in the error position, or a bare call, of a known function that fails, such as `os.Remove` or `json.Unmarshal` | return it wrapped with `%w`; handle it here; join it into the returned error; log it at the boundary that owns the policy |
+| `unstoppable-goroutine` | a `go` statement whose function holds a `for` with no condition and no way out | select on `ctx.Done()`; range over a channel its owner closes; a done channel; run it in the caller |
+| `library-panic` | `panic` outside `package main`, except in `Must…` functions, `init`, and a re-panic of a recovered value | return an error; add a `Must` variant; check the value where it enters; a type that cannot hold the bad value |
+| `stored-context` | a struct field of type `context.Context` | pass it as the first parameter; keep only a `CancelFunc`; a request type that lives for one call |
+
+| Python check | Reports | Choose between |
+|---|---|---|
+| `swallowed-exception` | an `except` body that holds only `pass`, `...`, or a string | handle it; narrow the type; `contextlib.suppress` with the narrow type; let it propagate |
+| `generic-catch` | a bare `except`, or `Exception` or `BaseException`, whose body does not raise; `contextlib.suppress` of either | narrow the type; return a result that states the failure; let it propagate |
+| `dropped-exception-cause` | `raise X(…)` in an `except` with no `from` | `from e`; `from None` to hide it on purpose; re-raise the original; `add_note` and re-raise |
+| `blocking-in-async` | `time.sleep`, a `requests` call that sends, `subprocess.run`, `os.system`, builtin `open`, and other blocking calls in an `async def` | an async library; `asyncio.to_thread`; a plain `def` |
+| `mutable-module-state` | a module-level container that a function changes, or a name a function rebinds with `global` | pass it in; a class that owns it; `functools.cache`; `contextvars`; a constant built once |
+
+| Bash check | Reports | Choose between |
+|---|---|---|
+| `hidden-failure` | `\|\| true` or `\|\| :` after a command whose failure means a failure; not `kill`, `wait`, `let`, `((…))`, `read -d ''`, or `\|\| : > file`, which empties a file | accept the one expected status; test first; an `if` with both outcomes; log it; let it fail |
+| `unchecked-cd` | a `cd` or `pushd` that no `\|\|`, `&&`, or condition tests, in a file that does not set `errexit` | `\|\| exit` or `\|\| return`; a subshell with `&&`; the command's own directory option, such as `git -C`; an absolute path |
+
+Type-aware rules stay with `errcheck`, `staticcheck`, and `mypy`, and rules with one fix stay with `ruff` and ShellCheck.
 
 The project-level checks read the source tree and Cargo metadata rather than a single file, so run them from the workspace root and give them the whole tree — `feature-boundary` shells out to `cargo metadata`.
 
@@ -365,6 +399,11 @@ check_raw_html = true
 # Kotlin checks, off by default, named the same way.
 check_not_null_assertion = true
 check_swallowed_cancellation = true
+
+# Go, Python, and Bash checks, off by default, named the same way.
+check_discarded_error = true
+check_blocking_in_async = true
+check_unchecked_cd = true
 
 [forbid_calls]
 enabled = true

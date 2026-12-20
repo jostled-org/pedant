@@ -14,7 +14,8 @@ use super::patterns::CALL_SITE_PATTERNS;
 use super::text_tier::detect_imports;
 use crate::attribution;
 use crate::string_analysis::{
-    EndpointLiterals, detect_call_sites, detect_string_literal_findings, scan_js_string_literals,
+    EndpointLiterals, anywhere, detect_call_sites, detect_string_literal_findings,
+    scan_js_string_literals,
 };
 
 /// Analyze JavaScript or TypeScript source for capability findings.
@@ -72,7 +73,14 @@ fn text_tier(
     findings: &mut Vec<CapabilityFinding>,
 ) {
     detect_imports(path, source, language, findings);
-    detect_call_sites(path, source, CALL_SITE_PATTERNS, language, findings);
+    detect_call_sites(
+        path,
+        source,
+        CALL_SITE_PATTERNS,
+        anywhere,
+        language,
+        findings,
+    );
 }
 
 /// URL, address, and key-material literals.

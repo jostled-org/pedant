@@ -211,12 +211,12 @@ check_root graph-go-only 13 \
     -p pedant-graph --no-default-features --features go --test graph
 check_root syntax-go-only 5 \
     -p pedant-syntax --no-default-features --features ts-go --test enclosing_unit
-check_root lang-go-only 13 \
+check_root lang-go-only 16 \
     -p pedant-lang --no-default-features --features ts-go --test capability
 
 # The grammar-absent capability contract. `pedant-lang` keeps its regex fallback
 # for Go, so this root selects Go rows without any Go grammar at all.
-check_root lang-default-off 11 \
+check_root lang-default-off 13 \
     -p pedant-lang --no-default-features --test capability
 
 # ---------------------------------------------------------------------------

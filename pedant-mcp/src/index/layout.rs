@@ -76,6 +76,12 @@ impl CrateLayout {
         self.build_script() == Some(path) || self.relative_inside(path).is_some()
     }
 
+    /// Whether a change to `path` can matter to the index: it has a role, or it
+    /// has no extension and an edit to its first line can give it one.
+    pub(super) fn is_candidate(&self, path: &Path) -> bool {
+        self.role(path).is_some() || (path.extension().is_none() && self.holds(path))
+    }
+
     /// Whether `directory` is a directory of this crate's own: inside the
     /// package and not excluded itself.
     pub(super) fn holds_directory(&self, directory: &Path) -> bool {
@@ -94,22 +100,28 @@ impl CrateLayout {
 }
 
 /// The role a classified file takes from where it sits in the package.
+///
+/// A file with no extension that cannot be read keeps a role, so the read that
+/// follows states why.
 fn role_by_place(path: &Path, relative: &Path) -> Option<FileRole> {
     let in_root = relative.parent() == Some(Path::new(""));
     match (
-        pedant_lang::classify_path(path),
+        pedant_core::lint::classify_file(path),
         relative.starts_with("src"),
         in_root,
     ) {
-        (FileClassification::Rust, true, _) => Some(FileRole::RustSource),
+        (Ok(FileClassification::Rust), true, _) => Some(FileRole::RustSource),
         (
-            FileClassification::Source(_)
-            | FileClassification::SourceAndManifest(_)
-            | FileClassification::Component,
+            Ok(
+                FileClassification::Source(_)
+                | FileClassification::SourceAndManifest(_)
+                | FileClassification::Component,
+            )
+            | Err(_),
             _,
             _,
         ) => Some(FileRole::NonRust),
-        (FileClassification::Manifest, _, true) => Some(FileRole::Manifest),
+        (Ok(FileClassification::Manifest), _, true) => Some(FileRole::Manifest),
         _ => None,
     }
 }

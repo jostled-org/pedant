@@ -37,6 +37,12 @@ pub(super) fn children<'tree>(node: Node<'tree>) -> impl Iterator<Item = Node<'t
 }
 
 /// The one item of `items`, if it holds exactly one.
+#[cfg(any(
+    feature = "go-ir",
+    feature = "kotlin-ir",
+    feature = "python-ir",
+    feature = "script-ir"
+))]
 pub(super) fn sole<T>(mut items: impl Iterator<Item = T>) -> Option<T> {
     match (items.next(), items.next()) {
         (Some(only), None) => Some(only),
@@ -50,11 +56,23 @@ pub(super) fn code_children<'tree>(node: Node<'tree>) -> impl Iterator<Item = No
 }
 
 /// The one code child of `node`, if it has exactly one.
+#[cfg(any(
+    feature = "go-ir",
+    feature = "kotlin-ir",
+    feature = "python-ir",
+    feature = "script-ir"
+))]
 pub(super) fn sole_child(node: Node<'_>) -> Option<Node<'_>> {
     sole(code_children(node))
 }
 
 /// `node` with any parentheses around it taken off.
+#[cfg(any(
+    feature = "go-ir",
+    feature = "kotlin-ir",
+    feature = "python-ir",
+    feature = "script-ir"
+))]
 pub(super) fn unparenthesized(node: Node<'_>) -> Node<'_> {
     let mut inner = node;
     while inner.kind() == "parenthesized_expression" {

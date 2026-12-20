@@ -387,7 +387,7 @@ const REWRITTEN: &[(&str, Text, &str)] = &[
     (
         "else-chain",
         Text::Fix,
-        "State every case in one construct. Rust: a `match` on the compared value or on a boolean tuple, so precedence is explicit and the compiler checks exhaustiveness. Kotlin: a `when` on the subject, or one subject-less `when`. TypeScript: early returns, a `switch`, or a lookup object.",
+        "State every case in one construct. Rust: a `match` on the compared value or on a boolean tuple, so precedence is explicit and the compiler checks exhaustiveness. Kotlin: a `when` on the subject, or one subject-less `when`. TypeScript: early returns, a `switch`, or a lookup object. Go: a `switch`, with or without a subject. Python: a `match`, or a lookup `dict`. Bash: a `case`, or an early `return`.",
     ),
     (
         "else-chain",
@@ -402,7 +402,7 @@ const REWRITTEN: &[(&str, Text, &str)] = &[
     (
         "forbidden-else",
         Text::Fix,
-        "State each branch, or leave by an early return with a guard clause. Rust: `match`. Kotlin: `when`. TypeScript: an early return, or a lookup object.",
+        "State each branch, or leave by an early return with a guard clause. Rust: `match`. Kotlin: `when`. TypeScript: an early return, or a lookup object. Go: an early return, or a `switch`. Python: an early return, or a `match`. Bash: an early `return`, or a `case`.",
     ),
     (
         "forbidden-else",
@@ -427,7 +427,7 @@ const REWRITTEN: &[(&str, Text, &str)] = &[
     (
         "high-param-count",
         Text::Fix,
-        "Group related parameters into one value, or split the function if they serve different concerns. Rust: a struct, with a builder for optional configuration. Kotlin: a data class. TypeScript: an options object.",
+        "Group related parameters into one value, or split the function if they serve different concerns. Rust: a struct, with a builder for optional configuration. Kotlin: a data class. TypeScript: an options object. Go: a struct, or functional options. Python: a dataclass, or keyword-only parameters. Bash: named options that a `while` and `case` read.",
     ),
     (
         "long-function-body",
@@ -437,7 +437,7 @@ const REWRITTEN: &[(&str, Text, &str)] = &[
     (
         "long-function-body",
         Text::Exception,
-        "Generated code or exhaustive dispatchers (`match`, `when`, `switch`) where every arm is a trivial one-liner.",
+        "Generated code or exhaustive dispatchers (`match`, `when`, `switch`, `case`) where every arm is a trivial one-liner.",
     ),
     (
         "high-method-count",
@@ -447,7 +447,7 @@ const REWRITTEN: &[(&str, Text, &str)] = &[
     (
         "large-source-file",
         Text::Fix,
-        "Split the file into focused modules grouped by concern. Rust: submodules, re-exported from the module root with `pub use`. Kotlin: files of one package, each named for what it holds. TypeScript: one module per concern, imported where it is used.",
+        "Split the file into focused modules grouped by concern. Rust: submodules, re-exported from the module root with `pub use`. Kotlin: files of one package, each named for what it holds. TypeScript and Python: one module per concern, imported where it is used. Go: files of one package, each named for what it holds. Bash: a library for each concern, read with `source`.",
     ),
 ];
 
@@ -455,7 +455,7 @@ const REWRITTEN: &[(&str, Text, &str)] = &[
 const PATHS: &str = "Conditional-in-conditional creates combinatorial complexity. Two independent conditions make up to four paths, three make eight, and it is hard to see which ones a test covers.";
 
 /// The alternatives to a conditional in a conditional.
-const NESTED: &str = "Decide once over the combined conditions, or extract a function. Rust: a tuple `match (a, b) { ... }`, or a match guard `Some(x) if x > 0 => ...`. Kotlin: one subject-less `when`, or a guard condition `is X if x.ok -> ...`. TypeScript: early returns, or a lookup object.";
+const NESTED: &str = "Decide once over the combined conditions, or extract a function. Rust: a tuple `match (a, b) { ... }`, or a match guard `Some(x) if x > 0 => ...`. Kotlin: one subject-less `when`, or a guard condition `is X if x.ok -> ...`. TypeScript and Go: early returns, or one condition with `&&`. Python: a `match` on a tuple, or a guard `case X if ...`. Bash: one `[[ ... && ... ]]`, or an early `return`.";
 
 /// A part of a rationale.
 #[derive(Clone, Copy, PartialEq)]

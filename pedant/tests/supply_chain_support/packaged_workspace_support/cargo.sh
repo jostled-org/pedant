@@ -136,6 +136,38 @@ workspace_json() {
         "${state}/packages.json"
 }
 
+# `cargo metadata --no-deps`: a staged workspace as it is, or one package
+# read off its own manifest.
+metadata_without_deps() {
+    if [ -f "$(dirname "$1")/release-plz.toml" ]; then
+        log "metadata staged"
+        workspace_json "$1"
+        return
+    fi
+    extracted=$(rg -N -o -r '${1}' '^name = "([^"]+)"$' "$1")
+    log "metadata extracted ${extracted}"
+    package_json "$1" > "${state}/metadata.json"
+    jq -s '{packages: .}' "${state}/metadata.json"
+}
+
+# The one reading the graph refusals judge. A row that wants a refusal
+# supplies the jq filter that breaks the graph, or the warning Cargo prints
+# when a patch redirects nothing.
+#
+# The manifest is kept beside the record because the proof writes it into a
+# staging root it then removes, and its member list and patch table are what a
+# row reads to say the archives — rather than the registry — answered for
+# every first-party requirement.
+metadata_archive() {
+    log "metadata archive"
+    cp -- "$1" "${state}/archive-manifest.toml"
+    if [ -n "${FAKE_METADATA_WARNING:-}" ]; then
+        printf '%s\n' "${FAKE_METADATA_WARNING}" >&2
+    fi
+    workspace_json "$1" > "${state}/metadata.json"
+    jq "${FAKE_GRAPH_MUTATION:-.}" "${state}/metadata.json"
+}
+
 if [ "${FAKE_FAULT_OPERATION:-}" = "${operation}" ]; then
     case "${FAKE_FAULT_MODE:-}" in
         ordinary)
@@ -215,33 +247,10 @@ case "${operation}" in
         ;;
     metadata)
         require --manifest-path "${manifest}"
-        if [ "${no_deps}" -eq 1 ]; then
-            if [ -f "$(dirname "${manifest}")/release-plz.toml" ]; then
-                log "metadata staged"
-                workspace_json "${manifest}"
-            else
-                extracted=$(rg -N -o -r '${1}' '^name = "([^"]+)"$' "${manifest}")
-                log "metadata extracted ${extracted}"
-                package_json "${manifest}" > "${state}/metadata.json"
-                jq -s '{packages: .}' "${state}/metadata.json"
-            fi
-        else
-            # The one reading the graph refusals judge. A row that wants a
-            # refusal supplies the jq filter that breaks the graph, or the
-            # warning Cargo prints when a patch redirects nothing.
-            #
-            # The manifest is kept beside the record because the proof writes it
-            # into a staging root it then removes, and its member list and patch
-            # table are what a row reads to say the archives — rather than the
-            # registry — answered for every first-party requirement.
-            log "metadata archive"
-            cp -- "${manifest}" "${state}/archive-manifest.toml"
-            if [ -n "${FAKE_METADATA_WARNING:-}" ]; then
-                printf '%s\n' "${FAKE_METADATA_WARNING}" >&2
-            fi
-            workspace_json "${manifest}" > "${state}/metadata.json"
-            jq "${FAKE_GRAPH_MUTATION:-.}" "${state}/metadata.json"
-        fi
+        case "${no_deps}" in
+            1) metadata_without_deps "${manifest}" ;;
+            *) metadata_archive "${manifest}" ;;
+        esac
         ;;
     generate-lockfile)
         require --manifest-path "${manifest}"

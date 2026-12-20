@@ -36,10 +36,24 @@ script-ir = [
 # it selects only the Kotlin grammar in `pedant-syntax`, so a build without it
 # links no Kotlin grammar through this crate.
 kotlin-ir = ["dep:pedant-syntax", "pedant-syntax/ts-kotlin"]
+# Go facts: `ir::go`, read from the Go inventory of `pedant-syntax` and one walk
+# over the same tree. Default-off, and it selects only the Go grammar.
+go-ir = ["dep:pedant-syntax", "pedant-syntax/ts-go"]
+# Python facts: `ir::python`, one walk over a tree-sitter tree. Default-off, and
+# it selects only the Python grammar.
+python-ir = ["dep:pedant-syntax", "pedant-syntax/ts-python"]
+# Bash facts: `ir::bash`, one walk over a tree-sitter tree. Default-off, and it
+# selects only the Bash grammar.
+bash-ir = ["dep:pedant-syntax", "pedant-syntax/ts-bash"]
 # The judgment over the script facts: `style::script` and `lint::analyze_script`.
 script-checks = ["checks", "script-ir"]
 # The judgment over the Kotlin facts: `style::kotlin` and `lint::analyze_kotlin`.
 kotlin-checks = ["checks", "kotlin-ir"]
+# The judgment over the facts of each of these languages: `style::<language>`
+# and `lint::analyze_<language>`.
+go-checks = ["checks", "go-ir"]
+python-checks = ["checks", "python-ir"]
+bash-checks = ["checks", "bash-ir"]
 # Proof-only observation of the production project and snapshot loaders. No
 # default or non-dev edge selects it; ordinary builds compile no instrumentation.
 resolution-test-support = []

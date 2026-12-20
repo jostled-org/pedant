@@ -12,19 +12,28 @@ use super::common::emit_violation;
 /// What each branch finding says, in the words of one language.
 pub(in crate::style) struct BranchMessages {
     pub(in crate::style) nested_if: &'static str,
-    pub(in crate::style) if_in_match: &'static str,
-    pub(in crate::style) nested_match: &'static str,
-    pub(in crate::style) match_in_if: &'static str,
+    /// What the checks of a match construct say. `None` for a language whose
+    /// match arms take no condition: an `if` there has no other place.
+    pub(in crate::style) matches: Option<MatchMessages>,
     /// What to use instead of a long `else` chain.
     pub(in crate::style) else_chain_advice: &'static str,
     pub(in crate::style) forbidden_else: &'static str,
 }
 
+/// What the checks of a match construct say.
+pub(in crate::style) struct MatchMessages {
+    pub(in crate::style) if_in_match: &'static str,
+    pub(in crate::style) nested_match: &'static str,
+    pub(in crate::style) match_in_if: &'static str,
+}
+
 pub(in crate::style) const RUST_BRANCH_MESSAGES: BranchMessages = BranchMessages {
     nested_if: "if nested inside if, consider combining conditions",
-    if_in_match: "if inside match arm, consider match guard",
-    nested_match: "nested match expression, consider tuple matching",
-    match_in_if: "match inside if, consider restructuring",
+    matches: Some(MatchMessages {
+        if_in_match: "if inside match arm, consider match guard",
+        nested_match: "nested match expression, consider tuple matching",
+        match_in_if: "match inside if, consider restructuring",
+    }),
     else_chain_advice: "match",
     forbidden_else: "use match or early return instead of else",
 };
@@ -76,17 +85,17 @@ fn nested_branch(
         (ControlFlowKind::If, BranchContext::Match) => (
             config.check_if_in_match,
             ViolationType::IfInMatch,
-            messages.if_in_match,
+            messages.matches.as_ref()?.if_in_match,
         ),
         (ControlFlowKind::Match, BranchContext::Match) => (
             config.check_nested_match,
             ViolationType::NestedMatch,
-            messages.nested_match,
+            messages.matches.as_ref()?.nested_match,
         ),
         (ControlFlowKind::Match, BranchContext::If) => (
             config.check_match_in_if,
             ViolationType::MatchInIf,
-            messages.match_in_if,
+            messages.matches.as_ref()?.match_in_if,
         ),
         _ => return None,
     };

@@ -165,6 +165,86 @@ check_tree_closure "go core-kotlin-checks" \
     "${KOTLIN_ONLY[@]}" \
     no-prefix:ra_ap_
 
+# The six sibling grammars a Python-enabled build must leave behind.
+readonly PYTHON_ONLY=(
+    absent:tree-sitter-go
+    absent:tree-sitter-bash
+    absent:tree-sitter-javascript
+    absent:tree-sitter-typescript
+    absent:tree-sitter-svelte-ng
+    absent:tree-sitter-kotlin-codanna
+    no-feature:pedant-syntax/rust
+    no-feature:pedant-syntax/ts-go
+    no-feature:pedant-syntax/ts-bash
+    no-feature:pedant-syntax/ts-javascript
+    no-feature:pedant-syntax/ts-typescript
+    no-feature:pedant-syntax/ts-svelte
+    no-feature:pedant-syntax/ts-kotlin
+)
+
+# `python-ir` links the Python grammar and no other.
+check_tree_closure "go core-python-ir" \
+    -p pedant-core --no-default-features --features python-ir -e "${CLOSURE_EDGE_KINDS}" -- \
+    member:pedant-core member:pedant-types member:pedant-syntax \
+    require:pedant-core require:pedant-syntax require:tree-sitter-python \
+    feature:pedant-core/python-ir feature:pedant-syntax/ts-python \
+    no-feature:pedant-core/checks no-feature:pedant-core/python-checks \
+    no-feature:pedant-core/go-resolution no-feature:pedant-core/semantic \
+    "${PYTHON_ONLY[@]}" \
+    no-prefix:ra_ap_
+
+# `python-checks` adds the judgment over those facts, and no other language.
+check_tree_closure "go core-python-checks" \
+    -p pedant-core --no-default-features --features python-checks -e "${CLOSURE_EDGE_KINDS}" -- \
+    member:pedant-core member:pedant-types member:pedant-syntax \
+    require:pedant-core require:pedant-syntax require:tree-sitter-python \
+    feature:pedant-core/python-checks feature:pedant-core/python-ir \
+    feature:pedant-core/checks feature:pedant-syntax/ts-python \
+    no-feature:pedant-core/go-ir no-feature:pedant-core/bash-ir \
+    no-feature:pedant-core/go-resolution no-feature:pedant-core/semantic \
+    "${PYTHON_ONLY[@]}" \
+    no-prefix:ra_ap_
+
+# The six sibling grammars a Bash-enabled build must leave behind.
+readonly BASH_ONLY=(
+    absent:tree-sitter-go
+    absent:tree-sitter-python
+    absent:tree-sitter-javascript
+    absent:tree-sitter-typescript
+    absent:tree-sitter-svelte-ng
+    absent:tree-sitter-kotlin-codanna
+    no-feature:pedant-syntax/rust
+    no-feature:pedant-syntax/ts-go
+    no-feature:pedant-syntax/ts-python
+    no-feature:pedant-syntax/ts-javascript
+    no-feature:pedant-syntax/ts-typescript
+    no-feature:pedant-syntax/ts-svelte
+    no-feature:pedant-syntax/ts-kotlin
+)
+
+# `bash-ir` links the Bash grammar and no other.
+check_tree_closure "go core-bash-ir" \
+    -p pedant-core --no-default-features --features bash-ir -e "${CLOSURE_EDGE_KINDS}" -- \
+    member:pedant-core member:pedant-types member:pedant-syntax \
+    require:pedant-core require:pedant-syntax require:tree-sitter-bash \
+    feature:pedant-core/bash-ir feature:pedant-syntax/ts-bash \
+    no-feature:pedant-core/checks no-feature:pedant-core/bash-checks \
+    no-feature:pedant-core/go-resolution no-feature:pedant-core/semantic \
+    "${BASH_ONLY[@]}" \
+    no-prefix:ra_ap_
+
+# `bash-checks` adds the judgment over those facts, and no other language.
+check_tree_closure "go core-bash-checks" \
+    -p pedant-core --no-default-features --features bash-checks -e "${CLOSURE_EDGE_KINDS}" -- \
+    member:pedant-core member:pedant-types member:pedant-syntax \
+    require:pedant-core require:pedant-syntax require:tree-sitter-bash \
+    feature:pedant-core/bash-checks feature:pedant-core/bash-ir \
+    feature:pedant-core/checks feature:pedant-syntax/ts-bash \
+    no-feature:pedant-core/go-ir no-feature:pedant-core/python-ir \
+    no-feature:pedant-core/go-resolution no-feature:pedant-core/semantic \
+    "${BASH_ONLY[@]}" \
+    no-prefix:ra_ap_
+
 # ---------------------------------------------------------------------------
 # Go-only: the Go grammar and nothing beside it.
 # ---------------------------------------------------------------------------
@@ -203,6 +283,30 @@ check_tree_closure "go core-go-only" \
     feature:pedant-core/go-resolution feature:pedant-syntax/ts-go \
     no-feature:pedant-core/checks no-feature:pedant-core/semantic \
     absent:line-index \
+    "${OTHER_GRAMMARS[@]}" \
+    no-prefix:ra_ap_
+
+# `go-ir` reads Go facts from the same grammar, and links no other. It needs
+# neither the Go project model nor the generic recognizer.
+check_tree_closure "go core-go-ir" \
+    -p pedant-core --no-default-features --features go-ir -e "${CLOSURE_EDGE_KINDS}" -- \
+    member:pedant-core member:pedant-types member:pedant-syntax \
+    require:pedant-core require:pedant-syntax require:tree-sitter-go \
+    feature:pedant-core/go-ir feature:pedant-syntax/ts-go \
+    no-feature:pedant-core/checks no-feature:pedant-core/go-checks \
+    no-feature:pedant-core/go-resolution no-feature:pedant-core/semantic \
+    "${OTHER_GRAMMARS[@]}" \
+    no-prefix:ra_ap_
+
+# `go-checks` adds the judgment over those facts, and no other language.
+check_tree_closure "go core-go-checks" \
+    -p pedant-core --no-default-features --features go-checks -e "${CLOSURE_EDGE_KINDS}" -- \
+    member:pedant-core member:pedant-types member:pedant-syntax \
+    require:pedant-core require:pedant-syntax require:tree-sitter-go \
+    feature:pedant-core/go-checks feature:pedant-core/go-ir \
+    feature:pedant-core/checks feature:pedant-syntax/ts-go \
+    no-feature:pedant-core/python-ir no-feature:pedant-core/bash-ir \
+    no-feature:pedant-core/go-resolution no-feature:pedant-core/semantic \
     "${OTHER_GRAMMARS[@]}" \
     no-prefix:ra_ap_
 

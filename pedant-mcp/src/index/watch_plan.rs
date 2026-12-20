@@ -122,7 +122,7 @@ pub(super) fn plan_new_files<'a>(
     let layouts: Vec<&CrateLayout> = layouts.collect();
     let held: Vec<PathBuf> = files
         .iter()
-        .filter(|file| layouts.iter().any(|layout| layout.role(file).is_some()))
+        .filter(|file| layouts.iter().any(|layout| layout.is_candidate(file)))
         .cloned()
         .collect();
     WatchPlan {
@@ -169,7 +169,7 @@ fn plan_directory(layout: &CrateLayout, directory: &Path, plan: &mut WatchPlan) 
     }
     let indexed: Vec<PathBuf> = files
         .into_iter()
-        .filter(|file| layout.role(file).is_some())
+        .filter(|file| layout.is_candidate(file))
         .collect();
     let whole = whole_subtrees.len() == subdirectory_count;
     if !whole {

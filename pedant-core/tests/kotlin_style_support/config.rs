@@ -185,7 +185,7 @@ pub(crate) fn kotlin_checks_are_off_until_config_turns_each_on() {
     }
     let listed: Vec<_> = pedant_core::ALL_CHECKS
         .iter()
-        .filter(|info| info.category == "kotlin")
+        .filter(|info| ["exceptions", "kotlin"].contains(&info.category))
         .map(|info| info.code)
         .collect();
     let covered: Vec<_> = KOTLIN_CHECKS.iter().map(|(code, _)| *code).collect();

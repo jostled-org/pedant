@@ -7,7 +7,7 @@ use crate::check_config::CheckConfig;
 use crate::ir::kotlin::{
     CatchClause, CaughtType, KotlinSite, KotlinSiteKind, is_gradle_test_source, is_kotlin_script,
 };
-use crate::style::common::emit_violation;
+use crate::style::common;
 use crate::violation::{Violation, ViolationType};
 
 /// What the file's path says about its code.
@@ -39,12 +39,7 @@ pub(super) fn check_sites(
     violations: &mut Vec<Violation>,
 ) {
     let place = Place::of(fp);
-    for site in sites {
-        if let Some((violation_type, advice)) = judgment(site.kind, place, config) {
-            let message = format!("`{}` {advice}", site.detail);
-            emit_violation(violations, fp, site.span, violation_type, message);
-        }
-    }
+    common::check_sites(sites, fp, violations, |kind| judgment(kind, place, config));
 }
 
 /// The check that reports a site, and what it says after the site's spelling.

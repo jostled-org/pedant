@@ -100,8 +100,12 @@ impl<'tree> Place<'tree> {
 }
 
 /// The control-flow fact `node` states at `place`, if it is a construct that
-/// nests.
-pub(super) fn control_flow(node: Node<'_>, place: Place<'_>) -> Option<ScriptControlFlow> {
+/// nests. `containing_fn` is the function around it.
+pub(super) fn control_flow(
+    node: Node<'_>,
+    place: Place<'_>,
+    containing_fn: Option<usize>,
+) -> Option<ScriptControlFlow> {
     let kind = control_kind(node)?;
     let is_if = kind == ScriptControlKind::If;
     Some(ScriptControlFlow {
@@ -111,6 +115,7 @@ pub(super) fn control_flow(node: Node<'_>, place: Place<'_>) -> Option<ScriptCon
         parent_branch: place.branch,
         chain_len: (is_if && !place.link).then(|| chain_len(node)).flatten(),
         else_span: is_if.then(|| else_clause(node)).flatten().map(span_of),
+        containing_fn,
     })
 }
 

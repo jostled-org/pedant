@@ -230,6 +230,11 @@ mod go_fact_source;
 #[path = "enclosing_unit_support/go_facts.rs"]
 mod go_facts;
 
+/// The enclosing units the bounded Go fact inventory anchors.
+#[cfg(feature = "ts-go")]
+#[path = "enclosing_unit_support/go_fact_anchors.rs"]
+mod go_fact_anchors;
+
 /// What a short Go source states at the edge of one fact.
 #[cfg(feature = "ts-go")]
 #[path = "enclosing_unit_support/go_fact_edges.rs"]

@@ -1,6 +1,11 @@
 //! The facts one Kotlin walk states.
 
-use crate::ir::{ControlFlowFact, IrSpan};
+use crate::ir::contents::CallableFacts;
+use crate::ir::extent::signatures;
+use crate::ir::fingerprint::Signature;
+use crate::ir::{
+    Callable, CallableContents, ControlFlowFact, ControlFlowKind, FnFingerprint, MethodOwner, Site,
+};
 
 /// Everything the Kotlin checks read about one source.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -14,6 +19,8 @@ pub struct KotlinFacts {
     /// Each function, secondary constructor, and accessor with a body, in
     /// source order.
     pub callables: Box<[KotlinCallable]>,
+    /// What each callable holds, for its fingerprint.
+    pub contents: CallableContents,
     /// Each named class, object, and interface, at any depth, in source order.
     pub types: Box<[KotlinType]>,
     /// The file's top-level types, and how they connect.
@@ -22,34 +29,43 @@ pub struct KotlinFacts {
     pub sites: Box<[KotlinSite]>,
 }
 
-/// A function, secondary constructor, or accessor.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct KotlinCallable {
-    /// Its declared name; `constructor`, `get`, or `set` for one that has only
-    /// its keyword; `<anonymous>` for an anonymous function.
-    pub name: Box<str>,
-    /// Where it starts, its modifiers included.
-    pub span: IrSpan,
-    /// Its value parameters. A receiver and a context parameter are none.
-    pub param_count: usize,
-    /// Lines from the first line of its body to the last; 0 with no body. An
-    /// expression body is its expression.
-    pub body_line_count: usize,
+impl KotlinFacts {
+    /// The structural fingerprint of each callable.
+    pub fn fingerprints(&self) -> Box<[FnFingerprint]> {
+        crate::ir::fingerprint::fingerprints(self)
+    }
 }
 
-/// A class, object, or interface and its own methods.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct KotlinType {
-    /// Its declared name, or `Companion` for a companion object without one.
-    pub name: Box<str>,
-    /// Where it starts, its modifiers included.
-    pub span: IrSpan,
-    /// The functions in its own body that are not `override`.
-    pub method_count: usize,
-    /// Those of its methods whose body is one call on one of its own
-    /// properties: `fun f() = delegate.f()`.
-    pub forwarder_count: usize,
+impl CallableFacts for KotlinFacts {
+    const FAMILY: &'static [u8] = b"kotlin";
+
+    fn signatures(&self) -> Box<[Signature<'_>]> {
+        signatures(&self.callables)
+    }
+
+    fn constructs(&self) -> impl Iterator<Item = (Option<usize>, ControlFlowKind)> {
+        self.control_flow
+            .iter()
+            .map(|flow| (flow.containing_fn, flow.kind))
+    }
+
+    fn contents(&self) -> &CallableContents {
+        &self.contents
+    }
 }
+
+/// A function, secondary constructor, or accessor. Its name is `constructor`,
+/// `get`, or `set` for one that has only its keyword, and `<anonymous>` for an
+/// anonymous function. Its span starts at its modifiers. A receiver and a
+/// context parameter are no parameters, and an expression body is its
+/// expression.
+pub type KotlinCallable = Callable;
+
+/// A class, object, or interface, and the functions in its own body that are
+/// not `override`. Its name is `Companion` for a companion object without one,
+/// and a forwarder is one whose body is one call on one of its own properties:
+/// `fun f() = delegate.f()`.
+pub type KotlinType = MethodOwner;
 
 /// A file's own top-level types and type aliases, and the pairs of them that
 /// one declaration names together.
@@ -63,15 +79,7 @@ pub struct KotlinTypeGraph {
 }
 
 /// One place a Kotlin check judges.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct KotlinSite {
-    /// What stands there.
-    pub kind: KotlinSiteKind,
-    /// Where it starts.
-    pub span: IrSpan,
-    /// The spelling it names: an operator, a type, a call, or a declaration.
-    pub detail: Box<str>,
-}
+pub type KotlinSite = Site<KotlinSiteKind>;
 
 /// What stands at a [`KotlinSite`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

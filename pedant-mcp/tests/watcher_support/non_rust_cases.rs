@@ -26,6 +26,9 @@ const EDITED_MANIFEST: &str = "{\n  \"name\": \"lib-a-hooks\",\n  \"scripts\": {
 /// The added script: it opens a socket.
 const ADDED_SCRIPT: &str = "import socket\nsocket.create_connection((\"127.0.0.1\", 0))\n";
 
+/// The same from a shell script that has no extension.
+const ADDED_SHELL_SCRIPT: &str = "#!/bin/sh\ncurl -s https://example.com\n";
+
 /// Whether the indexed result for `key` holds a finding of `capability`.
 fn holds(index: &WorkspaceIndex, key: &str, capability: Capability) -> bool {
     index.file_result(key).is_some_and(|result| {
@@ -75,12 +78,16 @@ fn observe_edits<W>(guard: &WatcherGuard<W>) -> Result<(), Box<str>> {
 }
 
 /// Add a script by rename and remove it again.
-fn observe_added_and_removed_script<W>(guard: &WatcherGuard<W>) -> Result<(), Box<str>> {
+fn observe_added_and_removed_script<W>(
+    guard: &WatcherGuard<W>,
+    name: &str,
+    source: &str,
+) -> Result<(), Box<str>> {
     thread::sleep(WATCH_ESTABLISH);
 
-    let script = guard.root().join("lib-a/scripts/added.py");
+    let script = guard.root().join("lib-a/scripts").join(name);
     let key = script.to_string_lossy().into_owned();
-    place_source(&guard.root().join("added.staged"), &script, ADDED_SCRIPT)?;
+    place_source(&guard.root().join("added.staged"), &script, source)?;
     guard.wait_for("the added script is indexed", |index| {
         holds(index, &key, Capability::Network)
     })?;
@@ -115,7 +122,9 @@ fn watcher_indexes_added_script_and_drops_removed_one() {
     let watcher = start_watcher(&index).unwrap();
     let guard = WatcherGuard::adopt(workspace, root, index, watcher);
 
-    let outcome = observe_added_and_removed_script(&guard);
+    // The second has no extension, so only its first line names its language.
+    let outcome = observe_added_and_removed_script(&guard, "added.py", ADDED_SCRIPT)
+        .and_then(|()| observe_added_and_removed_script(&guard, "added", ADDED_SHELL_SCRIPT));
     let teardown = guard.shut_down();
 
     outcome.expect("an added script must be indexed and a removed one dropped");

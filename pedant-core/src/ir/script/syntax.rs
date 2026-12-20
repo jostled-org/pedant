@@ -2,6 +2,7 @@
 
 use pedant_syntax::tree_sitter::{Node, node_text};
 
+use crate::ir::contents::Part;
 use crate::ir::tree::unparenthesized;
 
 /// The node kinds that begin a function body: a callback, a method, or a
@@ -38,6 +39,22 @@ pub(super) fn member_parts<'s>(
     let object = node.child_by_field_name("object")?;
     let property = node.child_by_field_name("property")?;
     Some((plain_name(object, source), node_text(property, source)))
+}
+
+/// What `node` adds to the function around it. A call is named by its last
+/// name alone, as its receiver may hold a whole chain.
+pub(super) fn part<'s>(node: Node<'_>, source: &'s [u8]) -> Option<Part<'s>> {
+    let called = |field| {
+        let callee = node.child_by_field_name(field)?;
+        plain_name(callee, source).or_else(|| member_parts(callee, source).map(|(_, name)| name))
+    };
+    match node.kind() {
+        "call_expression" => called("function").map(Part::Call),
+        "new_expression" => called("constructor").map(Part::Call),
+        "variable_declarator" => Some(Part::Binding),
+        "type_identifier" | "predefined_type" => Some(Part::TypeName(node_text(node, source))),
+        _ => None,
+    }
 }
 
 /// The text of `node` when it is one name, or `this`.

@@ -1,11 +1,4 @@
-//! Bash capability detection via source-text scanning.
-//!
-//! Scoped to install/build scripts and explicitly analyzed shell entrypoints.
-//! `cat` and `$()` are excluded per spec — too noisy for broad shell scanning.
-//!
-//! When the `ts-bash` feature is enabled, command detection uses tree-sitter
-//! for structured AST extraction. This identifies command nodes directly rather
-//! than relying on word-boundary heuristics. Falls back to regex when disabled.
+//! Which tier reads a Bash source, and the commands each one finds.
 
 use std::sync::Arc;
 
@@ -18,105 +11,23 @@ use std::sync::Arc;
 #[cfg(feature = "ts-bash")]
 use pedant_syntax::{
     SyntaxLanguage,
-    tree_sitter::{self, ParsedSyntax, node_text, parse_bound, walk_descendants},
+    tree_sitter::{self, ParsedSyntax, node_text, parse_bound},
 };
 use pedant_types::{
     Capability, CapabilityAnalysis, CapabilityFinding, FindingOrigin, Language, SourceLocation,
 };
 
+use super::patterns::COMMAND_PATTERNS;
+#[cfg(feature = "ts-bash")]
+use super::runtime_code::{CLOCK_VARIABLES, command_string, runtime_code};
+use super::runtime_code::{detect_clock_variables, detect_line};
 use crate::attribution;
+#[cfg(feature = "ts-bash")]
+use crate::held::walk_held;
 use crate::string_analysis::{
     EndpointLiterals, QuotedDialect, detect_string_literal_findings, is_shell_command_boundary,
     scan_string_literals,
 };
-
-/// Network commands: the command name at a word boundary mapped to capability.
-///
-/// Also read by `manifest.rs`, which scans recipe bodies with this group alone.
-pub(crate) const NETWORK_COMMAND_PATTERNS: &[(&str, Capability)] = &[
-    ("curl", Capability::Network),
-    ("wget", Capability::Network),
-    ("nc", Capability::Network),
-    ("ncat", Capability::Network),
-    ("ssh", Capability::Network),
-    ("scp", Capability::Network),
-    ("rsync", Capability::Network),
-];
-
-const FILE_WRITE_COMMAND_PATTERNS: &[(&str, Capability)] = &[
-    ("cp", Capability::FileWrite),
-    ("mv", Capability::FileWrite),
-    ("rm", Capability::FileWrite),
-    ("mkdir", Capability::FileWrite),
-    ("touch", Capability::FileWrite),
-    ("tee", Capability::FileWrite),
-    ("dd", Capability::FileWrite),
-];
-
-/// Process-execution commands, also read by `manifest.rs`.
-pub(crate) const PROCESS_EXEC_COMMAND_PATTERNS: &[(&str, Capability)] = &[
-    ("exec", Capability::ProcessExec),
-    ("eval", Capability::ProcessExec),
-    ("bash -c", Capability::ProcessExec),
-    ("sh -c", Capability::ProcessExec),
-];
-
-const ENV_COMMAND_PATTERNS: &[(&str, Capability)] = &[
-    ("env", Capability::EnvAccess),
-    ("printenv", Capability::EnvAccess),
-    ("export", Capability::EnvAccess),
-];
-
-const CRYPTO_COMMAND_PATTERNS: &[(&str, Capability)] = &[
-    ("openssl", Capability::Crypto),
-    ("gpg", Capability::Crypto),
-    ("ssh-keygen", Capability::Crypto),
-];
-
-/// The whole Bash command vocabulary, one group per capability.
-///
-/// Two of the groups are `pub(crate)` because `manifest.rs` scans with them
-/// alone. Restating their rows in a flat table made a new network command a
-/// three-place edit with nothing checking that all three landed, so the groups
-/// are the single source and the flat table below is derived from them.
-const COMMAND_PATTERN_GROUPS: &[&[(&str, Capability)]] = &[
-    NETWORK_COMMAND_PATTERNS,
-    FILE_WRITE_COMMAND_PATTERNS,
-    PROCESS_EXEC_COMMAND_PATTERNS,
-    ENV_COMMAND_PATTERNS,
-    CRYPTO_COMMAND_PATTERNS,
-];
-
-const COMMAND_PATTERN_COUNT: usize = NETWORK_COMMAND_PATTERNS.len()
-    + FILE_WRITE_COMMAND_PATTERNS.len()
-    + PROCESS_EXEC_COMMAND_PATTERNS.len()
-    + ENV_COMMAND_PATTERNS.len()
-    + CRYPTO_COMMAND_PATTERNS.len();
-
-/// Flatten the groups into one table at compile time, in group order.
-const fn flatten_command_groups() -> [(&'static str, Capability); COMMAND_PATTERN_COUNT] {
-    let mut table = [("", Capability::Network); COMMAND_PATTERN_COUNT];
-    let mut written = 0;
-    let mut group = 0;
-    while group < COMMAND_PATTERN_GROUPS.len() {
-        let rows = COMMAND_PATTERN_GROUPS[group];
-        let mut row = 0;
-        while row < rows.len() {
-            table[written] = rows[row];
-            written += 1;
-            row += 1;
-        }
-        group += 1;
-    }
-    table
-}
-
-/// Every command pattern, flattened. Both scanners read this one table.
-///
-/// A `static` rather than a `const`: both readers take it by reference, and a
-/// by-value `const` would leave that to rvalue static promotion instead of
-/// naming the one allocation outright.
-static COMMAND_PATTERNS: [(&str, Capability); COMMAND_PATTERN_COUNT] = flatten_command_groups();
 
 /// Analyze Bash source for capabilities, and attribute them to callables.
 ///
@@ -169,6 +80,8 @@ fn analyze_regex(path: &Arc<str>, source: &str, findings: &mut Vec<CapabilityFin
         }
 
         detect_commands(path, trimmed, line_num, findings);
+        detect_line(path, trimmed, line_num, findings);
+        detect_clock_variables(path, trimmed, line_num, findings);
     }
 }
 
@@ -238,10 +151,12 @@ fn ts_analyze<'source>(
 
 /// Walk the AST extracting command capabilities.
 ///
-/// Handles three patterns:
+/// Handles five patterns:
 /// 1. Simple commands: `curl`, `wget`, `openssl`, etc.
 /// 2. Shell-exec patterns: `bash -c` / `sh -c`
-/// 3. Export declarations: `export NAME=...`
+/// 3. Shells that run code built at runtime: `curl … | bash`
+/// 4. Export declarations: `export NAME=...`
+/// 5. Clock variables: `$EPOCHSECONDS`
 #[cfg(feature = "ts-bash")]
 fn ts_extract_commands(
     root: tree_sitter::Node<'_>,
@@ -249,9 +164,13 @@ fn ts_extract_commands(
     path: &Arc<str>,
     findings: &mut Vec<CapabilityFinding>,
 ) {
-    walk_descendants(root, |node| match node.kind() {
-        "command" => ts_handle_command(node, source, path, findings),
+    walk_held(root, |node, holders| match node.kind() {
+        "command" => {
+            ts_handle_command(node, source, path, findings);
+            ts_handle_runtime_code(node, holders, source, path, findings);
+        }
         "declaration_command" => ts_handle_declaration(node, source, path, findings),
+        "variable_name" => ts_handle_variable(node, holders, source, path, findings),
         _ => {}
     });
 }
@@ -270,40 +189,119 @@ fn ts_handle_command(
     };
     let cmd = node_text(name_node, source);
 
-    // Check for `bash -c` / `sh -c` pattern.
-    match (cmd, has_dash_c_arg(node, source)) {
-        ("bash" | "sh", true) => {
-            emit_ts_finding(path, node, "bash -c", Capability::ProcessExec, findings);
-            return;
-        }
-        ("bash" | "sh", false) => return,
-        _ => {}
+    // A shell given a `-c` string, also through a wrapper or a path.
+    let mut cursor = node.walk();
+    let words: Box<[&str]> = node
+        .named_children(&mut cursor)
+        .map(|part| node_text(part, source))
+        .collect();
+    if let Some((evidence, _)) = command_string(&words) {
+        emit_ts_finding(path, node, evidence, Capability::ProcessExec, findings);
+        return;
+    }
+    if matches!(cmd, "bash" | "sh" | "zsh") {
+        return;
     }
 
     // Look the command name up in the shared table. A `command` node's name is
-    // one word, so the equality alone excludes every multi-word row — `bash -c`
-    // and `sh -c` match structurally above — and that is what lets one table
-    // serve both scanners instead of a second copy drifting from the first.
+    // one word, and the table holds single names only — a `-c` string is
+    // decided above by the command's words — so one table serves both
+    // scanners instead of a second copy drifting from the first.
     // `("export", EnvAccess)` is reachable here for the same reason it is in the
     // table at all, but `export` parses as `declaration_command` rather than
     // `command`, so `ts_handle_declaration` stays its only emitter.
-    let matched = COMMAND_PATTERNS.iter().find(|(pattern, _)| cmd == *pattern);
-    if let Some(&(pattern, capability)) = matched {
+    // `eval` has two rows, because it runs code and builds it.
+    for &(pattern, capability) in COMMAND_PATTERNS.iter().filter(|(name, _)| cmd == *name) {
         emit_ts_finding(path, node, pattern, capability, findings);
     }
 }
 
-/// Check whether a command node has a `-c` argument among its children.
+/// Handle a command that builds the code it runs. Its words decide, and
+/// whether a pipe feeds it.
 #[cfg(feature = "ts-bash")]
-fn has_dash_c_arg(command: tree_sitter::Node<'_>, source: &[u8]) -> bool {
+fn ts_handle_runtime_code(
+    command: tree_sitter::Node<'_>,
+    holders: &[tree_sitter::Node<'_>],
+    source: &[u8],
+    path: &Arc<str>,
+    findings: &mut Vec<CapabilityFinding>,
+) {
     let mut cursor = command.walk();
-    for child in command.children(&mut cursor) {
-        match child.kind() {
-            "word" | "string" | "raw_string" if node_text(child, source) == "-c" => return true,
-            _ => {}
+    let parts: Box<[tree_sitter::Node<'_>]> = command.named_children(&mut cursor).collect();
+    let words: Box<[&str]> = parts.iter().map(|&part| node_text(part, source)).collect();
+    let Some(code) = runtime_code(&words, is_piped(command, holders)) else {
+        return;
+    };
+    let Some(&shell) = parts.get(code.word) else {
+        return;
+    };
+    emit_ts_finding(
+        path,
+        shell,
+        code.evidence,
+        Capability::DynamicCode,
+        findings,
+    );
+    if code.starts_process() {
+        emit_ts_finding(
+            path,
+            shell,
+            code.evidence,
+            Capability::ProcessExec,
+            findings,
+        );
+    }
+}
+
+/// Whether a pipe feeds `command`: it is in a pipeline, and not first.
+#[cfg(feature = "ts-bash")]
+fn is_piped(command: tree_sitter::Node<'_>, holders: &[tree_sitter::Node<'_>]) -> bool {
+    let mut stage = command;
+    for &holder in holders.iter().rev() {
+        match holder.kind() {
+            "redirected_statement" => stage = holder,
+            "pipeline" => return holder.named_child(0) != Some(stage),
+            _ => return false,
         }
     }
     false
+}
+
+/// Handle the name a parameter expansion reads.
+#[cfg(feature = "ts-bash")]
+fn ts_handle_variable(
+    name: tree_sitter::Node<'_>,
+    holders: &[tree_sitter::Node<'_>],
+    source: &[u8],
+    path: &Arc<str>,
+    findings: &mut Vec<CapabilityFinding>,
+) {
+    let expansion = holders
+        .last()
+        .filter(|holder| matches!(holder.kind(), "simple_expansion" | "expansion"))
+        .copied()
+        .or_else(|| {
+            holders
+                .iter()
+                .any(|&holder| is_arithmetic(holder))
+                .then_some(name)
+        });
+    let text = node_text(name, source);
+    let clock = CLOCK_VARIABLES.iter().find(|clock| **clock == text);
+    if let (Some(read), Some(clock)) = (expansion, clock) {
+        emit_ts_finding(path, read, clock, Capability::SystemTime, findings);
+    }
+}
+
+/// Whether `node` is arithmetic, where a bare name reads its variable:
+/// `$(( ))`, `$[ ]`, or a `(( ))` command.
+#[cfg(feature = "ts-bash")]
+fn is_arithmetic(node: tree_sitter::Node<'_>) -> bool {
+    match node.kind() {
+        "arithmetic_expansion" => true,
+        "compound_statement" => node.child(0).is_some_and(|open| open.kind() == "(("),
+        _ => false,
+    }
 }
 
 /// Handle a `declaration_command` node (e.g., `export NAME=value`).

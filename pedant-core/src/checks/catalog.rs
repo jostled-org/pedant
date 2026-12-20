@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use super::define::define_checks;
-use super::rationale::{kotlin, rust, script, shared, svelte};
+use super::rationale::{bash, exceptions, go, kotlin, python, rust, script, shared, svelte};
 
 /// Structured detail carried by an `item-visibility-policy` finding, surfaced
 /// as `subject`/`expected`/`observed` in JSON output.
@@ -326,21 +326,21 @@ define_checks! {
     },
     SwallowedException => {
         code: "swallowed-exception",
-        description: "Kotlin `catch` with no statement",
-        category: "kotlin",
-        rationale: kotlin::SWALLOWED_EXCEPTION,
+        description: "`catch` or `except` that drops what it caught",
+        category: "exceptions",
+        rationale: exceptions::SWALLOWED_EXCEPTION,
     },
     DroppedExceptionCause => {
         code: "dropped-exception-cause",
-        description: "Exception thrown in a Kotlin `catch` without the caught one",
-        category: "kotlin",
-        rationale: kotlin::DROPPED_EXCEPTION_CAUSE,
+        description: "Exception raised in a handler without the caught one as its cause",
+        category: "exceptions",
+        rationale: exceptions::DROPPED_EXCEPTION_CAUSE,
     },
     GenericCatch => {
         code: "generic-catch",
-        description: "Kotlin `catch` of every exception that never rethrows",
-        category: "kotlin",
-        rationale: kotlin::GENERIC_CATCH,
+        description: "Handler of every exception that never rethrows",
+        category: "exceptions",
+        rationale: exceptions::GENERIC_CATCH,
     },
     SwallowedCancellation => {
         code: "swallowed-cancellation",
@@ -401,5 +401,53 @@ define_checks! {
         description: "File that only holds extensions of one type",
         category: "kotlin",
         rationale: kotlin::EXTENSION_DUMP_FILE,
+    },
+    DiscardedError => {
+        code: "discarded-error",
+        description: "Go error value that nothing reads",
+        category: "go",
+        rationale: go::DISCARDED_ERROR,
+    },
+    UnstoppableGoroutine => {
+        code: "unstoppable-goroutine",
+        description: "Goroutine whose loop has no way out",
+        category: "go",
+        rationale: go::UNSTOPPABLE_GOROUTINE,
+    },
+    LibraryPanic => {
+        code: "library-panic",
+        description: "`panic` outside `package main`",
+        category: "go",
+        rationale: go::LIBRARY_PANIC,
+    },
+    StoredContext => {
+        code: "stored-context",
+        description: "Struct field that holds a `context.Context`",
+        category: "go",
+        rationale: go::STORED_CONTEXT,
+    },
+    BlockingInAsync => {
+        code: "blocking-in-async",
+        description: "Blocking call in an `async def`",
+        category: "python",
+        rationale: python::BLOCKING_IN_ASYNC,
+    },
+    MutableModuleState => {
+        code: "mutable-module-state",
+        description: "Module-level value that a function changes",
+        category: "python",
+        rationale: python::MUTABLE_MODULE_STATE,
+    },
+    HiddenFailure => {
+        code: "hidden-failure",
+        description: "`|| true` after a command",
+        category: "bash",
+        rationale: bash::HIDDEN_FAILURE,
+    },
+    UncheckedCd => {
+        code: "unchecked-cd",
+        description: "`cd` whose failure nothing tests",
+        category: "bash",
+        rationale: bash::UNCHECKED_CD,
     },
 }

@@ -5,6 +5,7 @@
 
 use pedant_syntax::tree_sitter::{Node, node_text};
 
+use crate::ir::contents::Part;
 use crate::ir::tree::{children, code_children};
 
 /// The first direct child of `node` of `kind`, named or not.
@@ -74,6 +75,16 @@ pub(super) fn call_name<'s>(call: Node<'_>, source: &'s [u8]) -> Option<&'s str>
     match callee.kind() {
         "simple_identifier" => Some(node_text(callee, source)),
         _ => member_parts(callee, source).map(|(_, member)| member),
+    }
+}
+
+/// What `node` adds to the callable around it.
+pub(super) fn part<'s>(node: Node<'_>, source: &'s [u8]) -> Option<Part<'s>> {
+    match node.kind() {
+        "call_expression" => call_name(node, source).map(Part::Call),
+        "variable_declaration" => Some(Part::Binding),
+        "type_identifier" => Some(Part::TypeName(node_text(node, source))),
+        _ => None,
     }
 }
 

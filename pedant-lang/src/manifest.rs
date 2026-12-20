@@ -7,6 +7,7 @@
 //! - `*.go`: `//go:generate` directives
 //! - `Makefile` / `justfile`: build-time commands
 
+use std::borrow::Cow;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -15,7 +16,8 @@ use pedant_types::{
 };
 
 use crate::bash::{
-    NETWORK_COMMAND_PATTERNS, PROCESS_EXEC_COMMAND_PATTERNS, detect_commands_with_patterns,
+    DYNAMIC_CODE_COMMAND_PATTERNS, NETWORK_COMMAND_PATTERNS, PROCESS_EXEC_COMMAND_PATTERNS,
+    detect_commands_with_patterns, detect_recipe_runtime_code,
 };
 
 /// Hook script names in `package.json` that execute during install.
@@ -42,11 +44,9 @@ pub(crate) fn analyze(path: &Path, source: &str) -> Box<[CapabilityFinding]> {
         "setup.py" => analyze_setup_py(&file, source),
         "pyproject.toml" => analyze_pyproject_toml(&file, source),
         "Makefile" | "makefile" | "GNUmakefile" => {
-            analyze_hook_entrypoint(&file, source, ExecutionContext::BuildHook)
+            analyze_hook_entrypoint(&file, source, Recipes::Make)
         }
-        "justfile" | "Justfile" => {
-            analyze_hook_entrypoint(&file, source, ExecutionContext::BuildHook)
-        }
+        "justfile" | "Justfile" => analyze_hook_entrypoint(&file, source, Recipes::Just),
         _ if path.extension().and_then(|e| e.to_str()) == Some("go") => {
             analyze_go_generate(&file, source)
         }
@@ -103,12 +103,21 @@ fn analyze_package_json(file: &Arc<str>, source: &str) -> Box<[CapabilityFinding
     findings.into_boxed_slice()
 }
 
+/// The `setup()` argument that names custom build commands. Only a package
+/// build takes it, so a `setup.py` that states it is a build script.
+const SETUP_HOOK: &str = "cmdclass";
+
+/// Whether a line of a `setup.py` names custom build commands.
+pub(crate) fn names_setup_hook(line: &str) -> bool {
+    line.contains(SETUP_HOOK)
+}
+
 /// Detect build hooks in `setup.py` (cmdclass, custom commands).
 fn analyze_setup_py(file: &Arc<str>, source: &str) -> Box<[CapabilityFinding]> {
     let mut findings = Vec::new();
 
     for (line_num, line) in source.lines().enumerate() {
-        if line.contains("cmdclass") {
+        if names_setup_hook(line) {
             findings.push(CapabilityFinding {
                 capability: Capability::ProcessExec,
                 location: SourceLocation {
@@ -116,7 +125,7 @@ fn analyze_setup_py(file: &Arc<str>, source: &str) -> Box<[CapabilityFinding]> {
                     line: line_num + 1,
                     column: 1,
                 },
-                evidence: Arc::from("cmdclass"),
+                evidence: Arc::from(SETUP_HOOK),
                 origin: Some(FindingOrigin::ManifestHook),
                 language: Some(Language::Python),
                 execution_context: Some(ExecutionContext::BuildHook),
@@ -186,14 +195,55 @@ fn analyze_go_generate(file: &Arc<str>, source: &str) -> Box<[CapabilityFinding]
     findings.into_boxed_slice()
 }
 
+/// What `make` and `just` read before a recipe's command: quiet, ignore
+/// errors, and run even under `-n`.
+const RECIPE_PREFIXES: [char; 3] = ['@', '-', '+'];
+
+/// The tool that runs a file's recipes, which decides what a recipe's text
+/// means before its shell reads it.
+#[derive(Clone, Copy)]
+enum Recipes {
+    /// `make` expands `$(…)` and `${…}` itself, so `$(eval …)` is make's own
+    /// function and runs no shell.
+    Make,
+    /// `just` hands `$(…)` to the shell as a command substitution.
+    Just,
+}
+
+impl Recipes {
+    /// The recipe line as its shell reads it, at the same columns: the tool's
+    /// own `@`, `-`, and `+` before the command are blanked, and so is make's
+    /// own `eval`, so that no shell pattern matches it. A command inside that
+    /// `eval` still reports.
+    fn shell_text(self, line: &str) -> Cow<'_, str> {
+        let command = line.trim_start_matches(RECIPE_PREFIXES);
+        let prefix = line.len() - command.len();
+        let make_eval = matches!(self, Self::Make)
+            && (command.contains("$(eval") || command.contains("${eval"));
+        match (prefix, make_eval) {
+            (0, false) => Cow::Borrowed(line),
+            (_, false) => Cow::Owned(format!("{}{command}", " ".repeat(prefix))),
+            (_, true) => Cow::Owned(format!(
+                "{}{}",
+                " ".repeat(prefix),
+                command
+                    .replace("$(eval", "$(    ")
+                    .replace("${eval", "${    ")
+            )),
+        }
+    }
+}
+
 /// Analyze a Makefile or justfile as a hook entrypoint.
 ///
 /// Scans recipe lines (indented with tab or spaces) for known command patterns.
+/// Every recipe runs when the project builds.
 fn analyze_hook_entrypoint(
     file: &Arc<str>,
     source: &str,
-    context: ExecutionContext,
+    recipes: Recipes,
 ) -> Box<[CapabilityFinding]> {
+    let context = ExecutionContext::BuildHook;
     let mut findings = Vec::new();
 
     for (line_num, line) in source.lines().enumerate() {
@@ -205,7 +255,8 @@ fn analyze_hook_entrypoint(
             continue;
         }
 
-        let trimmed = line.trim();
+        let shell = recipes.shell_text(line.trim());
+        let trimmed = shell.as_ref();
         if trimmed.is_empty() || trimmed.starts_with('#') {
             continue;
         }
@@ -228,6 +279,15 @@ fn analyze_hook_entrypoint(
             &mut findings,
         );
         detect_manifest_process_exec_commands(file, trimmed, line_num, context, &mut findings);
+        detect_commands_with_patterns(
+            file,
+            trimmed,
+            line_num,
+            DYNAMIC_CODE_COMMAND_PATTERNS,
+            Some(context),
+            &mut findings,
+        );
+        detect_recipe_runtime_code(file, trimmed, line_num, context, &mut findings);
 
         for finding in &mut findings[findings_before..] {
             finding.origin = Some(FindingOrigin::ManifestHook);

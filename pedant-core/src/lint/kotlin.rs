@@ -1,14 +1,13 @@
 //! The style entry for Kotlin. Capability detection for these files belongs to
 //! `pedant-lang`; this judges style alone.
 
-use std::path::Path;
 use std::sync::Arc;
-
-use pedant_types::Language;
 
 use crate::check_config::CheckConfig;
 use crate::ir::kotlin::{KotlinParseError, extract_kotlin};
 use crate::violation::Violation;
+
+use super::source::SourceAnalysis;
 
 /// Run the style checks over one Kotlin source.
 ///
@@ -19,18 +18,19 @@ pub fn analyze_kotlin(
     source: &str,
     config: &CheckConfig,
 ) -> Result<Box<[Violation]>, KotlinParseError> {
-    let facts = extract_kotlin(source)?;
-    let file_path: Arc<str> = Arc::from(file_path);
-    Ok(crate::style::check_kotlin(&file_path, facts, config).into_boxed_slice())
+    judge(file_path, source, config).map(|analysis| analysis.violations)
 }
 
-/// Judge the style of a file its path, or its shebang, names as Kotlin. `None`
-/// for any other file.
-pub(super) fn analyze_by_path(
+pub(super) fn judge(
     file_path: &str,
     source: &str,
     config: &CheckConfig,
-) -> Option<Result<Box<[Violation]>, KotlinParseError>> {
-    let language = pedant_syntax::detect_language(Path::new(file_path), source)?;
-    (language == Language::Kotlin).then(|| analyze_kotlin(file_path, source, config))
+) -> Result<SourceAnalysis, KotlinParseError> {
+    let facts = extract_kotlin(source)?;
+    let file_path: Arc<str> = Arc::from(file_path);
+    Ok(SourceAnalysis {
+        fn_fingerprints: facts.fingerprints(),
+        violations: crate::style::check_kotlin(&file_path, facts, config).into_boxed_slice(),
+        unread: Box::new([]),
+    })
 }

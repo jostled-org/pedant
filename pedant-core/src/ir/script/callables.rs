@@ -39,6 +39,7 @@ pub(super) fn function(
         name: name_of(node, holder, source),
         span: span_of(node),
         param_count: param_count(node, source),
+        states_result: node.child_by_field_name("return_type").is_some(),
         body_line_count,
     })
 }

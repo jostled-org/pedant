@@ -43,6 +43,13 @@ const IMPORT_PATTERNS: &[(&str, Capability)] = &[
     ("C", Capability::Ffi),
     // Unsafe
     ("unsafe", Capability::UnsafeCode),
+    // Dynamic code: the plugin loader, and interpreters a program embeds
+    ("plugin", Capability::DynamicCode),
+    ("github.com/traefik/yaegi", Capability::DynamicCode),
+    ("github.com/dop251/goja", Capability::DynamicCode),
+    ("github.com/robertkrimen/otto", Capability::DynamicCode),
+    ("github.com/yuin/gopher-lua", Capability::DynamicCode),
+    ("go.starlark.net", Capability::DynamicCode),
 ];
 
 /// Call-site pattern: text fragment that indicates a capability.
@@ -55,6 +62,10 @@ const CALL_SITE_PATTERNS: &[(&str, Capability, &str)] = &[
     ("os.Environ(", Capability::EnvAccess, "os.Environ"),
     ("exec.Command(", Capability::ProcessExec, "exec.Command"),
     ("syscall.Exec(", Capability::ProcessExec, "syscall.Exec"),
+    ("plugin.Open(", Capability::DynamicCode, "plugin.Open"),
+    ("time.Now(", Capability::SystemTime, "time.Now"),
+    ("time.Since(", Capability::SystemTime, "time.Since"),
+    ("time.Until(", Capability::SystemTime, "time.Until"),
 ];
 
 /// Analyze Go source for capabilities, and attribute them to callables.
@@ -74,13 +85,20 @@ pub(crate) fn analyze(path: &Arc<str>, source: &str) -> CapabilityAnalysis {
     let bound: Option<()> = None;
 
     if bound.is_none() {
-        detect_imports(path, source, &mut findings);
+        let foreign = detect_imports(path, source, &mut findings);
+        let mut calls = Vec::new();
         detect_call_sites(
             path,
             source,
             CALL_SITE_PATTERNS,
+            starts_a_go_call,
             Language::Go,
-            &mut findings,
+            &mut calls,
+        );
+        findings.extend(
+            calls
+                .into_iter()
+                .filter(|finding| !foreign.contains(&qualifier(&finding.evidence))),
         );
     }
 
@@ -109,54 +127,70 @@ fn extract_go_package_path(s: &str) -> Option<&str> {
     Some(&s[start..end])
 }
 
-fn detect_imports(path: &Arc<str>, source: &str, findings: &mut Vec<CapabilityFinding>) {
+/// Report each import a row names, and return the names that imports bind to
+/// packages that are not Go's own.
+fn detect_imports<'s>(
+    path: &Arc<str>,
+    source: &'s str,
+    findings: &mut Vec<CapabilityFinding>,
+) -> Vec<&'s str> {
     let mut in_import_block = false;
+    let mut foreign = Vec::new();
 
     for (line_num, line) in source.lines().enumerate() {
         let trimmed = line.trim();
 
-        match (in_import_block, trimmed) {
-            (true, s) if s.starts_with(')') => in_import_block = false,
-            (true, s) if s.is_empty() || s.starts_with("//") => {}
-            (true, s) => try_emit_import(path, s, line_num, findings),
-            (false, _) => {
-                in_import_block = process_import_line(path, trimmed, line_num, findings);
+        let spec = match (in_import_block, trimmed) {
+            (true, s) if s.starts_with(')') => {
+                in_import_block = false;
+                None
             }
-        }
+            (true, s) if s.is_empty() || s.starts_with("//") => None,
+            (true, s) => Some(s),
+            (false, _) => {
+                let (opens, spec) = import_line(trimmed);
+                in_import_block = opens;
+                spec
+            }
+        };
+        foreign.extend(spec.and_then(|spec| try_emit_import(path, spec, line_num, findings)));
     }
+    foreign
 }
 
-/// Process a non-block line starting with `import`. Returns `true` if an
-/// import block was opened.
-fn process_import_line(
-    path: &Arc<str>,
-    trimmed: &str,
-    line_num: usize,
-    findings: &mut Vec<CapabilityFinding>,
-) -> bool {
-    let rest = match trimmed.strip_prefix("import") {
-        Some(r) => r.trim_start(),
-        None => return false,
+/// Read a line outside an import block: whether it opens one, and the import
+/// spec it states on its own.
+fn import_line(trimmed: &str) -> (bool, Option<&str>) {
+    let Some(rest) = trimmed.strip_prefix("import").map(str::trim_start) else {
+        return (false, None);
     };
     match rest.starts_with('(') {
-        true => true,
-        false => {
-            try_emit_import(path, rest, line_num, findings);
-            false
-        }
+        true => (true, None),
+        false => (false, Some(rest)),
     }
 }
 
-fn try_emit_import(
+/// Report the import one spec states, and return the name it binds when its
+/// package is not Go's own.
+fn try_emit_import<'s>(
     path: &Arc<str>,
-    text: &str,
+    spec: &'s str,
     line_num: usize,
     findings: &mut Vec<CapabilityFinding>,
-) {
-    if let Some(pkg) = extract_go_package_path(text) {
-        // The text tier reads whole lines, so it can name the line an import
-        // sits on but not the column its specification opens at.
-        emit_import_findings(path, pkg, line_num + 1, 1, findings);
+) -> Option<&'s str> {
+    let pkg = extract_go_package_path(spec)?;
+    // The text tier reads whole lines, so it can name the line an import
+    // sits on but not the column its specification opens at.
+    emit_import_findings(path, pkg, line_num + 1, 1, findings);
+    (!is_standard(pkg)).then(|| local_name(spec, pkg))
+}
+
+/// The name one import spec binds: its alias, or the last element of its path.
+fn local_name<'s>(spec: &'s str, pkg: &'s str) -> &'s str {
+    let alias = spec.split('"').next().unwrap_or_default().trim();
+    match alias {
+        "" => pkg.rsplit('/').next().unwrap_or(pkg),
+        alias => alias,
     }
 }
 
@@ -209,7 +243,19 @@ fn ts_analyze<'source>(
     // Phase 2: qualified calls resolved against those same imports, plus the
     // text-tier scan for bare patterns no import introduced.
     detect_fact_calls(path, &facts, findings);
-    detect_call_sites(path, source, CALL_SITE_PATTERNS, Language::Go, findings);
+    let mut bare = Vec::new();
+    detect_call_sites(
+        path,
+        source,
+        CALL_SITE_PATTERNS,
+        starts_a_go_call,
+        Language::Go,
+        &mut bare,
+    );
+    findings.extend(
+        bare.into_iter()
+            .filter(|finding| !binds_other_package(&facts, &finding.evidence)),
+    );
     dedup_call_findings(findings);
 
     Some(facts)
@@ -282,8 +328,9 @@ fn qualified_call(facts: &GoFileFacts<'_>, reference: &GoReferenceFact<'_>) -> O
     let imported = facts
         .imports()
         .iter()
-        .find(|import| import.local_name() == Some(receiver))?
-        .path();
+        .find(|import| import.local_name() == Some(receiver))
+        .map(|import| import.path())
+        .filter(|imported| is_standard(imported))?;
     let last_segment = imported.rsplit('/').next().unwrap_or(imported);
     Some(format!("{last_segment}.{}(", reference.name()))
 }
@@ -313,6 +360,83 @@ fn emit_call_finding(
                 reachable: None,
             });
             break;
+        }
+    }
+}
+
+/// Whether an import binds the qualifier of the row named `evidence` to a
+/// package that is not Go's own, as `import "example.com/app/plugin"` does.
+#[cfg(feature = "ts-go")]
+fn binds_other_package(facts: &GoFileFacts<'_>, evidence: &str) -> bool {
+    let qualifier = qualifier(evidence);
+    facts
+        .imports()
+        .iter()
+        .any(|import| import.local_name() == Some(qualifier) && !is_standard(import.path()))
+}
+
+/// The package name a row's evidence qualifies its call with.
+fn qualifier(evidence: &str) -> &str {
+    evidence.split('.').next().unwrap_or(evidence)
+}
+
+/// Whether `path` names a package of Go's standard library, whose first path
+/// element has no dot.
+fn is_standard(path: &str) -> bool {
+    !path.split('/').next().unwrap_or(path).contains('.')
+}
+
+/// Whether the match at `at` is a call the line makes: it starts a qualifier,
+/// not the tail of a longer name or a field, and no comment or literal holds
+/// it.
+fn starts_a_go_call(line: &str, at: usize, _pattern: &str) -> bool {
+    let before = line.get(..at).unwrap_or_default();
+    let continues_a_name = before
+        .chars()
+        .next_back()
+        .is_some_and(|previous| previous.is_alphanumeric() || previous == '_' || previous == '.');
+    !continues_a_name
+        && matches!(
+            before.bytes().fold(Lexed::START, Lexed::step),
+            Lexed::Code { .. }
+        )
+}
+
+/// Where one line of Go text stands after a byte: in code, in a literal, or in
+/// a comment.
+#[derive(Clone, Copy)]
+enum Lexed {
+    /// Code, and whether the byte before was a `/` that may open a comment.
+    Code { after_slash: bool },
+    /// A literal opened by this quote: `"`, `'`, or a raw string's backtick.
+    Quoted(u8),
+    /// The byte after a backslash in a literal that escapes.
+    Escaped(u8),
+    /// A `/* */` comment, and whether the byte before was a `*`.
+    Block { after_star: bool },
+    /// A `//` comment, which runs to the end of the line.
+    Line,
+}
+
+impl Lexed {
+    const START: Self = Self::Code { after_slash: false };
+
+    fn step(self, byte: u8) -> Self {
+        match (self, byte) {
+            (Self::Line, _) => Self::Line,
+            (Self::Code { after_slash: true }, b'/') => Self::Line,
+            (Self::Code { after_slash: true }, b'*') => Self::Block { after_star: false },
+            (Self::Code { .. }, b'"' | b'\'' | b'`') => Self::Quoted(byte),
+            (Self::Code { .. }, _) => Self::Code {
+                after_slash: byte == b'/',
+            },
+            (Self::Block { after_star: true }, b'/') => Self::START,
+            (Self::Block { .. }, _) => Self::Block {
+                after_star: byte == b'*',
+            },
+            (Self::Quoted(quote), b'\\') if quote != b'`' => Self::Escaped(quote),
+            (Self::Quoted(quote), _) if byte == quote => Self::START,
+            (Self::Quoted(quote), _) | (Self::Escaped(quote), _) => Self::Quoted(quote),
         }
     }
 }

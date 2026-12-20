@@ -14,21 +14,21 @@ pub(in crate::checks) const MAX_DEPTH: CheckRationale = CheckRationale {
 
 pub(in crate::checks) const NESTED_CONDITIONAL: CheckRationale = CheckRationale {
     problem: "Conditional-in-conditional creates combinatorial complexity. Two independent conditions make up to four paths, three make eight, and it is hard to see which ones a test covers.",
-    fix: "Decide once over the combined conditions, or extract a function. Rust: a tuple `match (a, b) { ... }`, or a match guard `Some(x) if x > 0 => ...`. Kotlin: one subject-less `when`, or a guard condition `is X if x.ok -> ...`. TypeScript: early returns, or a lookup object.",
+    fix: "Decide once over the combined conditions, or extract a function. Rust: a tuple `match (a, b) { ... }`, or a match guard `Some(x) if x > 0 => ...`. Kotlin: one subject-less `when`, or a guard condition `is X if x.ok -> ...`. TypeScript and Go: early returns, or one condition with `&&`. Python: a `match` on a tuple, or a guard `case X if ...`. Bash: one `[[ ... && ... ]]`, or an early `return`.",
     exception: "None. Refactoring is always possible.",
     llm_specific: false,
 };
 
 pub(in crate::checks) const ELSE_CHAIN: CheckRationale = CheckRationale {
     problem: "A long `else if` chain is a match written as separate tests. It is easy to miss a case, and nothing checks that the chain covers them all.",
-    fix: "State every case in one construct. Rust: a `match` on the compared value or on a boolean tuple, so precedence is explicit and the compiler checks exhaustiveness. Kotlin: a `when` on the subject, or one subject-less `when`. TypeScript: early returns, a `switch`, or a lookup object.",
+    fix: "State every case in one construct. Rust: a `match` on the compared value or on a boolean tuple, so precedence is explicit and the compiler checks exhaustiveness. Kotlin: a `when` on the subject, or one subject-less `when`. TypeScript: early returns, a `switch`, or a lookup object. Go: a `switch`, with or without a subject. Python: a `match`, or a lookup `dict`. Bash: a `case`, or an early `return`.",
     exception: "None. One construct can state every case of a boolean chain.",
     llm_specific: false,
 };
 
 pub(in crate::checks) const FORBIDDEN_ELSE: CheckRationale = CheckRationale {
     problem: "`else` creates implicit branches. An explicit form names every branch. The compiler checks that a Rust `match` covers every case, and that a Kotlin `when` does when it is an expression or its subject is an enum, a sealed type, or a `Boolean`.",
-    fix: "State each branch, or leave by an early return with a guard clause. Rust: `match`. Kotlin: `when`. TypeScript: an early return, or a lookup object.",
+    fix: "State each branch, or leave by an early return with a guard clause. Rust: `match`. Kotlin: `when`. TypeScript: an early return, or a lookup object. Go: an early return, or a `switch`. Python: an early return, or a `match`. Bash: an early `return`, or a `case`.",
     exception: "This is a style preference. Clippy (`match_bool`) and the Kotlin coding conventions both prefer `if` and `else` for one boolean condition. Disable with `forbid_else = false` if you disagree.",
     llm_specific: false,
 };
@@ -42,7 +42,7 @@ pub(in crate::checks) const MIXED_CONCERNS: CheckRationale = CheckRationale {
 
 pub(in crate::checks) const HIGH_PARAM_COUNT: CheckRationale = CheckRationale {
     problem: "Functions with many parameters are hard to call correctly. Callers can swap two arguments of one type, and a new required parameter breaks every call site.",
-    fix: "Group related parameters into one value, or split the function if they serve different concerns. Rust: a struct, with a builder for optional configuration. Kotlin: a data class. TypeScript: an options object.",
+    fix: "Group related parameters into one value, or split the function if they serve different concerns. Rust: a struct, with a builder for optional configuration. Kotlin: a data class. TypeScript: an options object. Go: a struct, or functional options. Python: a dataclass, or keyword-only parameters. Bash: named options that a `while` and `case` read.",
     exception: "A signature the code does not own: an FFI binding, or an implementation of a type from a library.",
     llm_specific: true,
 };
@@ -50,7 +50,7 @@ pub(in crate::checks) const HIGH_PARAM_COUNT: CheckRationale = CheckRationale {
 pub(in crate::checks) const LONG_FUNCTION_BODY: CheckRationale = CheckRationale {
     problem: "A single oversized function body concentrates many responsibilities in one scope. It resists testing, hides bugs in the middle, and is a common failure mode in AI-generated code. Nesting and parameter checks measure body shape, not body extent.",
     fix: "Extract cohesive sections into named helper functions. Each function should do one job describable without the word `and`.",
-    exception: "Generated code or exhaustive dispatchers (`match`, `when`, `switch`) where every arm is a trivial one-liner.",
+    exception: "Generated code or exhaustive dispatchers (`match`, `when`, `switch`, `case`) where every arm is a trivial one-liner.",
     llm_specific: false,
 };
 
@@ -63,7 +63,7 @@ pub(in crate::checks) const HIGH_METHOD_COUNT: CheckRationale = CheckRationale {
 
 pub(in crate::checks) const LARGE_SOURCE_FILE: CheckRationale = CheckRationale {
     problem: "A file that accumulates many unrelated items becomes a dumping ground: hard to navigate, review, and reason about, and a sign that distinct concerns were never split into modules. Per-function and per-type size checks miss it because each item can be small while the file as a whole is enormous.",
-    fix: "Split the file into focused modules grouped by concern. Rust: submodules, re-exported from the module root with `pub use`. Kotlin: files of one package, each named for what it holds. TypeScript: one module per concern, imported where it is used.",
+    fix: "Split the file into focused modules grouped by concern. Rust: submodules, re-exported from the module root with `pub use`. Kotlin: files of one package, each named for what it holds. TypeScript and Python: one module per concern, imported where it is used. Go: files of one package, each named for what it holds. Bash: a library for each concern, read with `source`.",
     exception: "Generated files, or a documented aggregation point with a per-path threshold override recording the rationale.",
     llm_specific: false,
 };

@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.11.0](https://github.com/jostled-org/pedant/compare/pedant-lang-v0.10.0...pedant-lang-v0.11.0) - 2026-12-20
+
+### Added
+
+- [**breaking**] detect capabilities in kotlin and bound deeply nested sources
+
 ## [0.10.0](https://github.com/jostled-org/pedant/compare/pedant-lang-v0.9.0...pedant-lang-v0.10.0) - 2026-12-09
 
 ### Fixed

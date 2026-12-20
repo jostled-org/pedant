@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0](https://github.com/jostled-org/pedant/compare/pedant-graph-v0.7.1...pedant-graph-v0.8.0) - 2026-12-20
+
+### Added
+
+- [**breaking**] detect capabilities in kotlin and bound deeply nested sources
+
 ## [0.7.1](https://github.com/jostled-org/pedant/compare/pedant-graph-v0.7.0...pedant-graph-v0.7.1) - 2026-12-09
 
 ### Other

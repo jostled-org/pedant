@@ -67,6 +67,7 @@ stated_vocabulary!(
     TypeScript => "type_script",
     Go => "go",
     Bash => "bash",
+    Kotlin => "kotlin",
 );
 
 /// The published structure vocabulary is the whole model, in order, and every

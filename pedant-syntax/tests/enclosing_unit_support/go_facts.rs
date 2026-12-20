@@ -37,7 +37,7 @@ type ImportRow<'a> = (
 /// Every span this crate publishes indexes the source it was extracted from, so
 /// slicing is the check: a span that drifts by a byte returns other text, and a
 /// span that leaves the source panics here instead of being reported as a fact.
-fn text_of(source: &str, span: GoFactSpan) -> &str {
+pub(crate) fn text_of(source: &str, span: GoFactSpan) -> &str {
     source
         .get(span.byte_range())
         .unwrap_or_else(|| panic!("{span:?} must slice the source it was extracted from"))

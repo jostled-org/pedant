@@ -47,23 +47,24 @@ pub(super) fn unparenthesized(node: Node<'_>) -> Node<'_> {
     inner
 }
 
-/// The nearest ancestor of `node` that is not a pair of parentheses.
-pub(super) fn parent_outside_parentheses(node: Node<'_>) -> Option<Node<'_>> {
-    let mut parent = node.parent()?;
-    while parent.kind() == "parenthesized_expression" {
-        parent = parent.parent()?;
-    }
-    Some(parent)
-}
-
-/// The object text and member name of a `member_expression`.
-pub(super) fn member_parts<'s>(node: Node<'_>, source: &'s [u8]) -> Option<(&'s str, &'s str)> {
+/// The object and member names of a `member_expression`, the object's only when
+/// it is a plain name. A call chain holds every link before it, so reading each
+/// object whole would cost the chain its length squared.
+pub(super) fn member_parts<'s>(
+    node: Node<'_>,
+    source: &'s [u8],
+) -> Option<(Option<&'s str>, &'s str)> {
     if node.kind() != "member_expression" {
         return None;
     }
     let object = node.child_by_field_name("object")?;
     let property = node.child_by_field_name("property")?;
-    Some((node_text(object, source), node_text(property, source)))
+    Some((plain_name(object, source), node_text(property, source)))
+}
+
+/// The text of `node` when it is one name, or `this`.
+pub(super) fn plain_name<'s>(node: Node<'_>, source: &'s [u8]) -> Option<&'s str> {
+    matches!(node.kind(), "identifier" | "this").then(|| node_text(node, source))
 }
 
 /// The first argument of a call or `new`, with its parentheses taken off.
@@ -88,21 +89,33 @@ pub(super) fn sole_child(node: Node<'_>) -> Option<Node<'_>> {
     }
 }
 
-/// The text of the callee of a call: `$effect`, `$effect.pre`, `f`.
+/// The text of the callee of a call when it is a name or a member of one:
+/// `$effect`, `$effect.pre`, `f`.
 pub(super) fn callee_text<'s>(node: Node<'_>, source: &'s [u8]) -> Option<&'s str> {
     (node.kind() == "call_expression")
         .then(|| node.child_by_field_name("function"))
         .flatten()
+        .filter(|callee| {
+            let object = match callee.kind() {
+                "member_expression" => callee.child_by_field_name("object"),
+                _ => Some(*callee),
+            };
+            object.is_some_and(|object| object.kind() == "identifier")
+        })
         .map(|callee| node_text(callee, source))
 }
 
 /// The named children of `node` that are code rather than comments.
-pub(super) fn code_children(node: Node<'_>) -> impl Iterator<Item = Node<'_>> {
-    // tree-sitter counts children in `usize` and indexes them in `u32`. It
-    // stores byte offsets in `u32`, so no tree holds more nodes than that
-    // width names, and the saturation never truncates.
-    let count = u32::try_from(node.named_child_count()).unwrap_or(u32::MAX);
-    (0..count)
-        .filter_map(move |index| node.named_child(index))
-        .filter(|child| child.kind() != "comment")
+///
+/// One cursor steps through them. A lookup by index counts from the first
+/// child, and a run of comments would cost its length squared.
+pub(super) fn code_children<'tree>(node: Node<'tree>) -> impl Iterator<Item = Node<'tree>> {
+    let mut cursor = node.walk();
+    let mut at_child = cursor.goto_first_child();
+    std::iter::from_fn(move || {
+        let child = at_child.then(|| cursor.node());
+        at_child = at_child && cursor.goto_next_sibling();
+        child
+    })
+    .filter(|child| child.is_named() && child.kind() != "comment")
 }

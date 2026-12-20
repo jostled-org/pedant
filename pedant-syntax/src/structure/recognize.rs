@@ -3,10 +3,11 @@
 //! One table per language row of the structure contract, and the only one in
 //! this crate: the enclosing-unit recognizer reads these same tables and
 //! narrows them to the kinds the unit model declares, so no grammar node kind
-//! is written down twice. The ranges a declaration returns are not restated
-//! here either — the extraction backend already owns how far a decorated,
-//! exported, or grouped declaration's text reaches, and every reader takes that
-//! one answer.
+//! is written down twice. Kotlin's table sits in `structure::kotlin`, because
+//! its rows read a declaration's context as well as its kind;
+//! [`crate::structure::recognize::Recognizer`] is still the one route to it.
+//! How far a decorated or exported declaration's text reaches is stated here
+//! once too, and every reader takes that one answer.
 
 use std::ops::Range;
 
@@ -46,7 +47,8 @@ pub(crate) struct Recognized<'tree> {
 ///
 /// One reading of how far a declaration reaches, in both dimensions at once, so
 /// a widened range and the lines beside it cannot name different text.
-fn extent(from: Node<'_>, to: Node<'_>) -> (Range<usize>, LineSpan) {
+/// Visible to the Kotlin table beside it, which reads extents the same way.
+pub(super) fn extent(from: Node<'_>, to: Node<'_>) -> (Range<usize>, LineSpan) {
     let end = to.end_position();
     (
         from.start_byte()..to.end_byte(),
@@ -54,38 +56,164 @@ fn extent(from: Node<'_>, to: Node<'_>) -> (Range<usize>, LineSpan) {
     )
 }
 
-/// The structure `node` states in `language`, if any.
+/// The table, applied along one walk of one tree.
 ///
-/// Every variant names both arms — the table its feature enables and the
-/// absence its feature leaves — so the match is exhaustive in every
-/// configuration and a new [`SyntaxLanguage`] fails to compile here rather than
-/// recognizing nothing.
-pub(crate) fn recognize<'tree>(
-    node: Node<'tree>,
+/// A row reads a node's context as well as its kind: the class that owns a
+/// method, the export that holds a class, the decorators ahead of it. The walk
+/// passed all of that on its way down, so it is carried here. Asking the node
+/// costs its whole depth instead, because a parent or sibling lookup walks down
+/// from the root, and a source may nest as deep as it is long.
+pub(crate) struct Recognizer<'tree> {
     language: SyntaxLanguage,
-) -> Option<Recognized<'tree>> {
-    match language {
-        // Rust has no grammar here; its structures come from `structure::rust`.
-        SyntaxLanguage::Rust => None,
-        // Go declarations belong to `GoFileFacts`, which `structure::go`
-        // projects, so no Go node is recognized here in any configuration.
-        SyntaxLanguage::Go => None,
-        #[cfg(feature = "ts-python")]
-        SyntaxLanguage::Python => python(node),
-        #[cfg(not(feature = "ts-python"))]
-        SyntaxLanguage::Python => None,
-        #[cfg(feature = "ts-javascript")]
-        SyntaxLanguage::JavaScript => javascript(node),
-        #[cfg(not(feature = "ts-javascript"))]
-        SyntaxLanguage::JavaScript => None,
-        #[cfg(feature = "ts-typescript")]
-        SyntaxLanguage::TypeScript | SyntaxLanguage::Tsx => typescript(node),
-        #[cfg(not(feature = "ts-typescript"))]
-        SyntaxLanguage::TypeScript | SyntaxLanguage::Tsx => None,
-        #[cfg(feature = "ts-bash")]
-        SyntaxLanguage::Bash => bash(node),
-        #[cfg(not(feature = "ts-bash"))]
-        SyntaxLanguage::Bash => None,
+    /// The node under visit, last, and every node that holds it.
+    open: Vec<Node<'tree>>,
+    #[cfg(any(feature = "ts-javascript", feature = "ts-typescript"))]
+    openings: Openings<'tree>,
+    #[cfg(feature = "ts-kotlin")]
+    scopes: crate::structure::kotlin::Scopes,
+}
+
+impl<'tree> Recognizer<'tree> {
+    /// A recognizer for a walk from `root`, which itself states nothing.
+    pub(crate) fn over(root: Node<'tree>, language: SyntaxLanguage) -> Self {
+        let mut recognizer = Self {
+            language,
+            open: Vec::new(),
+            #[cfg(any(feature = "ts-javascript", feature = "ts-typescript"))]
+            openings: Default::default(),
+            #[cfg(feature = "ts-kotlin")]
+            scopes: Default::default(),
+        };
+        recognizer.enter(root, 0);
+        recognizer
+    }
+
+    /// The structure `node` states, if any.
+    ///
+    /// The walk hands over every node beneath the root, a parent before its
+    /// children and siblings in source order, at its level: a child of the root
+    /// is at 1.
+    pub(crate) fn visit(&mut self, node: Node<'tree>, depth: usize) -> Option<Recognized<'tree>> {
+        self.enter(node, depth);
+        self.recognize(node)
+    }
+
+    /// Leave every node at `depth` or below, and hold `node` there.
+    fn enter(&mut self, node: Node<'tree>, depth: usize) {
+        self.open.truncate(depth);
+        self.open.push(node);
+        #[cfg(any(feature = "ts-javascript", feature = "ts-typescript"))]
+        self.openings.enter(node, depth);
+        #[cfg(feature = "ts-kotlin")]
+        self.scopes.enter(node.kind(), depth);
+    }
+
+    /// The node `levels` above the one under visit.
+    #[cfg(any(feature = "ts-python", feature = "ts-kotlin"))]
+    fn ancestor(&self, levels: usize) -> Option<Node<'tree>> {
+        self.open.iter().rev().nth(levels).copied()
+    }
+
+    /// The row for the node under visit, if its language states one.
+    ///
+    /// Every variant names both arms — the table its feature enables and the
+    /// absence its feature leaves — so the match is exhaustive in every
+    /// configuration and a new [`SyntaxLanguage`] fails to compile here rather
+    /// than recognizing nothing.
+    fn recognize(&self, node: Node<'tree>) -> Option<Recognized<'tree>> {
+        match self.language {
+            // Rust has no grammar here; its structures come from
+            // `structure::rust`.
+            SyntaxLanguage::Rust => None,
+            // Go declarations belong to `GoFileFacts`, which `structure::go`
+            // projects, so no Go node is recognized here in any configuration.
+            SyntaxLanguage::Go => None,
+            #[cfg(feature = "ts-python")]
+            SyntaxLanguage::Python => python(node, self.ancestor(1), self.ancestor(2)),
+            #[cfg(not(feature = "ts-python"))]
+            SyntaxLanguage::Python => None,
+            #[cfg(feature = "ts-javascript")]
+            SyntaxLanguage::JavaScript => javascript(node, &self.openings),
+            #[cfg(not(feature = "ts-javascript"))]
+            SyntaxLanguage::JavaScript => None,
+            #[cfg(feature = "ts-typescript")]
+            SyntaxLanguage::TypeScript | SyntaxLanguage::Tsx => typescript(node, &self.openings),
+            #[cfg(not(feature = "ts-typescript"))]
+            SyntaxLanguage::TypeScript | SyntaxLanguage::Tsx => None,
+            #[cfg(feature = "ts-bash")]
+            SyntaxLanguage::Bash => bash(node),
+            #[cfg(not(feature = "ts-bash"))]
+            SyntaxLanguage::Bash => None,
+            #[cfg(feature = "ts-kotlin")]
+            SyntaxLanguage::Kotlin => {
+                crate::structure::kotlin::recognize(node, self.ancestor(1)?, &self.scopes)
+            }
+            #[cfg(not(feature = "ts-kotlin"))]
+            SyntaxLanguage::Kotlin => None,
+        }
+    }
+}
+
+/// Where each open node of a JavaScript or TypeScript walk opens: at the first
+/// decorator of the run right before it, or at the node itself.
+///
+/// The node under visit is last, after every node that holds it.
+#[cfg(any(feature = "ts-javascript", feature = "ts-typescript"))]
+#[derive(Default)]
+struct Openings<'t>(Vec<Opening<'t>>);
+
+/// One open node, and the node its text opens at.
+#[cfg(any(feature = "ts-javascript", feature = "ts-typescript"))]
+#[derive(Clone, Copy)]
+struct Opening<'t> {
+    node: Node<'t>,
+    from: Node<'t>,
+}
+
+#[cfg(any(feature = "ts-javascript", feature = "ts-typescript"))]
+impl<'t> Openings<'t> {
+    /// Leave every node at `depth` or below, and hold `node` there.
+    ///
+    /// The last node held at `depth` is `node`'s preceding sibling, if it has
+    /// one, so a decorator hands the start of its run on from there.
+    fn enter(&mut self, node: Node<'t>, depth: usize) {
+        let from = match self.0.get(depth) {
+            Some(before) if before.node.kind() == "decorator" => before.from,
+            _ => node,
+        };
+        self.0.truncate(depth);
+        self.0.push(Opening { node, from });
+    }
+
+    /// The nodes the returned text of the declaration under visit opens at and
+    /// closes at.
+    ///
+    /// The grammar states a declaration's modifiers outside the declaration node
+    /// itself, so the bare node loses text every other backend keeps — Python
+    /// widens to `decorated_definition`, Go to `type_declaration`, and a Rust span
+    /// already covers its attributes. Two shapes need widening:
+    ///
+    /// - An `export_statement` introduces the declaration, so `export`,
+    ///   `export default`, and any decorator the statement holds open the text.
+    /// - A decorator on a class member is a preceding sibling inside the
+    ///   `class_body` rather than a child, so the text opens at the first of the
+    ///   run. A bare class states its decorators as children and needs neither.
+    ///
+    /// The pair rather than a byte range, because both readers of this answer want
+    /// the lines the text covers as well as the bytes, and the grammar already
+    /// reports each node's position: returning the range alone would leave the
+    /// caller to rediscover which nodes the widened extent runs between.
+    ///
+    /// The extent can be wider than the node, and selection compares byte length,
+    /// so an inner `method_definition` still beats the class that exports it.
+    fn declared_bounds(&self) -> Option<(Node<'t>, Node<'t>)> {
+        let mut open = self.0.iter().rev();
+        let own = open.next()?;
+        let outer = open
+            .next()
+            .filter(|holder| holder.node.kind() == "export_statement")
+            .unwrap_or(own);
+        Some((outer.from, outer.node))
     }
 }
 
@@ -93,14 +221,18 @@ pub(crate) fn recognize<'tree>(
 ///
 /// A Python or ECMAScript file is a module the source declares no node for, so
 /// the inventory states it from the file itself. Rust names its modules with
-/// `mod` items, Go names its package with a clause, and Bash declares neither.
+/// `mod` items, Go names its package with a clause and Kotlin with a header,
+/// and Bash declares neither.
 pub(super) fn source_is_a_module(language: SyntaxLanguage) -> bool {
     match language {
         SyntaxLanguage::Python
         | SyntaxLanguage::JavaScript
         | SyntaxLanguage::TypeScript
         | SyntaxLanguage::Tsx => true,
-        SyntaxLanguage::Rust | SyntaxLanguage::Go | SyntaxLanguage::Bash => false,
+        SyntaxLanguage::Rust
+        | SyntaxLanguage::Go
+        | SyntaxLanguage::Bash
+        | SyntaxLanguage::Kotlin => false,
     }
 }
 
@@ -123,9 +255,14 @@ fn named<'tree>(node: Node<'tree>, kind: StructureKind, namer: Node<'tree>) -> R
 /// Python: functions, async functions, classes, and the decorated form of
 /// either.
 #[cfg(feature = "ts-python")]
-fn python(node: Node<'_>) -> Option<Recognized<'_>> {
-    let inner = crate::extract::ts::python_inner(node)?;
-    let kind = python_kind(inner.kind(), crate::extract::ts::owner_is_class(node))?;
+fn python<'tree>(
+    node: Node<'tree>,
+    parent: Option<Node<'_>>,
+    grandparent: Option<Node<'_>>,
+) -> Option<Recognized<'tree>> {
+    let inner = crate::extract::ts::python_inner(node, parent)?;
+    let owned_by_class = crate::extract::ts::owner_is_class(grandparent);
+    let kind = python_kind(inner.kind(), owned_by_class)?;
     Some(named(node, kind, inner))
 }
 
@@ -147,9 +284,9 @@ fn python_kind(inner: &str, owned_by_class: bool) -> Option<StructureKind> {
 /// JavaScript: declared functions and generators, classes, methods, and
 /// declared fields.
 #[cfg(feature = "ts-javascript")]
-fn javascript(node: Node<'_>) -> Option<Recognized<'_>> {
+fn javascript<'tree>(node: Node<'tree>, openings: &Openings<'tree>) -> Option<Recognized<'tree>> {
     // Every declaration the base grammar states here writes its body.
-    Some(js_structure(node, javascript_kind(node.kind())?, true))
+    js_structure(node, javascript_kind(node.kind())?, true, openings)
 }
 
 /// One ECMAScript-family structure: the widened range, the kind its grammar
@@ -158,8 +295,13 @@ fn javascript(node: Node<'_>) -> Option<Recognized<'_>> {
 /// The one tail the JavaScript and TypeScript tables share, so the two cannot
 /// disagree about how far a structure's text reaches or which child names it.
 #[cfg(any(feature = "ts-javascript", feature = "ts-typescript"))]
-fn js_structure(node: Node<'_>, kind: StructureKind, body: bool) -> Recognized<'_> {
-    let (from, to) = crate::extract::ts::js_declared_bounds(node);
+fn js_structure<'tree>(
+    node: Node<'tree>,
+    kind: StructureKind,
+    body: bool,
+    openings: &Openings<'tree>,
+) -> Option<Recognized<'tree>> {
+    let (from, to) = openings.declared_bounds()?;
     let (bytes, lines) = extent(from, to);
     // A class field is named by its `property`; every other form by its `name`.
     // One lookup with a fallback rather than a second kind table, because the
@@ -167,13 +309,13 @@ fn js_structure(node: Node<'_>, kind: StructureKind, body: bool) -> Recognized<'
     let name = node
         .child_by_field_name("name")
         .or_else(|| node.child_by_field_name("property"));
-    Recognized {
+    Some(Recognized {
         kind,
         bytes,
         lines,
         name,
         body,
-    }
+    })
 }
 
 /// The JavaScript structure set, shared with TypeScript and TSX.
@@ -191,9 +333,9 @@ fn javascript_kind(kind: &str) -> Option<StructureKind> {
 /// TypeScript and TSX add interfaces, type aliases, enums, namespaces, abstract
 /// classes, declared fields, and members declared without bodies.
 #[cfg(feature = "ts-typescript")]
-fn typescript(node: Node<'_>) -> Option<Recognized<'_>> {
+fn typescript<'tree>(node: Node<'tree>, openings: &Openings<'tree>) -> Option<Recognized<'tree>> {
     let (kind, body) = typescript_kind(node.kind())?;
-    Some(js_structure(node, kind, body))
+    js_structure(node, kind, body, openings)
 }
 
 /// What one TypeScript node declares, and whether its text holds a body.

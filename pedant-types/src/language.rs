@@ -22,6 +22,8 @@ pub enum Language {
     Go,
     /// Bash/shell (`.sh`, `.bash`, `.zsh`).
     Bash,
+    /// Kotlin (`.kt`, `.kts`), including Gradle Kotlin scripts.
+    Kotlin,
 }
 
 impl Language {
@@ -30,18 +32,19 @@ impl Language {
     /// The one list a transport describes its vocabulary from, so a schema that
     /// tells a client which tokens it may send is built from the same table the
     /// deserializer reads them back through.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Rust,
         Self::Python,
         Self::JavaScript,
         Self::TypeScript,
         Self::Go,
         Self::Bash,
+        Self::Kotlin,
     ];
 
     /// The stable token this language is claimed under.
     ///
-    /// Exhaustive, so a seventh language fails to compile here rather than
+    /// Exhaustive, so a new language fails to compile here rather than
     /// publishing a schema one token short of what it accepts. Every spelling is
     /// the one the `snake_case` rename above produces, which is why the two
     /// compound names carry a separator the language's own name does not.
@@ -53,6 +56,7 @@ impl Language {
             Self::TypeScript => "type_script",
             Self::Go => "go",
             Self::Bash => "bash",
+            Self::Kotlin => "kotlin",
         }
     }
 }

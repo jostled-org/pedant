@@ -24,7 +24,7 @@ use pedant_types::{
 
 use crate::attribution;
 use crate::string_analysis::{
-    detect_call_sites, detect_string_literal_findings, matches_module_prefix,
+    EndpointLiterals, detect_call_sites, detect_string_literal_findings, matches_module_prefix,
     scan_go_string_literals,
 };
 
@@ -85,7 +85,13 @@ pub(crate) fn analyze(path: &Arc<str>, source: &str) -> CapabilityAnalysis {
     }
 
     let literals = scan_go_string_literals(source);
-    detect_string_literal_findings(path, &literals, Language::Go, &mut findings);
+    detect_string_literal_findings(
+        path,
+        &literals,
+        Language::Go,
+        EndpointLiterals::Report,
+        &mut findings,
+    );
 
     #[cfg(feature = "ts-go")]
     let analysis = attribution::symbols::seal(bound, Language::Go, findings.into_boxed_slice());

@@ -4,6 +4,13 @@
 //! module handed it and never constructs a parser of its own, so "how many
 //! times was this source parsed" is a question one module answers.
 
+#[cfg(feature = "ts-svelte")]
+use std::cell::Cell;
+#[cfg(feature = "ts-svelte")]
+use std::ops::ControlFlow;
+
+#[cfg(feature = "ts-svelte")]
+use ::tree_sitter::{ParseOptions, ParseState, Point};
 use ::tree_sitter::{Parser, Tree};
 
 use crate::language::SyntaxLanguage;
@@ -18,30 +25,95 @@ pub fn parse(source: &[u8], language: SyntaxLanguage) -> Option<Tree> {
     parse_with(source, &grammar(language)?)
 }
 
+/// Why a component parse has no tree.
+#[cfg(feature = "ts-svelte")]
+pub(crate) enum ComponentRefusal {
+    /// The parser gave none.
+    NoTree,
+    /// The parser read the source over and over, and was not let go on. It had
+    /// met its first error by this byte, or had come this far without one.
+    Reread(usize),
+}
+
+/// How much of a component the parser is handed at a time, in bytes.
+#[cfg(feature = "ts-svelte")]
+const PIECE: usize = 4096;
+
+/// How many times over a component may be handed to the parser.
+///
+/// A component the grammar reads whole takes a few. At some tokens the grammar's
+/// scan reads to the end of the source, and a component made of them costs its
+/// length squared.
+#[cfg(feature = "ts-svelte")]
+const READS: usize = 64;
+
+/// The pieces any component may take, so a short one with an error is read to
+/// its end and refused at the place the tree states.
+#[cfg(feature = "ts-svelte")]
+const SPARE_PIECES: usize = 4096;
+
 /// Parse a Svelte component with the Svelte grammar.
 ///
 /// Not a [`SyntaxLanguage`]: a component names no language of its own, so no
 /// path selects this grammar and no declaration recognizer answers for it.
-/// [`crate::svelte::component`] is its one reader.
+/// [`crate::svelte::component`] is its one reader. It refuses a recovered tree,
+/// so a parse stopped while it recovers loses nothing it would have kept.
 #[cfg(feature = "ts-svelte")]
-pub(crate) fn parse_component(source: &str) -> Option<Tree> {
-    parse_with(source.as_bytes(), &tree_sitter_svelte_ng::LANGUAGE.into())
+pub(crate) fn parse_component(source: &str) -> Result<Tree, ComponentRefusal> {
+    let mut parser =
+        parser_for(&tree_sitter_svelte_ng::LANGUAGE.into()).ok_or(ComponentRefusal::NoTree)?;
+    let bytes = source.as_bytes();
+    let allowed = SPARE_PIECES + READS * bytes.len().div_ceil(PIECE);
+    let taken = Cell::new(0_usize);
+    let mut first_error = None;
+    let mut reached = 0;
+    // Past what it may take, the source ends here. The parser asks to go on
+    // only between its own steps, and one step may read the rest of the source
+    // once for every byte of it.
+    let mut piece = |offset: usize, _: Point| {
+        taken.set(taken.get() + 1);
+        let end = bytes.len().min(offset.saturating_add(PIECE));
+        bytes
+            .get(offset..end)
+            .filter(|_| taken.get() <= allowed)
+            .unwrap_or_default()
+    };
+    let mut progress = |state: &ParseState| {
+        reached = state.current_byte_offset();
+        if state.has_error() {
+            first_error.get_or_insert(reached);
+        }
+        match taken.get() <= allowed {
+            true => ControlFlow::Continue(()),
+            false => ControlFlow::Break(()),
+        }
+    };
+    let options = ParseOptions::new().progress_callback(&mut progress);
+    let tree = parser.parse_with_options(&mut piece, None, Some(options));
+    match taken.get() <= allowed {
+        true => tree.ok_or(ComponentRefusal::NoTree),
+        false => Err(ComponentRefusal::Reread(first_error.unwrap_or(reached))),
+    }
 }
 
 /// Parse `source` with one linked grammar.
 fn parse_with(source: &[u8], grammar: &::tree_sitter::Language) -> Option<Tree> {
+    parser_for(grammar)?.parse(source, None)
+}
+
+/// A parser for one linked grammar.
+fn parser_for(grammar: &::tree_sitter::Language) -> Option<Parser> {
     let mut parser = Parser::new();
     let selected = parser.set_language(grammar);
-    // The two `?` above and below mean different things. `grammar` reports the
-    // absence this build chose; a grammar it did link failing to load is an ABI
-    // mismatch between that grammar and the tree-sitter core, which is a build
-    // misconfiguration rather than a language this build omits.
+    // Not the absence `grammar` reports, which this build chose. A grammar it
+    // did link failing to load is an ABI mismatch between that grammar and the
+    // tree-sitter core, which is a build misconfiguration.
     debug_assert!(
         selected.is_ok(),
         "a linked grammar matches the tree-sitter ABI"
     );
     selected.ok()?;
-    parser.parse(source, None)
+    Some(parser)
 }
 
 /// Parse `source` into a [`ParsedSyntax`] session bound to that exact string.
@@ -120,5 +192,9 @@ fn grammar(language: SyntaxLanguage) -> Option<::tree_sitter::Language> {
         SyntaxLanguage::Bash => Some(tree_sitter_bash::LANGUAGE.into()),
         #[cfg(not(feature = "ts-bash"))]
         SyntaxLanguage::Bash => None,
+        #[cfg(feature = "ts-kotlin")]
+        SyntaxLanguage::Kotlin => Some(tree_sitter_kotlin_codanna::LANGUAGE.into()),
+        #[cfg(not(feature = "ts-kotlin"))]
+        SyntaxLanguage::Kotlin => None,
     }
 }

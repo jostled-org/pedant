@@ -14,7 +14,7 @@ use super::fixtures::{FIXTURES, StructureFixture};
 /// ECMAScript family, and nothing at all for Rust, Go, and Bash.
 ///
 /// A hand-written length, held to the language model by the guard that closes
-/// the loop below: a seventh language is forced into `language_name` and into
+/// the loop below: a new language is forced into `language_name` and into
 /// no array, so only a set comparison notices it is missing here.
 const ANONYMOUS: [(SyntaxLanguage, &str, usize); 6] = [
     (
@@ -55,7 +55,7 @@ const ANONYMOUS: [(SyntaxLanguage, &str, usize); 6] = [
 /// Read by [`super::spans`] as well, which is the one written-down statement of
 /// which walks state a file module at all: a nonzero count here is that walk
 /// saying so. Its own module-extent claim is required to name every language
-/// with one, so a seventh language forced into this table by
+/// with one, so a new language forced into this table by
 /// [`assert_every_fixture_ran`] is forced into that claim too.
 pub(super) const EMPTY: [(SyntaxLanguage, usize); 6] = [
     (SyntaxLanguage::Rust, 0),

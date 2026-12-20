@@ -33,6 +33,8 @@ pub enum SyntaxLanguage {
     Go,
     /// Bash/shell (`.sh`, `.bash`, `.zsh`).
     Bash,
+    /// Kotlin (`.kt`, `.kts`), including Gradle Kotlin scripts.
+    Kotlin,
 }
 
 impl From<Language> for SyntaxLanguage {
@@ -46,6 +48,7 @@ impl From<Language> for SyntaxLanguage {
             Language::TypeScript => Self::TypeScript,
             Language::Go => Self::Go,
             Language::Bash => Self::Bash,
+            Language::Kotlin => Self::Kotlin,
         }
     }
 }

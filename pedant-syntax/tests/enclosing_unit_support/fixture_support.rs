@@ -10,11 +10,11 @@ use pedant_syntax::{LineSpan, SourceUnit, SourceUnitKind, SyntaxLanguage};
 #[cfg(any(feature = "rust", feature = "_ts"))]
 use pedant_syntax::enclosing_unit;
 
-#[cfg(any(feature = "rust", feature = "_ts"))]
-use crate::fixtures::ALL_LANGUAGES;
 use crate::fixtures::Row;
 #[cfg(any(feature = "rust", feature = "_ts"))]
 use crate::positions::point_of;
+#[cfg(any(feature = "rust", feature = "_ts"))]
+use crate::variants::ALL_LANGUAGES;
 
 /// Assert `reached` cases were exercised: one per enabled backend among
 /// `candidates`.
@@ -98,6 +98,7 @@ pub fn extraction_enabled(language: SyntaxLanguage) -> bool {
         SyntaxLanguage::TypeScript | SyntaxLanguage::Tsx => cfg!(feature = "ts-typescript"),
         SyntaxLanguage::Go => cfg!(feature = "ts-go"),
         SyntaxLanguage::Bash => cfg!(feature = "ts-bash"),
+        SyntaxLanguage::Kotlin => cfg!(feature = "ts-kotlin"),
     }
 }
 
@@ -126,78 +127,104 @@ pub struct Minimal {
 /// snippet, and both callers then cover it without further edits.
 pub fn minimal_declaration(language: SyntaxLanguage) -> Minimal {
     match language {
-        SyntaxLanguage::Rust => Minimal {
-            source: "fn build() -> usize {\n    1\n}\n",
-            target: Row {
-                needle: "    1",
-                kind: SourceUnitKind::Function,
-                name: Some("build"),
-                span: LineSpan { start: 1, end: 3 },
-                text: "fn build() -> usize {\n    1\n}",
-            },
-        },
-        SyntaxLanguage::Python => Minimal {
-            source: "def build():\n    return 1\n",
-            target: Row {
-                needle: "return 1",
-                kind: SourceUnitKind::Function,
-                name: Some("build"),
-                span: LineSpan { start: 1, end: 2 },
-                text: "def build():\n    return 1",
-            },
-        },
-        SyntaxLanguage::JavaScript => Minimal {
-            source: "function build() {\n  return 1;\n}\n",
-            target: Row {
-                needle: "return 1;",
-                kind: SourceUnitKind::Function,
-                name: Some("build"),
-                span: LineSpan { start: 1, end: 3 },
-                text: "function build() {\n  return 1;\n}",
-            },
-        },
-        SyntaxLanguage::TypeScript => Minimal {
-            source: "function build(): number {\n  return 1;\n}\n",
-            target: Row {
-                needle: "return 1;",
-                kind: SourceUnitKind::Function,
-                name: Some("build"),
-                span: LineSpan { start: 1, end: 3 },
-                text: "function build(): number {\n  return 1;\n}",
-            },
-        },
-        SyntaxLanguage::Tsx => Minimal {
-            source: "function Build() {\n  return <b />;\n}\n",
-            target: Row {
-                needle: "return <b />;",
-                kind: SourceUnitKind::Function,
-                name: Some("Build"),
-                span: LineSpan { start: 1, end: 3 },
-                text: "function Build() {\n  return <b />;\n}",
-            },
-        },
-        SyntaxLanguage::Go => Minimal {
-            source: "package main\nfunc build() int {\n    return 1\n}\n",
-            target: Row {
-                needle: "return 1",
-                kind: SourceUnitKind::Function,
-                name: Some("build"),
-                span: LineSpan { start: 2, end: 4 },
-                text: "func build() int {\n    return 1\n}",
-            },
-        },
-        SyntaxLanguage::Bash => Minimal {
-            source: "build() {\n  echo hi\n}\n",
-            target: Row {
-                needle: "echo hi",
-                kind: SourceUnitKind::Function,
-                name: Some("build"),
-                span: LineSpan { start: 1, end: 3 },
-                text: "build() {\n  echo hi\n}",
-            },
-        },
+        SyntaxLanguage::Rust => MINIMAL_RUST,
+        SyntaxLanguage::Python => MINIMAL_PYTHON,
+        SyntaxLanguage::JavaScript => MINIMAL_JAVASCRIPT,
+        SyntaxLanguage::TypeScript => MINIMAL_TYPESCRIPT,
+        SyntaxLanguage::Tsx => MINIMAL_TSX,
+        SyntaxLanguage::Go => MINIMAL_GO,
+        SyntaxLanguage::Bash => MINIMAL_BASH,
+        SyntaxLanguage::Kotlin => MINIMAL_KOTLIN,
     }
 }
+
+const MINIMAL_RUST: Minimal = Minimal {
+    source: "fn build() -> usize {\n    1\n}\n",
+    target: Row {
+        needle: "    1",
+        kind: SourceUnitKind::Function,
+        name: Some("build"),
+        span: LineSpan { start: 1, end: 3 },
+        text: "fn build() -> usize {\n    1\n}",
+    },
+};
+
+const MINIMAL_PYTHON: Minimal = Minimal {
+    source: "def build():\n    return 1\n",
+    target: Row {
+        needle: "return 1",
+        kind: SourceUnitKind::Function,
+        name: Some("build"),
+        span: LineSpan { start: 1, end: 2 },
+        text: "def build():\n    return 1",
+    },
+};
+
+const MINIMAL_JAVASCRIPT: Minimal = Minimal {
+    source: "function build() {\n  return 1;\n}\n",
+    target: Row {
+        needle: "return 1;",
+        kind: SourceUnitKind::Function,
+        name: Some("build"),
+        span: LineSpan { start: 1, end: 3 },
+        text: "function build() {\n  return 1;\n}",
+    },
+};
+
+const MINIMAL_TYPESCRIPT: Minimal = Minimal {
+    source: "function build(): number {\n  return 1;\n}\n",
+    target: Row {
+        needle: "return 1;",
+        kind: SourceUnitKind::Function,
+        name: Some("build"),
+        span: LineSpan { start: 1, end: 3 },
+        text: "function build(): number {\n  return 1;\n}",
+    },
+};
+
+const MINIMAL_TSX: Minimal = Minimal {
+    source: "function Build() {\n  return <b />;\n}\n",
+    target: Row {
+        needle: "return <b />;",
+        kind: SourceUnitKind::Function,
+        name: Some("Build"),
+        span: LineSpan { start: 1, end: 3 },
+        text: "function Build() {\n  return <b />;\n}",
+    },
+};
+
+const MINIMAL_GO: Minimal = Minimal {
+    source: "package main\nfunc build() int {\n    return 1\n}\n",
+    target: Row {
+        needle: "return 1",
+        kind: SourceUnitKind::Function,
+        name: Some("build"),
+        span: LineSpan { start: 2, end: 4 },
+        text: "func build() int {\n    return 1\n}",
+    },
+};
+
+const MINIMAL_BASH: Minimal = Minimal {
+    source: "build() {\n  echo hi\n}\n",
+    target: Row {
+        needle: "echo hi",
+        kind: SourceUnitKind::Function,
+        name: Some("build"),
+        span: LineSpan { start: 1, end: 3 },
+        text: "build() {\n  echo hi\n}",
+    },
+};
+
+const MINIMAL_KOTLIN: Minimal = Minimal {
+    source: "fun build(): Int {\n    return 1\n}\n",
+    target: Row {
+        needle: "return 1",
+        kind: SourceUnitKind::Function,
+        name: Some("build"),
+        span: LineSpan { start: 1, end: 3 },
+        text: "fun build(): Int {\n    return 1\n}",
+    },
+};
 
 /// Assert no recognized declaration holds `needle`, by point and by line.
 ///

@@ -3,7 +3,7 @@ use std::path::Path;
 use pedant_syntax::{SyntaxLanguage, syntax_language};
 use pedant_types::{CapabilityAnalysis, Language};
 
-use crate::{attribution, bash, go, javascript, manifest, python};
+use crate::{attribution, bash, go, javascript, kotlin, manifest, python};
 
 /// Analyze a package manifest or hook-entrypoint file for capabilities.
 ///
@@ -48,5 +48,6 @@ pub fn analyze_file(path: &Path, source: &str, language: Language) -> Capability
         }
         Language::Go => go::analyze(&file, source),
         Language::Bash => bash::analyze(&file, source),
+        Language::Kotlin => kotlin::analyze(&file, source),
     }
 }

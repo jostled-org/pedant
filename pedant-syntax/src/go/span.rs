@@ -82,3 +82,29 @@ impl GoFactSpan {
         self.end_column
     }
 }
+
+/// The extent one specification returns.
+///
+/// A sole specification returns its whole `type`, `const`, or `var`
+/// declaration, so the keyword opens the text; one inside a parenthesized group
+/// returns only its own range. The grammar states a group as `seq(keyword,
+/// choice(spec, seq('(', …, ')')))`, so an ungrouped specification closes its
+/// declaration and a grouped one is always followed by at least the closing
+/// parenthesis. Reading the last child answers that, where a fixed child index
+/// would answer wrongly for `type /* note */ (`.
+pub(super) fn spec_span(spec: Node<'_>, holder: Option<Node<'_>>) -> GoFactSpan {
+    let widened = holder
+        .filter(|holder| is_sole_spec(*holder, spec))
+        .unwrap_or(spec);
+    GoFactSpan::of_node(widened)
+}
+
+/// Whether a specification is all its declaration states.
+fn is_sole_spec(holder: Node<'_>, spec: Node<'_>) -> bool {
+    let mut cursor = holder.walk();
+    matches!(
+        holder.kind(),
+        "type_declaration" | "const_declaration" | "var_declaration"
+    ) && cursor.goto_last_child()
+        && cursor.node() == spec
+}

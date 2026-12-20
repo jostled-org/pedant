@@ -9,6 +9,10 @@
 #[path = "enclosing_unit_support/fixtures.rs"]
 mod fixtures;
 
+/// The closed vocabularies every coverage guard compares a table against.
+#[path = "enclosing_unit_support/variants.rs"]
+mod variants;
+
 #[path = "enclosing_unit_support/fixture_support.rs"]
 mod fixture_support;
 
@@ -33,6 +37,16 @@ mod session_probe;
 #[path = "enclosing_unit_support/session_cases.rs"]
 mod session_cases;
 
+/// Deeply nested sources, read in bounded time.
+#[cfg(any(
+    feature = "ts-javascript",
+    feature = "ts-typescript",
+    feature = "ts-go",
+    feature = "ts-kotlin"
+))]
+#[path = "enclosing_unit_support/nesting.rs"]
+mod nesting;
+
 /// Who may build a parser, and what a bound session may do. Needs `syn` to
 /// scan this crate's own source, so it carries the `rust` gate as well.
 #[cfg(all(feature = "rust", feature = "_ts"))]
@@ -54,17 +68,19 @@ mod model {
     #[cfg(any(feature = "rust", feature = "_ts"))]
     use pedant_syntax::enclosing_unit;
 
+    #[cfg(any(feature = "rust", feature = "_ts"))]
     use crate::fixtures;
+    use crate::variants;
     // The serialized spelling of every variant. Generated beside the variant
     // arrays themselves, so a variant the model gains fails to compile until
     // both this table and the array it feeds name it.
-    use crate::fixtures::{kind_name, language_name};
     #[cfg(any(feature = "rust", feature = "_ts"))]
     use crate::positions::point_of;
+    use crate::variants::{kind_name, language_name};
 
     #[test]
     fn serde_contract_uses_snake_case_and_public_fields() {
-        for language in fixtures::ALL_LANGUAGES {
+        for language in variants::ALL_LANGUAGES {
             let name = language_name(language);
             let encoded = serde_json::to_value(language).expect("language serializes");
             assert_eq!(encoded, json!(name), "{language:?} serializes as {name}");
@@ -73,7 +89,7 @@ mod model {
             assert_eq!(decoded, language);
         }
 
-        for kind in fixtures::ALL_KINDS {
+        for kind in variants::ALL_KINDS {
             let name = kind_name(kind);
             let encoded = serde_json::to_value(kind).expect("kind serializes");
             assert_eq!(encoded, json!(name), "{kind:?} serializes as {name}");
@@ -167,223 +183,19 @@ mod model {
         }
         crate::fixture_support::assert_covered(
             reached,
-            fixtures::ALL_LANGUAGES,
+            crate::variants::ALL_LANGUAGES,
             "extraction backend",
         );
     }
 }
 
-mod syntax_language {
-    use std::path::Path;
+/// Which language a path names, for syntax dispatch and for capabilities.
+#[path = "enclosing_unit_support/syntax_language.rs"]
+mod syntax_language;
 
-    use pedant_syntax::{FileClassification, SyntaxLanguage, classify_path, detect_language};
-    use pedant_types::Language;
-
-    use crate::fixtures::ALL_LANGUAGES;
-
-    #[test]
-    fn rust_is_syntax_only() {
-        let path = Path::new("pedant-syntax/src/lib.rs");
-        let source = "fn main() {}\n";
-
-        assert_eq!(
-            pedant_syntax::syntax_language(path, source),
-            Some(SyntaxLanguage::Rust)
-        );
-        assert_eq!(classify_path(path), FileClassification::Rust);
-        assert_eq!(classify_path(path).language(), None);
-        assert_eq!(detect_language(path, source), None);
-    }
-
-    #[test]
-    fn a_svelte_component_is_a_container_with_no_language_of_its_own() {
-        let path = Path::new("web/src/App.svelte");
-        let source = "<script>let a;</script>\n";
-
-        assert_eq!(classify_path(path), FileClassification::Component);
-        assert_eq!(classify_path(path).language(), None);
-        assert_eq!(detect_language(path, source), None);
-        assert_eq!(pedant_syntax::syntax_language(path, source), None);
-        // A shebang names no language for a component either: capability
-        // routing and syntax dispatch read the same rule.
-        let shebang = "#!/bin/bash\n<p>x</p>\n";
-        assert_eq!(detect_language(path, shebang), None);
-        assert_eq!(pedant_syntax::syntax_language(path, shebang), None);
-    }
-
-    #[test]
-    fn tsx_precedes_typescript_classification() {
-        let tsx = Path::new("web/App.tsx");
-        assert_eq!(
-            pedant_syntax::syntax_language(tsx, ""),
-            Some(SyntaxLanguage::Tsx)
-        );
-        assert_eq!(
-            classify_path(tsx),
-            FileClassification::Source(Language::TypeScript),
-            "capability classification of .tsx is unchanged"
-        );
-
-        for path in ["web/app.ts", "web/app.mts"] {
-            assert_eq!(
-                pedant_syntax::syntax_language(Path::new(path), ""),
-                Some(SyntaxLanguage::TypeScript),
-                "{path} keeps the TypeScript grammar"
-            );
-        }
-        assert_eq!(
-            SyntaxLanguage::from(Language::TypeScript),
-            SyntaxLanguage::TypeScript,
-            "capability TypeScript never converts to Tsx"
-        );
-    }
-
-    /// `(path, source, expected)` over manifest, shebang, and unsupported rules.
-    ///
-    /// `setup.py` states its rule in a named test instead: it is the one path
-    /// where syntax dispatch and capability classification disagree, the same
-    /// way Rust and `.tsx` are the two languages they disagree about.
-    ///
-    /// `.jsx` and `.cts` are here because they were `Unsupported` until the
-    /// extension arms named them: every such file answered nothing, so a row
-    /// that only asserts the language would have passed before the arms
-    /// existed too. `.jsx` names the plain JavaScript grammar rather than a JSX
-    /// dialect of its own, which the JavaScript backend's own case extracts
-    /// through.
-    const DETECTION_CASES: [(&str, &str, Option<SyntaxLanguage>); 15] = [
-        ("pkg/package.json", "", None),
-        ("pkg/pyproject.toml", "", None),
-        ("pkg/Makefile", "", None),
-        ("pkg/notes.txt", "", None),
-        ("pkg/hook", "", None),
-        (
-            "pkg/hook",
-            "#!/usr/bin/env python3\nimport os\n",
-            Some(SyntaxLanguage::Python),
-        ),
-        (
-            "pkg/hook",
-            "#!/bin/bash\necho hi\n",
-            Some(SyntaxLanguage::Bash),
-        ),
-        (
-            "pkg/hook",
-            "#!/usr/bin/env node\n",
-            Some(SyntaxLanguage::JavaScript),
-        ),
-        ("pkg/app.py", "", Some(SyntaxLanguage::Python)),
-        ("pkg/app.js", "", Some(SyntaxLanguage::JavaScript)),
-        ("web/App.jsx", "", Some(SyntaxLanguage::JavaScript)),
-        ("pkg/app.ts", "", Some(SyntaxLanguage::TypeScript)),
-        ("web/mod.cts", "", Some(SyntaxLanguage::TypeScript)),
-        ("pkg/main.go", "", Some(SyntaxLanguage::Go)),
-        ("pkg/run.sh", "", Some(SyntaxLanguage::Bash)),
-    ];
-
-    /// The two languages `DETECTION_CASES` states no row for, named rather than
-    /// left to a weaker check.
-    ///
-    /// Both fail this table's parity assertion by design, because capability
-    /// detection disagrees with syntax dispatch about them: it answers `None`
-    /// for Rust and `TypeScript` for `.tsx`. `rust_is_syntax_only` and
-    /// `tsx_precedes_typescript_classification` state their rules instead.
-    const DETECTION_EXEMPT: [SyntaxLanguage; 2] = [SyntaxLanguage::Rust, SyntaxLanguage::Tsx];
-
-    /// Assert every syntax language reaches [`DETECTION_CASES`], or is exempt.
-    ///
-    /// The table is a fixed list, so a seventh language could otherwise arrive
-    /// with a detection rule and no row. Exemption is exact in both directions:
-    /// an exempt language that gains a row fails here too, so the list cannot
-    /// go stale.
-    ///
-    /// Its own case rather than a call from the table test below. The guard
-    /// reads nothing from that test, and as a case the harness names it: a
-    /// deleted or reordered call site can no longer retire it in silence.
-    #[test]
-    fn every_language_states_a_detection_rule() {
-        for language in ALL_LANGUAGES {
-            let listed = DETECTION_CASES
-                .iter()
-                .any(|(.., expected)| *expected == Some(language));
-            assert_eq!(
-                listed,
-                !DETECTION_EXEMPT.contains(&language),
-                "{language:?} states a detection rule here unless a named test states it"
-            );
-        }
-    }
-
-    /// Whether a file is extractable never depends on its shebang.
-    ///
-    /// A manifest filename claims a path before any extension does, so
-    /// `setup.py` classifies as `Manifest` and names no language. Falling
-    /// through to the shebang rule would then make the same file Python for one
-    /// author and nothing for the next. The extension answers instead: source
-    /// that is also a manifest resolves, and a manifest that is not source does
-    /// not.
-    #[test]
-    fn a_manifest_answers_the_same_with_and_without_a_shebang() {
-        for (path, expected) in [
-            ("pkg/setup.py", Some(SyntaxLanguage::Python)),
-            ("pkg/package.json", None),
-            ("pkg/pyproject.toml", None),
-            ("pkg/Makefile", None),
-            ("pkg/justfile", None),
-        ] {
-            let path = Path::new(path);
-            for source in ["", "#!/usr/bin/env node\nconsole.log(1)\n"] {
-                assert_eq!(
-                    pedant_syntax::syntax_language(path, source),
-                    expected,
-                    "{} with source {source:?}",
-                    path.display()
-                );
-            }
-        }
-    }
-
-    /// `env` takes its own options before the interpreter it runs.
-    ///
-    /// `#!/usr/bin/env -S python3` resolved to `-S`, which names no language,
-    /// so a script written the portable way went undetected.
-    #[test]
-    fn env_options_precede_the_interpreter_name() {
-        let path = Path::new("pkg/hook");
-        for source in [
-            "#!/usr/bin/env -S python3\nimport os\n",
-            "#!/usr/bin/env -S python3 -u\nimport os\n",
-        ] {
-            assert_eq!(
-                pedant_syntax::syntax_language(path, source),
-                Some(SyntaxLanguage::Python),
-                "{source:?} names python3"
-            );
-            assert_eq!(
-                detect_language(path, source),
-                Some(Language::Python),
-                "{source:?} names python3 for capability routing too"
-            );
-        }
-    }
-
-    #[test]
-    fn manifest_shebang_and_unsupported_paths_follow_existing_rules() {
-        for (path, source, expected) in DETECTION_CASES {
-            let path = Path::new(path);
-            assert_eq!(
-                pedant_syntax::syntax_language(path, source),
-                expected,
-                "{} with source {source:?}",
-                path.display()
-            );
-            assert_eq!(
-                pedant_syntax::syntax_language(path, source),
-                detect_language(path, source).map(SyntaxLanguage::from),
-                "non-Rust syntax detection tracks the existing capability rules"
-            );
-        }
-    }
-}
+/// Kotlin paths, in every build: classification reads the path alone.
+#[path = "enclosing_unit_support/kotlin_classification.rs"]
+mod kotlin_classification;
 
 #[path = "enclosing_unit_support/dispatch.rs"]
 mod dispatch;
@@ -418,6 +230,11 @@ mod go_fact_source;
 #[path = "enclosing_unit_support/go_facts.rs"]
 mod go_facts;
 
+/// What a short Go source states at the edge of one fact.
+#[cfg(feature = "ts-go")]
+#[path = "enclosing_unit_support/go_fact_edges.rs"]
+mod go_fact_edges;
+
 /// What that inventory states as the type of every name the source binds.
 #[cfg(feature = "ts-go")]
 #[path = "enclosing_unit_support/go_type_facts.rs"]
@@ -432,11 +249,22 @@ mod go_fact_limits;
 #[path = "enclosing_unit_support/bash.rs"]
 mod bash;
 
+/// The Kotlin structure table, current Kotlin syntax, and its units.
+#[cfg(feature = "ts-kotlin")]
+#[path = "enclosing_unit_support/kotlin/mod.rs"]
+mod kotlin;
+
 /// What a Svelte component's regions are, and where each sits.
 #[cfg(feature = "ts-svelte")]
 #[path = "enclosing_unit_support/svelte.rs"]
 mod svelte;
 
+/// How deep and how long a component may be, read in bounded time.
+#[cfg(feature = "ts-svelte")]
+#[path = "enclosing_unit_support/svelte_limits.rs"]
+mod svelte_limits;
+
+/// The view of a component that the grammar parses.
 #[cfg(feature = "ts-svelte")]
 #[path = "enclosing_unit_support/svelte_view.rs"]
 mod svelte_view;
@@ -449,7 +277,8 @@ mod svelte_view;
     feature = "ts-javascript",
     feature = "ts-typescript",
     feature = "ts-go",
-    feature = "ts-bash"
+    feature = "ts-bash",
+    feature = "ts-kotlin"
 ))]
 #[path = "enclosing_unit_support/kind_coverage.rs"]
 mod kind_coverage;
@@ -462,7 +291,8 @@ mod kind_coverage;
     feature = "ts-javascript",
     feature = "ts-typescript",
     feature = "ts-go",
-    feature = "ts-bash"
+    feature = "ts-bash",
+    feature = "ts-kotlin"
 ))]
 #[path = "enclosing_unit_support/structure_inventory/mod.rs"]
 mod structure_inventory;

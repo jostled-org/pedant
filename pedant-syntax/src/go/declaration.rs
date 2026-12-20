@@ -1,7 +1,7 @@
 //! The declarations one Go source states, and which grammar nodes state them.
 
 use crate::go::context::{FactContext, named_children, text};
-use crate::go::span::GoFactSpan;
+use crate::go::span::{GoFactSpan, spec_span};
 use crate::go::written_type::{ReadType, WrittenType, result_type, type_parts};
 use crate::tree_sitter::Node;
 
@@ -157,8 +157,10 @@ impl<'source> GoDeclarationFact<'source> {
 /// a declaration written somewhere the model states no node for: a `type`,
 /// `const`, or `var` inside a function body binds a local name rather than
 /// declaring a package member.
+///
+/// `holder` is the node that holds this one, as the walk passed it.
 pub(super) fn declarations_at<'source>(
-    node: Node<'_>,
+    (node, holder): (Node<'_>, Option<Node<'_>>),
     kind: &str,
     source: &'source str,
     context: FactContext,
@@ -188,10 +190,15 @@ pub(super) fn declarations_at<'source>(
             context.declaration_kind == Some(GoDeclarationKind::Interface),
             context.declaration,
         ),
-        "type_spec" => package_spec(node, declared_kind(node), source, context),
-        "type_alias" => package_spec(node, GoDeclarationKind::TypeAlias, source, context),
-        "const_spec" => package_names(node, GoDeclarationKind::Constant, source, context),
-        "var_spec" => package_names(node, GoDeclarationKind::Variable, source, context),
+        "type_spec" => package_spec((node, holder), declared_kind(node), source, context),
+        "type_alias" => package_spec(
+            (node, holder),
+            GoDeclarationKind::TypeAlias,
+            source,
+            context,
+        ),
+        "const_spec" => package_names((node, holder), GoDeclarationKind::Constant, source, context),
+        "var_spec" => package_names((node, holder), GoDeclarationKind::Variable, source, context),
         "field_declaration" => struct_members(node, source, context),
         "type_elem" => interface_embed(node, source, context),
         _ => Box::new([]),
@@ -289,7 +296,7 @@ fn callable_declaration<'source>(
 
 /// A package-level `type` specification or alias.
 fn package_spec<'source>(
-    node: Node<'_>,
+    (node, holder): (Node<'_>, Option<Node<'_>>),
     kind: GoDeclarationKind,
     source: &'source str,
     context: FactContext,
@@ -301,7 +308,7 @@ fn package_spec<'source>(
     named
         .map(|name| {
             constrained(
-                declaration(kind, name, spec_span(node), source, context, None),
+                declaration(kind, name, spec_span(node, holder), source, context, None),
                 states_general_terms(node),
             )
         })
@@ -340,16 +347,19 @@ fn sole_term(element: Node<'_>) -> Option<Node<'_>> {
 
 /// Every name one package-level `const` or `var` specification states.
 fn package_names<'source>(
-    node: Node<'_>,
+    (node, holder): (Node<'_>, Option<Node<'_>>),
     kind: GoDeclarationKind,
     source: &'source str,
     context: FactContext,
 ) -> Box<[GoDeclarationFact<'source>]> {
     match context.at_file_scope() {
-        true => named_children(node)
-            .iter()
-            .map(|&name| declaration(kind, name, spec_span(node), source, context, None))
-            .collect(),
+        true => {
+            let span = spec_span(node, holder);
+            named_children(node)
+                .iter()
+                .map(|&name| declaration(kind, name, span, source, context, None))
+                .collect()
+        }
         false => Box::new([]),
     }
 }
@@ -471,29 +481,4 @@ fn declared_kind(node: Node<'_>) -> GoDeclarationKind {
         Some("interface_type") => GoDeclarationKind::Interface,
         _ => GoDeclarationKind::DefinedType,
     }
-}
-
-/// The extent one specification returns.
-///
-/// A sole specification returns its whole `type`, `const`, or `var`
-/// declaration, so the keyword opens the text; one inside a parenthesized group
-/// returns only its own range. The grammar states a group as `seq(keyword,
-/// choice(spec, seq('(', …, ')')))`, so an ungrouped specification closes its
-/// declaration and a grouped one is always followed by at least the closing
-/// parenthesis. One sibling read answers that, where a fixed child index would
-/// answer wrongly for `type /* note */ (`.
-fn spec_span(spec: Node<'_>) -> GoFactSpan {
-    let widened = spec
-        .parent()
-        .filter(|parent| is_sole_spec(*parent, spec))
-        .unwrap_or(spec);
-    GoFactSpan::of_node(widened)
-}
-
-/// Whether a specification is all its declaration states.
-fn is_sole_spec(parent: Node<'_>, spec: Node<'_>) -> bool {
-    matches!(
-        parent.kind(),
-        "type_declaration" | "const_declaration" | "var_declaration"
-    ) && spec.next_sibling().is_none()
 }

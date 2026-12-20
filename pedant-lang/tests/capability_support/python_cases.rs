@@ -180,3 +180,27 @@ fn python_findings_have_language_set() {
         );
     }
 }
+
+/// An alias is a plain name, so the receiver of a long call chain is not read
+/// whole at every link.
+#[cfg(feature = "ts-python")]
+#[test]
+fn a_long_call_chain_beside_an_alias_reads_in_bounded_time() {
+    const LIMIT: std::time::Duration = std::time::Duration::from_secs(20);
+    let link = format!(".then(\"{}\")", "x".repeat(60));
+    let source = format!(
+        "import requests as r\nwork{}\nr.get(u)\n",
+        link.repeat(150_000)
+    );
+    let started = std::time::Instant::now();
+    let profile = analyze_file(Path::new("test.py"), &source, Language::Python).into_profile();
+    let elapsed = started.elapsed();
+    assert!(
+        profile
+            .findings
+            .iter()
+            .any(|finding| &*finding.evidence == "r.get" && finding.location.line == 3),
+        "the call on the alias is found"
+    );
+    assert!(elapsed < LIMIT, "took {elapsed:?}");
+}

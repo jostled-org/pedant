@@ -5,7 +5,7 @@
 [![dependencies](https://deps.rs/crate/pedant/latest/status.svg)](https://deps.rs/crate/pedant)
 [![license](https://img.shields.io/crates/l/pedant)](LICENSE-MIT)
 
-**pedant** maps what code can do — network access, filesystem operations, crypto, process execution — across Rust, Python, JavaScript/TypeScript, Svelte, Go, and Bash. It hashes dependency source on every build and alerts when capabilities change. A supply chain attack that adds `file_read` or `env_access` to a library is caught before the compromised code runs.
+**pedant** maps what code can do — network access, filesystem operations, crypto, process execution — across Rust, Python, JavaScript/TypeScript, Svelte, Go, Bash, and Kotlin. It hashes dependency source on every build and alerts when capabilities change. A supply chain attack that adds `file_read` or `env_access` to a library is caught before the compromised code runs.
 
 ## What it catches
 
@@ -175,7 +175,7 @@ Pedant is built from the same pinned commit as the action — no registry fetch,
 ## Capability Detection
 
 ```bash
-# Rust, Python, JS/TS, Go, Bash — language detected automatically
+# Rust, Python, JS/TS, Go, Bash, Kotlin — language detected automatically
 pedant capabilities src scripts deploy
 
 # Attestation: capability profile + SHA-256 source hash + crate identity

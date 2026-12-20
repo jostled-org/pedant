@@ -55,7 +55,7 @@ mod regions {
 
     use crate::attribution;
     use crate::javascript;
-    use crate::string_analysis::detect_string_literal_findings;
+    use crate::string_analysis::{EndpointLiterals, detect_string_literal_findings};
 
     /// Every region's analysis, relocated, after the markup's literal values.
     pub(super) fn read(file: &Arc<str>, component: &Component) -> CapabilityAnalysis {
@@ -106,7 +106,13 @@ mod regions {
             })
             .collect();
         let mut findings = Vec::new();
-        detect_string_literal_findings(file, &literals, component.markup, &mut findings);
+        detect_string_literal_findings(
+            file,
+            &literals,
+            component.markup,
+            EndpointLiterals::Report,
+            &mut findings,
+        );
         attribution::envelope::not_applicable(findings.into_boxed_slice())
     }
 }

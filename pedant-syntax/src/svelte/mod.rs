@@ -10,6 +10,7 @@
 //! The markup's own facts that no region holds, its directives, its element
 //! names, and its literal attribute values, are listed beside the regions.
 
+mod depth;
 mod error;
 mod extract;
 mod lexer;

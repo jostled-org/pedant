@@ -134,6 +134,25 @@ const BASH_SOURCE: &str = concat!(
     "}\n",                              // 12
 );
 
+/// Kotlin states no local function, so its nesting is a method in a class
+/// nested in another class.
+#[cfg(feature = "ts-kotlin")]
+const KOTLIN_SOURCE: &str = concat!(
+    "import java.net.Socket\n",                 // 1
+    "\n",                                       // 2
+    "class Outer {\n",                          // 3
+    "    class Inner {\n",                      // 4
+    "        fun handle() {\n",                 // 5
+    "            val token = \"kt-é-inner\"\n", // 6
+    "        }\n",                              // 7
+    "    }\n",                                  // 8
+    "}\n",                                      // 9
+    "\n",                                       // 10
+    "fun handle() {\n",                         // 11
+    "    val token = \"kt-outer\"\n",           // 12
+    "}\n",                                      // 13
+);
+
 #[cfg(feature = "ts-python")]
 const PYTHON_CASE: SessionCase = SessionCase {
     language: SyntaxLanguage::Python,
@@ -362,6 +381,53 @@ const BASH_CASE: SessionCase = SessionCase {
     broken_needle: "broken",
 };
 
+#[cfg(feature = "ts-kotlin")]
+const KOTLIN_CASE: SessionCase = SessionCase {
+    language: SyntaxLanguage::Kotlin,
+    source: KOTLIN_SOURCE,
+    code_point_owner: Anchored {
+        kind: SourceUnitKind::Method,
+        name: "handle",
+        line: 5,
+        column: 9,
+    },
+    probes: &[
+        Probe {
+            needle: "import java.net",
+            owner: None,
+        },
+        Probe {
+            needle: "kt-outer",
+            owner: Some(Anchored {
+                kind: SourceUnitKind::Function,
+                name: "handle",
+                line: 11,
+                column: 1,
+            }),
+        },
+        Probe {
+            needle: "class Inner",
+            owner: Some(Anchored {
+                kind: SourceUnitKind::Class,
+                name: "Inner",
+                line: 4,
+                column: 5,
+            }),
+        },
+        Probe {
+            needle: "class Outer",
+            owner: Some(Anchored {
+                kind: SourceUnitKind::Class,
+                name: "Outer",
+                line: 3,
+                column: 1,
+            }),
+        },
+    ],
+    broken: "fun handle( {\n    val token = \"broken\"\n",
+    broken_needle: "broken",
+};
+
 /// Every session case this build links a grammar for.
 ///
 /// One array with a `cfg` per element, so a disabled grammar removes its case
@@ -381,6 +447,8 @@ fn enabled_cases() -> Box<[SessionCase]> {
         GO_CASE,
         #[cfg(feature = "ts-bash")]
         BASH_CASE,
+        #[cfg(feature = "ts-kotlin")]
+        KOTLIN_CASE,
     ]
     .into_iter()
     .collect()

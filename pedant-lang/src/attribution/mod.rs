@@ -13,7 +13,7 @@
 //! an empty symbol list.
 
 //! Both owners are named where they are called, rather than re-exported here.
-//! A re-export would need the same five-feature disjunction the module below
+//! A re-export would need the same six-feature disjunction the module below
 //! already carries — once for `seal`, and again for the envelope route a
 //! grammar-less backend takes — so the predicate would be written three times
 //! and would have to be kept identical. One `cfg` on one module is the whole
@@ -26,7 +26,8 @@ pub(crate) mod envelope;
     feature = "ts-javascript",
     feature = "ts-typescript",
     feature = "ts-go",
-    feature = "ts-bash"
+    feature = "ts-bash",
+    feature = "ts-kotlin"
 ))]
 pub(crate) mod anchors;
 
@@ -35,6 +36,7 @@ pub(crate) mod anchors;
     feature = "ts-javascript",
     feature = "ts-typescript",
     feature = "ts-go",
-    feature = "ts-bash"
+    feature = "ts-bash",
+    feature = "ts-kotlin"
 ))]
 pub(crate) mod symbols;

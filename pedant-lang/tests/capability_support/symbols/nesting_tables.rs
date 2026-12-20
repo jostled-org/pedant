@@ -162,3 +162,44 @@ pub(crate) const BASH_NESTED_ROWS: [Row; 3] = [
         owned_by(CapabilitySymbolKind::Function, "handle", 8, 1),
     ),
 ];
+
+/// A Kotlin function local to another states no structure, so the outer
+/// function owns what the local one holds; a method of the same name is a
+/// different callable.
+#[cfg(feature = "ts-kotlin")]
+pub(crate) const KOTLIN_NESTED_SOURCE: &str = concat!(
+    "fun handle() {\n",                                      // 1
+    "    fun local() {\n",                                   // 2
+    "        val token = \"https://inner.example.test\"\n",  // 3
+    "    }\n",                                               // 4
+    "    val token = \"https://outer.example.test\"\n",      // 5
+    "}\n",                                                   // 6
+    "\n",                                                    // 7
+    "class Worker {\n",                                      // 8
+    "    fun handle() {\n",                                  // 9
+    "        val token = \"https://method.example.test\"\n", // 10
+    "    }\n",                                               // 11
+    "}\n",                                                   // 12
+);
+
+#[cfg(feature = "ts-kotlin")]
+pub(crate) const KOTLIN_NESTED_ROWS: [Row; 3] = [
+    literal_row(
+        3,
+        21,
+        "https://inner.example.test",
+        owned_by(CapabilitySymbolKind::Function, "handle", 1, 1),
+    ),
+    literal_row(
+        5,
+        17,
+        "https://outer.example.test",
+        owned_by(CapabilitySymbolKind::Function, "handle", 1, 1),
+    ),
+    literal_row(
+        10,
+        21,
+        "https://method.example.test",
+        owned_by(CapabilitySymbolKind::Method, "handle", 9, 5),
+    ),
+];

@@ -134,7 +134,8 @@ pub(crate) fn backend(language: SyntaxLanguage) -> Option<Backend> {
         | SyntaxLanguage::TypeScript
         | SyntaxLanguage::Tsx
         | SyntaxLanguage::Go
-        | SyntaxLanguage::Bash => Some(Backend::TreeSitter(language)),
+        | SyntaxLanguage::Bash
+        | SyntaxLanguage::Kotlin => Some(Backend::TreeSitter(language)),
         // Present only while a backend is absent: a language whose feature
         // this build disables selects nothing.
         #[cfg(not(all(feature = "rust", feature = "_ts")))]

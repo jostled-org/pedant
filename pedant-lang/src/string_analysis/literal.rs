@@ -57,6 +57,21 @@ impl Escapes {
     }
 }
 
+/// What opens a substitution inside one literal form, whose text the literal
+/// excludes.
+#[derive(Clone, Copy)]
+pub(super) enum Interpolation {
+    /// Nothing does: every character is the literal's own.
+    None,
+    /// `${` opens an expression that runs to its matching `}`: a JavaScript
+    /// template.
+    Braces,
+    /// A run of this many `$` opens an expression when `{` follows it and a
+    /// name when a letter or `_` follows it: a Kotlin string, where a
+    /// multi-dollar string sets the run. A shorter run is literal text.
+    Dollars(usize),
+}
+
 /// The lexical rules of one quoted-literal form.
 #[derive(Clone, Copy)]
 pub(super) struct LiteralForm {
@@ -67,8 +82,8 @@ pub(super) struct LiteralForm {
     pub(super) width: usize,
     /// Which characters a backslash escapes.
     pub(super) escapes: Escapes,
-    /// Whether `${` opens an interpolation whose text the literal excludes.
-    pub(super) interpolates: bool,
+    /// What opens a substitution the literal's text excludes.
+    pub(super) interpolation: Interpolation,
     /// Whether an unescaped newline belongs to the literal. Where it does not,
     /// the newline leaves the literal unterminated.
     pub(super) spans_lines: bool,
@@ -81,7 +96,7 @@ impl LiteralForm {
             quote,
             width: 1,
             escapes: Escapes::All,
-            interpolates: false,
+            interpolation: Interpolation::None,
             spans_lines: false,
         }
     }
@@ -105,8 +120,22 @@ pub(super) fn record_literal(
     lines: &mut Lines,
     results: &mut Vec<Literal>,
 ) -> usize {
-    let (line, column) = lines.location(position);
-    let (content, end) = read_literal(source, position, form, lines);
+    record_prefixed_literal(source, position, position, form, lines, results)
+}
+
+/// Read the literal of `form` whose delimiter sits at `quote`, and record it
+/// where its prefix opens at `opens`: a Kotlin multi-dollar string starts at
+/// its first `$`, ahead of its quote.
+pub(super) fn record_prefixed_literal(
+    source: &str,
+    opens: usize,
+    quote: usize,
+    form: LiteralForm,
+    lines: &mut Lines,
+    results: &mut Vec<Literal>,
+) -> usize {
+    let (line, column) = lines.location(opens);
+    let (content, end) = read_literal(source, quote, form, lines);
     results.extend(content.map(|value| (value, line, column)));
     end
 }
@@ -136,9 +165,8 @@ fn read_literal(
                 literal.push('\n');
                 cursor += 1;
             }
-            '$' if form.interpolates && bytes.get(cursor + 1) == Some(&b'{') => {
-                cursor = skip_interpolation(bytes, cursor + 2, lines);
-            }
+            // No form is delimited by `$`, so this arm never hides a close.
+            '$' => cursor = read_dollar(source, cursor, form.interpolation, lines, &mut literal),
             _ if form.delimits_at(bytes, cursor) => {
                 let content = (!literal.is_empty()).then(|| literal.into_boxed_str());
                 return (content, cursor + form.width);
@@ -150,6 +178,38 @@ fn read_literal(
         }
     }
     (None, cursor)
+}
+
+/// The byte after the run of `$` at `dollar`, and after the substitution its
+/// last signs open, if they open one. Every other sign is text.
+///
+/// The run is counted once, so a long run that opens nothing is read once.
+fn read_dollar(
+    source: &str,
+    dollar: usize,
+    interpolation: Interpolation,
+    lines: &mut Lines,
+    literal: &mut String,
+) -> usize {
+    let signs = source.as_bytes()[dollar..]
+        .iter()
+        .take_while(|&&byte| byte == b'$')
+        .count();
+    let after = dollar + signs;
+    let needed = match interpolation {
+        Interpolation::None => usize::MAX,
+        Interpolation::Braces => 1,
+        Interpolation::Dollars(run) => run,
+    };
+    let substitution = (signs >= needed)
+        .then(|| substitution_after(source, after, interpolation))
+        .flatten();
+    let text = signs - substitution.map_or(0, |_| needed);
+    literal.extend(std::iter::repeat_n('$', text));
+    match substitution {
+        Some(substitution) => skip_substitution(source, substitution, lines),
+        None => after,
+    }
 }
 
 /// The character that starts at byte `position`, if one does.
@@ -169,6 +229,43 @@ pub(super) fn skip_escape(source: &str, backslash: usize, lines: &mut Lines) -> 
         }
         Some(character) => escaped + character.len_utf8(),
         None => escaped,
+    }
+}
+
+/// One substitution a literal holds: an expression in braces, or a bare name.
+#[derive(Clone, Copy)]
+enum Substitution {
+    /// `${`: the expression's first byte.
+    Expression(usize),
+    /// `$name`: the name's first byte.
+    Name(usize),
+}
+
+/// The substitution that a long enough run of `$` opens when it ends before
+/// `after`, if what stands there lets it.
+fn substitution_after(
+    source: &str,
+    after: usize,
+    interpolation: Interpolation,
+) -> Option<Substitution> {
+    match (interpolation, char_at(source, after)?) {
+        (Interpolation::None, _) => None,
+        (_, '{') => Some(Substitution::Expression(after + 1)),
+        (Interpolation::Dollars(_), next) if next.is_alphabetic() || next == '_' => {
+            Some(Substitution::Name(after))
+        }
+        _ => None,
+    }
+}
+
+/// The byte after one substitution.
+fn skip_substitution(source: &str, substitution: Substitution, lines: &mut Lines) -> usize {
+    match substitution {
+        Substitution::Expression(start) => skip_interpolation(source.as_bytes(), start, lines),
+        Substitution::Name(start) => source[start..]
+            .char_indices()
+            .find(|&(_, character)| !(character.is_alphanumeric() || character == '_'))
+            .map_or(source.len(), |(offset, _)| start + offset),
     }
 }
 

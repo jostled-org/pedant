@@ -4,8 +4,8 @@
 # every backend to `pedant-syntax`.
 #
 # Every tree-sitter crate moved to `pedant-syntax`, so `pedant-lang` must:
-#   * expose exactly `default` plus its six `ts-*` features,
-#   * keep the six-entry `default` array,
+#   * expose exactly `default` plus its seven `ts-*` features,
+#   * keep the seven-entry `default` array,
 #   * map each grammar's `ts-X` to `pedant-syntax/ts-X` and nothing else, and
 #     `ts-svelte` to `pedant-syntax/ts-svelte` plus this crate's own
 #     `ts-javascript` and `ts-typescript`, whose tree tier reads a
@@ -67,12 +67,13 @@ predicate='
 | ($found | length) == 1
   and ($syntax | length) == 1
   and (($found[0].features | keys)
-       == ["default", "ts-bash", "ts-go", "ts-javascript", "ts-python", "ts-svelte",
-           "ts-typescript"])
+       == ["default", "ts-bash", "ts-go", "ts-javascript", "ts-kotlin", "ts-python",
+           "ts-svelte", "ts-typescript"])
   and (($found[0].features.default | sort)
-       == (["ts-python", "ts-javascript", "ts-typescript", "ts-go", "ts-bash", "ts-svelte"]
+       == (["ts-python", "ts-javascript", "ts-typescript", "ts-go", "ts-bash", "ts-svelte",
+            "ts-kotlin"]
            | sort))
-  and (["python", "javascript", "typescript", "go", "bash"]
+  and (["python", "javascript", "typescript", "go", "bash", "kotlin"]
        | all($found[0].features["ts-\(.)"] == ["pedant-syntax/ts-\(.)"]))
   and (($found[0].features["ts-svelte"] | sort)
        == ["pedant-syntax/ts-svelte", "ts-javascript", "ts-typescript"])

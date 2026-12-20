@@ -14,8 +14,8 @@ use pedant_syntax::{
 use crate::fixture_support::{
     Minimal, assert_matches_row, extraction_enabled, minimal_declaration,
 };
-use crate::fixtures::ALL_LANGUAGES;
 use crate::positions::point_of;
+use crate::variants::ALL_LANGUAGES;
 
 /// Every language answers its minimal declaration, or answers nothing, and
 /// which one it does is the feature list this build was compiled with.

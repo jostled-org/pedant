@@ -9,9 +9,10 @@ pub enum ComponentError {
     NoTree,
     /// The Svelte grammar could not read the component whole.
     Syntax {
-        /// One-based line of the first error.
+        /// One-based line of the first error, or of a place near it when the
+        /// component made the grammar read it over and over.
         line: usize,
-        /// One-based UTF-8 byte column of the first error.
+        /// One-based UTF-8 byte column of the same place.
         column: usize,
     },
 }

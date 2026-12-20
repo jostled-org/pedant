@@ -7,8 +7,8 @@
 //!
 //! Each language owner keeps its own authority. Go structures are projected
 //! from [`GoFileFacts`](crate::go::GoFileFacts), the sole Go grammar inventory
-//! in this workspace. JavaScript, TypeScript, Python, and Bash share one
-//! bounded walk of a bound tree. Rust reaches `syn`. No source is walked twice
+//! in this workspace. JavaScript, TypeScript, Python, Bash, and Kotlin share
+//! one bounded walk of a bound tree. Rust reaches `syn`. No source is walked twice
 //! for one inventory, and no backend states a second declaration recognizer of
 //! its own.
 //!
@@ -39,6 +39,10 @@ mod go;
 /// kinds the unit model declares.
 #[cfg(feature = "rust")]
 pub(crate) mod items;
+/// Kotlin's rows of the grammar-node table, reached only through
+/// [`recognize`]'s Kotlin arm.
+#[cfg(feature = "ts-kotlin")]
+mod kotlin;
 /// The one grammar-node table for every language a tree-sitter walk answers
 /// for. Crate-visible because both readers take it: the structure walk beside it
 /// and the enclosing-unit recognizer in `extract::ts`, which narrows the same

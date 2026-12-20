@@ -17,6 +17,11 @@ include!("integration_support/workspace_discovery.rs");
 #[path = "integration_support/script_check.rs"]
 mod script_check;
 
+/// `pedant capabilities` and `pedant gate` on Kotlin sources and Gradle
+/// Kotlin scripts.
+#[path = "integration_support/kotlin_check.rs"]
+mod kotlin_check;
+
 /// Rust data flows exist only at the semantic tier, so the whole module is
 /// selected with it.
 #[cfg(feature = "semantic")]

@@ -194,7 +194,13 @@ fn authority_at(relative: &str, path: &Path) -> Option<ProjectAuthority> {
         Language::Go => Some(ProjectAuthority::GoModule {
             path: Box::from(relative),
         }),
-        Language::Python | Language::JavaScript | Language::TypeScript | Language::Bash => None,
+        // A Gradle file is not a manifest pedant resolves, so Kotlin has no
+        // project authority.
+        Language::Python
+        | Language::JavaScript
+        | Language::TypeScript
+        | Language::Bash
+        | Language::Kotlin => None,
     }
 }
 

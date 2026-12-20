@@ -52,6 +52,11 @@ mod gate_grouping_cases;
 #[path = "index_support/script_style_cases.rs"]
 mod script_style_cases;
 
+/// Kotlin sources in a crate: their role, findings, and language filter.
+/// Same `#[path]` reason.
+#[path = "index_support/kotlin_cases.rs"]
+mod kotlin_cases;
+
 /// Recovery of a poisoned index lock. Same `#[path]` reason.
 #[path = "index_support/recovery_cases.rs"]
 mod recovery_cases;

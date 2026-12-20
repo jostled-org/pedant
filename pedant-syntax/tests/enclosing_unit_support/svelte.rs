@@ -307,3 +307,23 @@ fn error_column(error: &ComponentError) -> usize {
         ComponentError::NoTree => 0,
     }
 }
+
+/// An attribute may hold as many expressions as its value has room for, so
+/// they share its name.
+#[test]
+fn the_expressions_of_an_attribute_share_its_name() {
+    let read = component("<p title=\"{a} {b}\"></p>\n").expect("the component parses");
+    let names: Vec<_> = read
+        .regions
+        .iter()
+        .filter_map(|region| match &region.role {
+            RegionRole::Expression(ExpressionSite::Attribute(name)) => Some(name),
+            _ => None,
+        })
+        .collect();
+    let [first, second] = names[..] else {
+        panic!("two expressions, not {names:?}");
+    };
+    assert_eq!(&**first, "title");
+    assert!(std::sync::Arc::ptr_eq(first, second));
+}

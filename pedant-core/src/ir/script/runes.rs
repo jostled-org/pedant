@@ -6,10 +6,13 @@
 //! the whole of a module, is in, because a write in markup answers for a
 //! declaration in the script.
 
+use std::collections::BTreeSet;
+
 use pedant_syntax::tree_sitter::{Node, node_text};
 
 use crate::ir::IrSpan;
 
+use super::around::Around;
 use super::facts::{ScriptSite, ScriptSiteKind};
 use super::syntax::{callee_text, code_children, first_argument, is_function, span_of};
 
@@ -62,17 +65,18 @@ pub(super) struct RuneFacts {
 }
 
 impl RuneFacts {
-    /// Record what `node` declares or writes.
-    pub(super) fn visit(&mut self, node: Node<'_>, source: &[u8]) {
+    /// Record what `node` declares or writes, where `around` stands at it.
+    pub(super) fn visit(&mut self, node: Node<'_>, around: &Around<'_, '_>, source: &[u8]) {
         if node.kind() == "variable_declarator" {
             self.declarator(node, source);
         }
         if is_function(node) {
             let parameters = parameter_parts(node);
-            self.declared.extend(names_in(&parameters, source));
+            self.declared
+                .extend(names_in(parameters, source).into_iter().map(Box::from));
         }
         if let Some(target) = written_target(node) {
-            self.write_targets(target, source);
+            self.write_targets(target, around, source);
         }
     }
 
@@ -102,7 +106,8 @@ impl RuneFacts {
         let Some(pattern) = node.child_by_field_name("name") else {
             return;
         };
-        self.declared.extend(names_in(&[pattern], source));
+        self.declared
+            .extend(names_in(vec![pattern], source).into_iter().map(Box::from));
         let Some(value) = node.child_by_field_name("value") else {
             return;
         };
@@ -115,16 +120,18 @@ impl RuneFacts {
         }
     }
 
-    fn write_targets(&mut self, target: Node<'_>, source: &[u8]) {
+    /// Record a write to each name in `target`. A nearer declaration that binds
+    /// the name is open around the write.
+    fn write_targets(&mut self, target: Node<'_>, around: &Around<'_, '_>, source: &[u8]) {
         let names = match target.kind() {
             "identifier" => vec![target],
-            "array_pattern" | "object_pattern" => pattern_names(target),
+            "array_pattern" | "object_pattern" => pattern_names(vec![target]),
             _ => Vec::new(),
         };
         let writes = names.into_iter().map(|name| {
             let text = node_text(name, source);
             Write {
-                shadowed: shadowed(name, text, source),
+                shadowed: around.binds(text),
                 named: Named {
                     name: text.into(),
                     span: span_of(name),
@@ -146,27 +153,33 @@ pub(super) fn judge(
     bound: &[Box<str>],
     template: &[Box<str>],
 ) -> Vec<ScriptSite> {
+    let template: BTreeSet<&str> = template.iter().map(|name| &**name).collect();
+    let fixed: BTreeSet<&str> = facts
+        .props
+        .iter()
+        .filter(|prop| !prop.bindable)
+        .map(|prop| &*prop.name)
+        .collect();
     let unbindable = facts
         .writes
         .iter()
-        .filter(|write| !write.shadowed && !template.contains(&write.named.name))
+        .filter(|write| !write.shadowed)
         .filter(|write| {
-            facts
-                .props
-                .iter()
-                .any(|prop| prop.name == write.named.name && !prop.bindable)
+            let name = &*write.named.name;
+            fixed.contains(name) && !template.contains(name)
         })
         .map(|write| site(ScriptSiteKind::UnbindablePropWrite, &write.named));
+    let written: BTreeSet<&str> = facts
+        .writes
+        .iter()
+        .map(|write| &write.named.name)
+        .chain(bound)
+        .map(|name| &**name)
+        .collect();
     let unwritten = facts
         .states
         .iter()
-        .filter(|state| !bound.contains(&state.name))
-        .filter(|state| {
-            facts
-                .writes
-                .iter()
-                .all(|write| write.named.name != state.name)
-        })
+        .filter(|state| !written.contains(&*state.name))
         .map(|state| site(ScriptSiteKind::UnwrittenState, state));
     unbindable.chain(unwritten).collect()
 }
@@ -243,21 +256,11 @@ fn is_primitive(value: Node<'_>) -> bool {
     PRIMITIVES.contains(&value.kind())
 }
 
-/// Whether a declaration between `name` and its script's top level binds
-/// `text`: a parameter, a block's declaration, a loop or `catch` variable.
-fn shadowed(name: Node<'_>, text: &str, source: &[u8]) -> bool {
-    let mut current = name.parent();
-    while let Some(scope) = current {
-        let parts = binding_parts(scope);
-        if names_in(&parts, source)
-            .iter()
-            .any(|bound| &**bound == text)
-        {
-            return true;
-        }
-        current = scope.parent();
-    }
-    false
+/// The names `scope` binds inside itself: a function its parameters, a block its
+/// declarations, a loop or a `catch` its variable. A script's top level is no
+/// scope here.
+pub(super) fn names_bound_in<'s>(scope: Node<'_>, source: &'s [u8]) -> Vec<&'s str> {
+    names_in(binding_parts(scope), source)
 }
 
 /// The patterns through which `scope` binds names inside itself.
@@ -269,8 +272,9 @@ fn binding_parts(scope: Node<'_>) -> Vec<Node<'_>> {
             .collect(),
         "for_statement" => scope
             .child_by_field_name("initializer")
-            .map(declarator_names)
-            .unwrap_or_default(),
+            .into_iter()
+            .flat_map(declarator_names)
+            .collect(),
         // `for (x of xs)` without a keyword assigns an outer `x`.
         "for_in_statement" => scope
             .child_by_field_name("kind")
@@ -302,30 +306,37 @@ fn declarator_names(declaration: Node<'_>) -> Vec<Node<'_>> {
 }
 
 /// Every name the patterns bind, as text.
-fn names_in(patterns: &[Node<'_>], source: &[u8]) -> Vec<Box<str>> {
-    patterns
-        .iter()
-        .flat_map(|pattern| pattern_names(*pattern))
-        .map(|name| Box::from(node_text(name, source)))
+fn names_in<'s>(patterns: Vec<Node<'_>>, source: &'s [u8]) -> Vec<&'s str> {
+    pattern_names(patterns)
+        .into_iter()
+        .map(|name| node_text(name, source))
         .collect()
 }
 
-/// The names a pattern binds. Only binding positions are entered, so a
-/// default value, which reads names and binds none, adds nothing.
-fn pattern_names(pattern: Node<'_>) -> Vec<Node<'_>> {
-    let bound = match pattern.kind() {
-        "identifier" | "shorthand_property_identifier_pattern" => return vec![pattern],
-        "assignment_pattern" | "object_assignment_pattern" => {
-            pattern.child_by_field_name("left").into_iter().collect()
-        }
-        "pair_pattern" => pattern.child_by_field_name("value").into_iter().collect(),
-        "required_parameter" | "optional_parameter" => {
-            pattern.child_by_field_name("pattern").into_iter().collect()
-        }
-        "array_pattern" | "object_pattern" | "rest_pattern" | "formal_parameters" => {
-            code_children(pattern).collect()
-        }
-        _ => Vec::new(),
-    };
-    bound.into_iter().flat_map(pattern_names).collect()
+/// The names the patterns bind, in no order. Only binding positions are entered,
+/// so a default value, which reads names and binds none, adds nothing.
+///
+/// The positions still to enter are held in a list, because a pattern may nest
+/// deeper than a thread's stack.
+fn pattern_names(patterns: Vec<Node<'_>>) -> Vec<Node<'_>> {
+    let mut names = Vec::new();
+    let mut waiting = patterns;
+    while let Some(pattern) = waiting.pop() {
+        let field = match pattern.kind() {
+            "identifier" | "shorthand_property_identifier_pattern" => {
+                names.push(pattern);
+                continue;
+            }
+            "assignment_pattern" | "object_assignment_pattern" => "left",
+            "pair_pattern" => "value",
+            "required_parameter" | "optional_parameter" => "pattern",
+            "array_pattern" | "object_pattern" | "rest_pattern" | "formal_parameters" => {
+                waiting.extend(code_children(pattern));
+                continue;
+            }
+            _ => continue,
+        };
+        waiting.extend(pattern.child_by_field_name(field));
+    }
+    names
 }

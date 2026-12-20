@@ -2,7 +2,7 @@
 
 use pedant_syntax::tree_sitter::{Node, node_text};
 
-use crate::ir::tree::children;
+use crate::ir::tree::{children, code_children, unparenthesized};
 
 use super::catches::{self, Catches};
 use super::context::{Called, Context, Thrown, provides};
@@ -10,10 +10,7 @@ use super::declarations;
 use super::extensions::TopLevel;
 use super::facts::{CaughtType, KotlinSite, KotlinSiteKind};
 use super::found::Found;
-use super::syntax::{
-    call_name, child_of_kind, code_children, is_label, member_parts, takes_function,
-    unparenthesized,
-};
+use super::syntax::{call_name, child_of_kind, is_label, member_parts, takes_function};
 use super::values::Values;
 
 /// The standard library's scope functions.

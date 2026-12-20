@@ -412,6 +412,21 @@ fn error_tree_falls_back_to_the_text_tier() {
     assert_text_tier(&format!("{TEXT_TIER_SOURCE}{BROKEN_TAIL}"));
 }
 
+/// A name ends where its letters do, in any alphabet: a longer name that holds
+/// a listed one is another name, in either tier.
+#[test]
+fn a_longer_name_in_any_alphabet_is_another_name() {
+    let path = "src/main/kotlin/A.kt";
+    for name in ["myProcessBuilder", "éProcessBuilder", "外ProcessBuilder"] {
+        let whole = format!("val a = {name}(\"ls\")\n");
+        let broken = format!("{whole}{BROKEN_TAIL}");
+        for source in [whole, broken] {
+            let found = kotlin(&source, path).profile.findings;
+            assert!(found.is_empty(), "{source}: {found:?}");
+        }
+    }
+}
+
 /// One `@file:[…]` list holds several annotations, and one line holds several
 /// file annotations. Each fetches code in either tier.
 #[test]

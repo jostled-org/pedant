@@ -9,7 +9,7 @@
 //! stand on its own line, so a header ends where the next part is not one of
 //! these.
 
-use super::patterns::is_gradle_plugin;
+use super::patterns::{is_gradle_plugin, is_identifier};
 use crate::string_analysis::kotlin_code_view;
 
 /// The keywords that open a declaration Gradle can apply as a plugin.
@@ -66,11 +66,6 @@ pub(super) fn declares_plugin(source: &str) -> bool {
 /// Whether `view[at..end]` stands as a whole word.
 fn is_word(view: &str, at: usize, end: usize) -> bool {
     !view[..at].ends_with(is_identifier) && !view[end..].starts_with(is_identifier)
-}
-
-/// Whether `character` can continue a Kotlin identifier.
-fn is_identifier(character: char) -> bool {
-    character.is_alphanumeric() || character == '_'
 }
 
 /// Whether the declaration whose keyword stands between `before` and `header`

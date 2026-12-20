@@ -2,7 +2,7 @@
 
 use pedant_syntax::tree_sitter::{Node, node_text};
 
-use crate::ir::tree::{children, sole};
+use crate::ir::tree::unparenthesized;
 
 /// The node kinds that begin a function body: a callback, a method, or a
 /// declaration.
@@ -23,18 +23,6 @@ pub(super) fn is_function(node: Node<'_>) -> bool {
 /// Whether `node` is a function declared `async`.
 pub(super) fn is_async_function(node: Node<'_>) -> bool {
     is_function(node) && node.child(0).is_some_and(|first| first.kind() == "async")
-}
-
-/// `node` with any parentheses around it taken off.
-pub(super) fn unparenthesized(node: Node<'_>) -> Node<'_> {
-    let mut inner = node;
-    while inner.kind() == "parenthesized_expression" {
-        match code_children(inner).next() {
-            Some(child) => inner = child,
-            None => return inner,
-        }
-    }
-    inner
 }
 
 /// The object and member names of a `member_expression`, the object's only when
@@ -70,11 +58,6 @@ pub(super) fn first_argument(node: Node<'_>) -> Option<Node<'_>> {
     first.map(unparenthesized)
 }
 
-/// The one code child of `node`, if it has exactly one.
-pub(super) fn sole_child(node: Node<'_>) -> Option<Node<'_>> {
-    sole(code_children(node))
-}
-
 /// The text of the callee of a call when it is a name or a member of one:
 /// `$effect`, `$effect.pre`, `f`.
 pub(super) fn callee_text<'s>(node: Node<'_>, source: &'s [u8]) -> Option<&'s str> {
@@ -89,9 +72,4 @@ pub(super) fn callee_text<'s>(node: Node<'_>, source: &'s [u8]) -> Option<&'s st
             object.is_some_and(|object| object.kind() == "identifier")
         })
         .map(|callee| node_text(callee, source))
-}
-
-/// The named children of `node` that are code rather than comments.
-pub(super) fn code_children<'tree>(node: Node<'tree>) -> impl Iterator<Item = Node<'tree>> {
-    children(node).filter(|child| child.is_named() && child.kind() != "comment")
 }

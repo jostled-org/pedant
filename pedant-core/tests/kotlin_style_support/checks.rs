@@ -47,9 +47,9 @@ const CONTROL_FLOW: &[Row] = &[
         "fun f() {\n  for (a in b) { while (c) { try { d() } finally { e() } } }\n}\n",
         Some((2, 30, "max-depth", "nesting depth 3 exceeds limit of 2")),
     ),
-    // A lambda adds no level.
+    // A lambda adds no level to what it holds.
     (
-        "fun f() {\n  for (a in b) { while (c) { d { e { g() } } } }\n}\n",
+        "fun f() {\n  for (a in b) { c { while (d) { e() } } }\n}\n",
         None,
     ),
     (

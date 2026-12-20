@@ -14,6 +14,7 @@ use super::headers;
 use super::patterns::{
     CLOCK_DATE, EXEC_REGISTRATIONS, EXEC_TASK, EXTERNAL, MEMBER_CALLS, NAMED_CALLS, PROCESS_BLOCKS,
     QUALIFIED_CALLS, SCRIPT_ANNOTATION_CAPABILITIES, SCRIPT_ANNOTATIONS, import_pattern,
+    is_identifier,
 };
 use crate::sink::Sink;
 
@@ -191,23 +192,16 @@ fn occurrences<'a>(
 
 /// Whether the text around `start..end` gives the fragment its `shape`.
 fn fits(line: &str, start: usize, end: usize, shape: Shape) -> bool {
-    let bytes = line.as_bytes();
-    let before_free = start == 0 || !is_identifier(bytes[start - 1]) || bytes[start] == b'.';
-    let after = bytes.get(end).copied();
-    let next = line[end..].trim_start().as_bytes().first().copied();
-    before_free
+    let begins = !line[..start].ends_with(is_identifier) || line[start..].starts_with('.');
+    let after = &line[end..];
+    let ends = !after.starts_with(is_identifier);
+    let next = after.trim_start();
+    begins
         && match shape {
-            Shape::Call => after == Some(b'('),
-            Shape::Invoked => {
-                matches!(next, Some(b'(' | b'{')) && !after.is_some_and(is_identifier)
-            }
-            Shape::Block => next == Some(b'{') && !after.is_some_and(is_identifier),
-            Shape::Word => !after.is_some_and(is_identifier),
-            Shape::Modifier => matches!(after, Some(b' ' | b'\t')),
+            Shape::Call => after.starts_with('('),
+            Shape::Invoked => ends && next.starts_with(['(', '{']),
+            Shape::Block => ends && next.starts_with('{'),
+            Shape::Word => ends,
+            Shape::Modifier => after.starts_with([' ', '\t']),
         }
-}
-
-/// Whether `byte` can continue a Kotlin identifier.
-fn is_identifier(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric() || byte == b'_'
 }

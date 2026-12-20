@@ -2,8 +2,10 @@
 
 use pedant_syntax::tree_sitter::Node;
 
+use crate::ir::tree::code_children;
+
 use super::declarations::segments;
-use super::syntax::{child_of_kind, code_children, has_modifier, text_of_kind};
+use super::syntax::{child_of_kind, has_modifier, text_of_kind};
 
 /// Calls that run the lambda they are given as a coroutine, and `suspend`,
 /// which makes a lambda a suspend function.

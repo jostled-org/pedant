@@ -2,11 +2,13 @@
 
 use pedant_syntax::tree_sitter::Node;
 
+use crate::ir::tree::code_children;
+
 use crate::ir::IrSpan;
 
 use super::declarations::segments;
 use super::facts::{KotlinSite, KotlinSiteKind};
-use super::syntax::{child_of_kind, code_children};
+use super::syntax::child_of_kind;
 
 /// What the top-level declarations seen so far are.
 #[derive(Debug)]

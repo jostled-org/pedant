@@ -2,11 +2,11 @@
 
 use pedant_syntax::tree_sitter::{Node, node_text};
 
+use crate::ir::tree::code_children;
+
 use super::context::{Context, annotations};
 use super::facts::KotlinSiteKind;
-use super::syntax::{
-    call_name, child_of_kind, code_children, has_modifier, property_name, text_of_kind,
-};
+use super::syntax::{call_name, child_of_kind, has_modifier, property_name, text_of_kind};
 
 /// Types other than `Mutable…` whose values change in place. Each is also the
 /// name of the call that makes one.

@@ -2,12 +2,10 @@
 
 use pedant_syntax::tree_sitter::{Node, node_text};
 
-use crate::ir::tree::{lines_of, span_of};
+use crate::ir::tree::{code_children, lines_of, sole_child, span_of, unparenthesized};
 
 use super::facts::{ScriptClass, ScriptFunction};
-use super::syntax::{
-    code_children, is_function, member_parts, plain_name, sole_child, unparenthesized,
-};
+use super::syntax::{is_function, member_parts, plain_name};
 
 /// The declarations without a body that still state a parameter list.
 const SIGNATURE_KINDS: &[&str] = &[

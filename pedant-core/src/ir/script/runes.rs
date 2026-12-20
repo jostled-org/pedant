@@ -11,11 +11,11 @@ use std::collections::BTreeSet;
 use pedant_syntax::tree_sitter::{Node, node_text};
 
 use crate::ir::IrSpan;
-use crate::ir::tree::span_of;
+use crate::ir::tree::{code_children, span_of};
 
 use super::around::Around;
 use super::facts::{ScriptSite, ScriptSiteKind};
-use super::syntax::{callee_text, code_children, first_argument, is_function};
+use super::syntax::{callee_text, first_argument, is_function};
 
 /// The expressions whose value is always a primitive, which nothing can change
 /// in place: literals, template literals, and unary results such as `-1`.

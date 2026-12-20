@@ -9,8 +9,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use pedant_syntax::tree_sitter::{Node, node_text};
 
+use crate::ir::tree::code_children;
+
 use super::facts::KotlinTypeGraph;
-use super::syntax::{child_of_kind, code_children, is_first_name, is_label, text_of_kind};
+use super::syntax::{child_of_kind, is_first_name, is_label, text_of_kind};
 
 /// The type the top-level declaration under visit connects others to.
 #[derive(Debug, Clone, Copy)]

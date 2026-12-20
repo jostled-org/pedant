@@ -1,7 +1,9 @@
 //! The facts one walk extracts from a Kotlin source: control flow in Rust's
 //! vocabulary, and callables.
 
-use pedant_core::ir::kotlin::{KotlinFacts, KotlinParseError, extract_kotlin};
+use pedant_core::ir::kotlin::{
+    CatchClause, CaughtType, KotlinFacts, KotlinParseError, KotlinSiteKind, extract_kotlin,
+};
 use pedant_core::ir::{BranchContext, ControlFlowKind, IrSpan};
 
 /// One construct: its line, column, kind, depth, and enclosing branch.
@@ -241,4 +243,68 @@ pub(crate) fn kotlin_error_tree_refuses_with_its_position() {
             format!("Kotlin syntax error at {line}:{column}")
         );
     }
+}
+
+/// Each site of `source`: its line, column, kind, and the spelling it names.
+fn sites(source: &str) -> Vec<(usize, usize, KotlinSiteKind, Box<str>)> {
+    facts(source)
+        .sites
+        .into_iter()
+        .map(|site| (site.span.line, site.span.column, site.kind, site.detail))
+        .collect()
+}
+
+/// Every kind of site, at its own start and under its own name.
+pub(crate) fn kotlin_sites_carry_kind_span_and_detail() {
+    use KotlinSiteKind as Kind;
+    let source = "\
+data class M(var n: Int)
+class C {
+    lateinit var a: A
+    val b = mutableListOf<Int>()
+    fun c(): Pair<Int, Int> = d
+}
+suspend fun f() {
+    val x = y!!
+    runCatching { g() }
+    GlobalScope.launch { h() }
+    runBlocking { i() }
+    withContext(Dispatchers.IO) { j() }
+    k.let { l -> l.also { m() } }
+    try { n() } catch (e: IOException) { throw P(\"q\") }
+}
+";
+    let clause = CatchClause {
+        caught: CaughtType::Other,
+        in_suspend: true,
+        after_cancellation: false,
+        is_empty: false,
+        throws: true,
+        ensures_active: false,
+    };
+    let call = Kind::RunBlockingCall {
+        outside_functions: false,
+    };
+    let expected = [
+        (1, 13, Kind::MutableDataClassProperty, "n"),
+        (3, 4, Kind::UnannotatedLateinit, "a"),
+        (4, 4, Kind::ExposedMutableProperty, "b"),
+        (5, 4, Kind::TupleDeclaration, "c"),
+        (8, 12, Kind::NotNullAssertion, "!!"),
+        (9, 4, Kind::SuspendedRunCatching, "runCatching"),
+        (10, 4, Kind::UnownedScope, "GlobalScope"),
+        (11, 4, call, "runBlocking"),
+        (12, 16, Kind::DispatcherReference, "Dispatchers.IO"),
+        (13, 4, Kind::NestedScopeFunctions, "let"),
+        (14, 16, Kind::CatchClause(clause), "IOException"),
+        (14, 41, Kind::ThrowWithoutCause, "P"),
+    ]
+    .map(|(line, column, kind, detail)| (line, column, kind, Box::from(detail)));
+    assert_eq!(sites(source), expected);
+
+    let extensions = "\nfun String.a() = 1\nfun String.b() = 2\n";
+    assert_eq!(
+        sites(extensions),
+        [(1, 0, Kind::OnlyExtensions, Box::from("String"))]
+    );
 }

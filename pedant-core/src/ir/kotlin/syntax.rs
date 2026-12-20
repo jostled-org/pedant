@@ -5,31 +5,7 @@
 
 use pedant_syntax::tree_sitter::{Node, node_text};
 
-use crate::ir::tree::{children, sole};
-
-/// The named children of `node` that are code rather than comments.
-pub(super) fn code_children<'tree>(node: Node<'tree>) -> impl Iterator<Item = Node<'tree>> {
-    children(node).filter(|child| {
-        child.is_named() && !matches!(child.kind(), "line_comment" | "multiline_comment")
-    })
-}
-
-/// The one code child of `node`, if it has exactly one.
-pub(super) fn sole_child(node: Node<'_>) -> Option<Node<'_>> {
-    sole(code_children(node))
-}
-
-/// What `node` holds, with parentheses around it taken off.
-pub(super) fn unparenthesized(node: Node<'_>) -> Node<'_> {
-    let mut inner = node;
-    while inner.kind() == "parenthesized_expression" {
-        let Some(held) = sole_child(inner) else {
-            break;
-        };
-        inner = held;
-    }
-    inner
-}
+use crate::ir::tree::{children, code_children};
 
 /// The first direct child of `node` of `kind`, named or not.
 pub(super) fn child_of_kind<'tree>(node: Node<'tree>, kind: &str) -> Option<Node<'tree>> {

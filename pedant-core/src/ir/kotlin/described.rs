@@ -2,7 +2,9 @@
 
 use pedant_syntax::tree_sitter::{Node, node_text};
 
-use super::syntax::{child_of_kind, code_children, member_parts, sole_child, text_of_kind};
+use crate::ir::tree::{code_children, sole_child};
+
+use super::syntax::{child_of_kind, member_parts, text_of_kind};
 
 /// Calls on an exception that give text or a number about it.
 const DESCRIPTIONS: &[&str] = &[

@@ -14,10 +14,8 @@
 
 use pedant_syntax::tree_sitter::Node;
 
-use crate::ir::tree::{children, span_of};
+use crate::ir::tree::{children, code_children, span_of};
 use crate::ir::{BranchContext, ControlFlowFact, ControlFlowKind, ElseInfo};
-
-use super::syntax::code_children;
 
 /// Where a node stands in the control flow around it. An `else if` link stands
 /// where its chain's leading `if` does.

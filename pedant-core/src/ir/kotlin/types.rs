@@ -4,13 +4,12 @@ use std::collections::BTreeSet;
 
 use pedant_syntax::tree_sitter::{Node, node_text};
 
-use crate::ir::tree::{children, span_of};
+use crate::ir::tree::{children, code_children, sole_child, span_of, unparenthesized};
 
 use super::callables::{expression_of, parameter_names};
 use super::facts::KotlinType;
 use super::syntax::{
-    child_of_kind, code_children, has_modifier, member_parts, property_name, sole_child,
-    takes_function, text_of_kind, unparenthesized,
+    child_of_kind, has_modifier, member_parts, property_name, takes_function, text_of_kind,
 };
 
 /// The name Kotlin gives a companion object that states none.

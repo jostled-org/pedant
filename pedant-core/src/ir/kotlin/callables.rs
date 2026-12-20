@@ -3,10 +3,10 @@
 
 use pedant_syntax::tree_sitter::{Node, node_text};
 
-use crate::ir::tree::{children, lines_of, span_of};
+use crate::ir::tree::{children, code_children, lines_of, span_of};
 
 use super::facts::KotlinCallable;
-use super::syntax::{child_of_kind, code_children, text_of_kind};
+use super::syntax::{child_of_kind, text_of_kind};
 
 /// The name an anonymous function has.
 const ANONYMOUS: &str = "<anonymous>";

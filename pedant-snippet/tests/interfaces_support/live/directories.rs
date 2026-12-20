@@ -65,7 +65,8 @@ fn nothing_else_unrecognized_rebuilds() {
 
 fn a_directory_moved_in_is_indexed() {
     let mut live = Live::watching();
-    live.tree().write("target/held/inner/Moved.kt", "class Moved\n");
+    live.tree()
+        .write("target/held/inner/Moved.kt", "class Moved\n");
     live.tree().rename("target/held", "moved");
     live.wait_for("the moved directory's source is indexed", |state| {
         admits(state, "moved/inner/Moved.kt").then_some(())
@@ -89,8 +90,7 @@ fn live_index_counts_a_directory_once() {
 fn live_index_reads_an_ignored_directory_that_holds_project_sources() {
     let live = Live::over(Tree::of(LIVE_REPOSITORY), &[]);
     live.tree().write(".gitignore", "generated/\n");
-    live.tree()
-        .write("crate-a/src/lib.rs", "mod generated;\n");
+    live.tree().write("crate-a/src/lib.rs", "mod generated;\n");
     live.apply(&[
         (".gitignore", ChangeKind::Created),
         ("crate-a/src/lib.rs", ChangeKind::Modified),
@@ -145,12 +145,17 @@ fn live_index_drops_the_files_of_a_directory_that_leaves() {
     let live = Live::over(Tree::of(LIVE_REPOSITORY), &[]);
     live.tree().write("broken/Cargo.toml", UNPARSABLE);
     live.apply(&[("broken/Cargo.toml", ChangeKind::Created)]);
-    assert!(issue_rows(&live.state()).iter().any(|row| row.contains("broken/")));
+    assert!(
+        issue_rows(&live.state())
+            .iter()
+            .any(|row| row.contains("broken/"))
+    );
 
     // A name that sorts between a directory and the files in it.
     live.tree().write("scripts-old/a.py", "a = 1\n");
     live.apply(&[("scripts-old/a.py", ChangeKind::Created)]);
-    live.tree().write("lone/go.mod", "module example.com/lone\n\ngo 1.22\n");
+    live.tree()
+        .write("lone/go.mod", "module example.com/lone\n\ngo 1.22\n");
     live.apply(&[("lone/go.mod", ChangeKind::Created)]);
 
     for name in ["scripts", "broken", "lone"] {
@@ -160,7 +165,11 @@ fn live_index_drops_the_files_of_a_directory_that_leaves() {
         live.applied(batch);
     }
     assert!(!admits(&live.state(), "scripts/tool.py"));
-    assert!(!issue_rows(&live.state()).iter().any(|row| row.contains("broken/")));
+    assert!(
+        !issue_rows(&live.state())
+            .iter()
+            .any(|row| row.contains("broken/"))
+    );
 
     for successor in [None, Some("a file in its place")] {
         let mut live = Live::watching();
@@ -200,5 +209,9 @@ fn live_index_drops_the_issue_of_an_unreadable_directory_that_leaves() {
     assert_eq!(is_stated, !is_bypassed);
     assert_eq!(batch.directories(), 1);
     live.applied(batch);
-    assert!(!issue_rows(&live.state()).iter().any(|row| row.contains("secret")));
+    assert!(
+        !issue_rows(&live.state())
+            .iter()
+            .any(|row| row.contains("secret"))
+    );
 }

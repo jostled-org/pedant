@@ -232,3 +232,8 @@ pub(super) fn row_named<T: Copy>(
 pub(super) fn is_gradle_plugin(type_name: &str, target: &str) -> bool {
     names(type_name, PLUGIN) && PLUGIN_TARGETS.iter().any(|known| names(target, known))
 }
+
+/// Whether `character` can continue a Kotlin identifier.
+pub(super) fn is_identifier(character: char) -> bool {
+    character.is_alphanumeric() || character == '_'
+}

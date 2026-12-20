@@ -2,13 +2,14 @@
 
 use pedant_syntax::tree_sitter::{Node, first_error, parse_bound, walk_levels};
 
+use crate::ir::tree::{code_children, sole_child, unparenthesized};
+
 use crate::ir::IrSpan;
 
 use super::around::Around;
 use super::error::ScriptParseError;
 use super::facts::{ScriptClass, ScriptControlFlow, ScriptFacts, ScriptFunction, ScriptSite};
 use super::runes::{self, RuneFacts};
-use super::syntax::{code_children, sole_child, unparenthesized};
 use super::{ScriptDialect, callables, legacy, nesting, sites};
 
 /// Parse `source` as `dialect` and state its facts.

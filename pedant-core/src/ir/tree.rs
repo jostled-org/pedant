@@ -4,6 +4,9 @@ use pedant_syntax::tree_sitter::Node;
 
 use super::IrSpan;
 
+/// The kinds the script and Kotlin grammars give a comment.
+const COMMENT_KINDS: &[&str] = &["comment", "line_comment", "multiline_comment"];
+
 /// Where `node` starts: a 1-based line and a 0-based column, as [`IrSpan`]
 /// states every position.
 pub(super) fn span_of(node: Node<'_>) -> IrSpan {
@@ -39,4 +42,26 @@ pub(super) fn sole<T>(mut items: impl Iterator<Item = T>) -> Option<T> {
         (Some(only), None) => Some(only),
         _ => None,
     }
+}
+
+/// The named children of `node` that are code rather than comments.
+pub(super) fn code_children<'tree>(node: Node<'tree>) -> impl Iterator<Item = Node<'tree>> {
+    children(node).filter(|child| child.is_named() && !COMMENT_KINDS.contains(&child.kind()))
+}
+
+/// The one code child of `node`, if it has exactly one.
+pub(super) fn sole_child(node: Node<'_>) -> Option<Node<'_>> {
+    sole(code_children(node))
+}
+
+/// `node` with any parentheses around it taken off.
+pub(super) fn unparenthesized(node: Node<'_>) -> Node<'_> {
+    let mut inner = node;
+    while inner.kind() == "parenthesized_expression" {
+        let Some(held) = code_children(inner).next() else {
+            break;
+        };
+        inner = held;
+    }
+    inner
 }

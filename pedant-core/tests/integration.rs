@@ -230,6 +230,7 @@ cases!(#[cfg(feature = "kotlin-ir")] kotlin_facts: [
     kotlin_control_flow_names_its_function_and_loops,
     kotlin_callables_carry_name_span_params_and_body_lines,
     kotlin_error_tree_refuses_with_its_position,
+    kotlin_sites_carry_kind_span_and_detail,
 ]);
 
 cases!(#[cfg(feature = "kotlin-ir")] kotlin_types: [

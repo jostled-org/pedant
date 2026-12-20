@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.0](https://github.com/jostled-org/pedant/compare/pedant-types-v0.19.0...pedant-types-v0.20.0) - 2026-12-20
+
+### Added
+
+- [**breaking**] detect capabilities in kotlin and bound deeply nested sources
+
 ## [0.19.0](https://github.com/jostled-org/pedant/compare/pedant-types-v0.18.2...pedant-types-v0.19.0) - 2026-12-08
 
 ### Added

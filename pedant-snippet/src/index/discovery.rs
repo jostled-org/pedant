@@ -225,6 +225,46 @@ pub(crate) fn recognized(path: &Path) -> Option<Language> {
     profile::reads(language).then_some(language)
 }
 
+/// How many entries of an ignored directory are read for a project's file.
+const IGNORED_ENTRY_LIMIT: usize = 10_000;
+
+/// Whether `directory`, which the ignore rules leave out, holds a file that a
+/// project loader reads: a manifest, or a source in a language it resolves.
+///
+/// A directory with more entries than the limit answers yes unread. A rebuild
+/// that finds nothing new costs time, and a source nobody reads is a wrong
+/// answer. An entry that cannot be read is passed over, because a loader cannot
+/// read it either.
+pub(crate) fn holds_project_file(directory: &Path) -> bool {
+    WalkBuilder::new(directory)
+        .standard_filters(false)
+        .follow_links(false)
+        .filter_entry(|entry| !is_excluded(entry))
+        .build()
+        .enumerate()
+        .any(|(position, entry)| {
+            position > IGNORED_ENTRY_LIMIT || entry.is_ok_and(|entry| is_project_file(&entry))
+        })
+}
+
+fn is_project_file(entry: &DirEntry) -> bool {
+    let is_dir = entry.file_type().is_some_and(|kind| kind.is_dir());
+    let name = entry.file_name();
+    !is_dir
+        && (name
+            .to_str()
+            .is_some_and(|name| authority_language(name).is_some())
+            || recognized(Path::new(name)).is_some_and(profile::resolves))
+}
+
+/// Whether one entry is named as a directory that no walk enters.
+fn is_excluded(entry: &DirEntry) -> bool {
+    entry
+        .file_name()
+        .to_str()
+        .is_some_and(|name| EXCLUDED_DIRECTORIES.contains(&name))
+}
+
 /// The walk, configured once.
 ///
 /// The crate's own ignore handling is switched off whole, and the entry filter
@@ -248,12 +288,8 @@ fn builder(root: &Path, rules: &Arc<Mutex<IgnoreRules>>) -> WalkBuilder {
 /// root is passed on rather than judged here, because admission's confinement
 /// test is the one that refuses a path outside the root.
 fn entered(root: &Path, rules: &Mutex<IgnoreRules>, entry: &DirEntry) -> bool {
-    let excluded = entry
-        .file_name()
-        .to_str()
-        .is_some_and(|name| EXCLUDED_DIRECTORIES.contains(&name));
     let is_dir = entry.file_type().is_some_and(|kind| kind.is_dir());
-    match (excluded, entry.path().strip_prefix(root)) {
+    match (is_excluded(entry), entry.path().strip_prefix(root)) {
         (true, _) => false,
         (false, Ok(relative)) => !held(rules).ignores(relative, is_dir),
         (false, Err(_)) => true,

@@ -4,7 +4,7 @@
 //! product: which languages a build parses, which graph producers it links, and
 //! — by what they never name — which parts of the linter it cannot reach. A
 //! table read out of the manifest would agree with whatever the manifest says,
-//! so it could not reject a tenth feature, a language that quietly became
+//! so it could not reject an eleventh feature, a language that quietly became
 //! unconditional, or a forwarding entry that reached the judgment surface.
 
 /// One `pedant-snippet` feature and the exact set it selects.
@@ -17,7 +17,7 @@ pub(crate) struct FeatureRow {
 
 /// The complete `[features]` table, closed.
 ///
-/// `default` is the installed binary's selection: all six supported languages
+/// `default` is the installed binary's selection: all seven supported languages
 /// and both graph producers. Every other row is one language or one graph
 /// producer, so a library consumer names the profile it wants.
 pub(crate) const FEATURE_ROWS: &[FeatureRow] = &[
@@ -30,6 +30,7 @@ pub(crate) const FEATURE_ROWS: &[FeatureRow] = &[
             "lang-typescript",
             "lang-python",
             "lang-bash",
+            "lang-kotlin",
             "graph-rust",
             "graph-go",
         ],
@@ -59,6 +60,10 @@ pub(crate) const FEATURE_ROWS: &[FeatureRow] = &[
         selects: &["pedant-syntax/ts-bash"],
     },
     FeatureRow {
+        feature: "lang-kotlin",
+        selects: &["pedant-syntax/ts-kotlin"],
+    },
+    FeatureRow {
         feature: "graph-rust",
         selects: &["lang-rust", "dep:pedant-core", "dep:pedant-graph"],
     },
@@ -77,7 +82,7 @@ pub(crate) const FEATURE_ROWS: &[FeatureRow] = &[
     },
 ];
 
-/// The six language features, in the order the closed language table states
+/// The seven language features, in the order the closed language table states
 /// them.
 pub(crate) const LANGUAGE_FEATURES: &[&str] = &[
     "lang-rust",
@@ -86,6 +91,7 @@ pub(crate) const LANGUAGE_FEATURES: &[&str] = &[
     "lang-typescript",
     "lang-python",
     "lang-bash",
+    "lang-kotlin",
 ];
 
 /// The two graph-producer features.

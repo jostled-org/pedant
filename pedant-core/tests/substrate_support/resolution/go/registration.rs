@@ -178,8 +178,9 @@ fn assert_the_grammar_edge_is_optional_and_narrow() {
         edge.get("version").and_then(toml::Value::as_str).is_some(),
         "{package}'s {dependency} edge must carry a published version"
     );
-    // The edge is shared with `script-ir`, so it names no grammar: each feature
-    // names its own, and a Go build links no script grammar through it.
+    // The edge is shared with `kotlin-ir` and `script-ir`, so it names no
+    // grammar: each feature names its own, and a Go build links neither the
+    // Kotlin grammar nor a script grammar through it.
     assert!(
         string_array(edge.get("features")).is_empty(),
         "{package}'s {dependency} edge must ask for no grammar of its own"

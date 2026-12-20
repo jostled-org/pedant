@@ -91,6 +91,7 @@ const LIVE_MODULES: &[&str] = &[
     "batch.rs",
     "change.rs",
     "core.rs",
+    "directory.rs",
     "error.rs",
     "fold.rs",
     "index.rs",
@@ -227,4 +228,4 @@ pub(crate) const MODULE_ROOTS: &[&str] = &[
 /// moved both sides by one and the count stayed green over a smaller product.
 /// Written down, a tree that lost a family — and with it every claim over that
 /// family — fails here.
-pub(crate) const PRODUCT_MODULE_COUNT: usize = 116;
+pub(crate) const PRODUCT_MODULE_COUNT: usize = 117;

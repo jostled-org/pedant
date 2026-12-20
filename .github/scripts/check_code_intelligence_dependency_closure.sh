@@ -12,7 +12,7 @@
 #     grammar named on the edge instead of behind a feature — would put a parser
 #     into every library consumer with nothing else turning red.
 #   * A build that selects one language links that grammar and no other. A
-#     consumer indexing Python must not pay for five parsers it will never
+#     consumer indexing Python must not pay for parsers it will never
 #     dispatch to.
 #   * No build, at any selection, reaches the judgment surface, the semantic
 #     tier, rust-analyzer, a process spawner, or a network client. This is the
@@ -319,6 +319,20 @@ check_tree_closure "code-intelligence snippet-lang-bash" \
     ${CODE_INTELLIGENCE_NO_OTHER_GRAMMAR[@]+"${CODE_INTELLIGENCE_NO_OTHER_GRAMMAR[@]}"} \
     "${UNIVERSAL_FORBIDS[@]}"
 
+profile_args snippet-lang-kotlin
+code_intelligence_no_other_grammar absent: tree-sitter-kotlin-codanna
+check_tree_closure "code-intelligence snippet-lang-kotlin" \
+    "${ROOT[@]}" ${CODE_INTELLIGENCE_ARGS[@]+"${CODE_INTELLIGENCE_ARGS[@]}"} -- \
+    "${SYNTAX_MEMBERS[@]}" \
+    "${BASE_EDGES[@]}" \
+    "${PRODUCT_EDGES[@]}" \
+    require:tree-sitter require:tree-sitter-kotlin-codanna \
+    feature:pedant-syntax/ts-kotlin feature:pedant-syntax/_ts_generic \
+    no-feature:pedant-syntax/rust \
+    no-feature:syn/visit \
+    ${CODE_INTELLIGENCE_NO_OTHER_GRAMMAR[@]+"${CODE_INTELLIGENCE_NO_OTHER_GRAMMAR[@]}"} \
+    "${UNIVERSAL_FORBIDS[@]}"
+
 # ---------------------------------------------------------------------------
 # Resolved languages: the substrate and the projector, and nothing above them.
 #
@@ -401,12 +415,14 @@ readonly INSTALLED=(
     require:tree-sitter-javascript
     require:tree-sitter-typescript
     require:tree-sitter-bash
+    require:tree-sitter-kotlin-codanna
     feature:pedant-syntax/rust
     feature:pedant-syntax/ts-go
     feature:pedant-syntax/ts-python
     feature:pedant-syntax/ts-javascript
     feature:pedant-syntax/ts-typescript
     feature:pedant-syntax/ts-bash
+    feature:pedant-syntax/ts-kotlin
     feature:pedant-syntax/_ts_generic
     feature:pedant-core/go-resolution
     feature:pedant-graph/go

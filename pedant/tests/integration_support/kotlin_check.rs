@@ -1,6 +1,6 @@
-//! `pedant capabilities` and `pedant gate` read Kotlin: a source reports its
-//! findings under the `kotlin` language, and a Gradle Kotlin script is judged
-//! by the build-script rules while ordinary Kotlin source is not.
+//! `pedant` reads Kotlin: `capabilities` reports its findings under the `kotlin`
+//! language, `gate` judges a Gradle Kotlin script by the build-script rules and
+//! ordinary Kotlin source not, and `check` judges the style of both.
 
 use std::fs;
 use std::path::Path;
@@ -142,5 +142,110 @@ fn gate_judges_gradle_scripts_as_build_hooks() {
             .iter()
             .all(|rule| !rule.starts_with("build-script-")),
         "ordinary Kotlin source runs at runtime, got {runtime:?}"
+    );
+}
+
+/// An `if` nested in an `if`.
+const NESTED_IF: &str = "\
+fun f(a: Boolean, b: Boolean) {
+    if (a) {
+        if (b) println(1)
+    }
+}
+";
+
+#[test]
+fn check_reports_kotlin_violations() {
+    let dir = tree(&[
+        ("src/main/kotlin/A.kt", NESTED_IF),
+        ("build.gradle.kts", NESTED_IF),
+    ]);
+    let run = pedant(
+        dir.path(),
+        &["check", "--format", "json", "build.gradle.kts", "src"],
+    );
+    let stdout = run.stdout.to_string();
+    assert_eq!(run.code(), Some(1), "{stdout}\n{}", run.stderr);
+    let report: Value = serde_json::from_str(&stdout).expect("check answers JSON");
+    let found: Box<[(&str, &str, u64, u64)]> = report["violations"]
+        .as_array()
+        .expect("a violation array")
+        .iter()
+        .map(|violation| {
+            assert!(
+                violation["fix"]
+                    .as_str()
+                    .is_some_and(|fix| fix.contains("Kotlin: one subject-less `when`")),
+                "the fix names Kotlin's alternatives: {violation}"
+            );
+            (
+                violation["file"].as_str().unwrap_or_default(),
+                violation["check"].as_str().unwrap_or_default(),
+                violation["line"].as_u64().unwrap_or_default(),
+                violation["column"].as_u64().unwrap_or_default(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        &*found,
+        &[
+            ("build.gradle.kts", "nested-if", 3, 9),
+            ("src/main/kotlin/A.kt", "nested-if", 3, 9),
+        ]
+    );
+}
+
+#[test]
+fn kotlin_syntax_error_is_reported_and_exits_2() {
+    let dir = tree(&[
+        ("src/Broken.kt", "fun ok() {}\nfun broken( {\n"),
+        ("src/Nested.kt", NESTED_IF),
+    ]);
+    let run = pedant(dir.path(), &["check", "src"]);
+    let (stdout, stderr) = (run.stdout.to_string(), run.stderr.to_string());
+    assert_eq!(run.code(), Some(2), "{stdout}\n{stderr}");
+    assert!(
+        stderr.contains("src/Broken.kt: Kotlin syntax error at 2:1"),
+        "{stderr}"
+    );
+    assert!(
+        stdout.contains("src/Nested.kt:3:9: nested-if"),
+        "the other file is still judged:\n{stdout}"
+    );
+
+    for command in ["capabilities", "gate"] {
+        let run = pedant(dir.path(), &[command, "src/Broken.kt"]);
+        assert_eq!(run.code(), Some(0), "{command}: {}", run.stderr);
+    }
+}
+
+#[test]
+fn a_disabled_path_skips_kotlin_style() {
+    let dir = tree(&[
+        ("gen/A.kt", NESTED_IF),
+        ("gen/Broken.kt", "fun broken( {\n"),
+        (".pedant.toml", "[overrides.\"gen/**\"]\nenabled = false\n"),
+    ]);
+    let run = pedant(dir.path(), &["check", "gen"]);
+    assert_eq!(run.code(), Some(0), "{}\n{}", run.stdout, run.stderr);
+}
+
+#[test]
+fn enabled_idiom_check_reports_with_its_fix() {
+    let dir = tree(&[
+        ("src/A.kt", "val a = b!!\n"),
+        (".pedant.toml", "check_not_null_assertion = true\n"),
+    ]);
+    let run = pedant(dir.path(), &["check", "--format", "json", "src"]);
+    let stdout = run.stdout.to_string();
+    assert_eq!(run.code(), Some(1), "{stdout}\n{}", run.stderr);
+    let report: Value = serde_json::from_str(&stdout).expect("check answers JSON");
+    let violation = &report["violations"][0];
+    assert_eq!(violation["check"], "not-null-assertion", "{stdout}");
+    assert!(
+        violation["fix"]
+            .as_str()
+            .is_some_and(|fix| fix.contains("requireNotNull")),
+        "{stdout}"
     );
 }

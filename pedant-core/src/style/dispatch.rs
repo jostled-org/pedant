@@ -12,7 +12,13 @@ pub fn check_style(ir: &FileIr, config: &CheckConfig) -> Vec<Violation> {
     let mut violations = Vec::new();
     let fp = &ir.file_path;
 
-    control_flow::check_control_flow(ir, config, fp, &mut violations);
+    control_flow::check_control_flow(
+        &ir.control_flow,
+        &control_flow::RUST_BRANCH_MESSAGES,
+        config,
+        fp,
+        &mut violations,
+    );
     forbidden::check_all_forbidden(ir, config, fp, &mut violations);
     dyn_dispatch::check_dyn_dispatch(ir, config, fp, &mut violations);
     dyn_dispatch::check_default_hasher_refs(ir, config, fp, &mut violations);

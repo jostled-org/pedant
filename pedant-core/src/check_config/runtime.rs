@@ -2,13 +2,14 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 use super::file::{
-    ConfigFile, FeatureBoundaryRule, FlatModuleFamily, ItemVisibilityRule, PathOverride,
+    ConfigFile, FeatureBoundaryRule, FlatModuleFamily, ItemVisibilityRule,
     default_else_chain_threshold, default_max_depth, default_max_function_body_lines,
     default_max_methods, default_max_params, default_module_root_files,
     default_source_file_deny_lines, default_source_file_warn_lines, default_test_api_patterns,
     default_test_support_feature,
 };
 use super::naming::NamingCheck;
+use super::path_override::PathOverride;
 use super::pattern::PatternCheck;
 use crate::pattern::matches_glob;
 
@@ -91,6 +92,20 @@ macro_rules! for_each_bool_check {
             "Flag a `svelte/store` import in a component.", check_store_in_component, false;
             "Flag Svelte 4 syntax that runes replace.", check_svelte_legacy_syntax, false;
             "Flag `{@html}` of a value that is not a literal.", check_raw_html, false;
+            "Flag the Kotlin not-null assertion `!!`.", check_not_null_assertion, false;
+            "Flag a Kotlin `catch` with no statement.", check_swallowed_exception, false;
+            "Flag an exception thrown in a Kotlin `catch` without the caught one.", check_dropped_exception_cause, false;
+            "Flag a Kotlin `catch` of every exception that never rethrows.", check_generic_catch, false;
+            "Flag coroutine cancellation caught and not rethrown.", check_swallowed_cancellation, false;
+            "Flag a coroutine launched in a scope nothing owns.", check_unstructured_coroutine, false;
+            "Flag `runBlocking` outside `main` and tests.", check_run_blocking, false;
+            "Flag a coroutine dispatcher named where it is used.", check_hardcoded_dispatcher, false;
+            "Flag a mutable collection or state visible outside its file.", check_exposed_mutable_state, false;
+            "Flag a `var` in a data class constructor.", check_mutable_data_class, false;
+            "Flag a `lateinit` property that nothing injects.", check_lateinit_usage, false;
+            "Flag a scope function inside another's lambda.", check_nested_scope_function, false;
+            "Flag a visible function or property declared as `Pair` or `Triple`.", check_tuple_return, false;
+            "Flag a file that only holds extensions of one type.", check_extension_dump_file, false;
         }
     };
 }

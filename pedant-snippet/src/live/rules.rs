@@ -15,7 +15,7 @@
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use crate::index::{CanonicalRoot, IgnoreRules};
+use crate::index::{CanonicalRoot, CodeIntelligenceState, IgnoreRules};
 
 use super::batch::EventBatch;
 use super::change::ObservedChange;
@@ -42,9 +42,10 @@ impl LiveRules {
     pub(super) fn normalized(
         &self,
         root: &CanonicalRoot,
+        published: &CodeIntelligenceState,
         observed: &[ObservedChange],
     ) -> EventBatch {
-        EventBatch::normalized(root, &mut self.held(), observed)
+        EventBatch::normalized(root, &mut self.held(), published, observed)
     }
 
     /// Open the rules again where the transaction that just ran changed them.

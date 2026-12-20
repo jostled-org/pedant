@@ -175,7 +175,7 @@ pub struct TypeInfo {
 }
 
 /// Else-branch metadata attached to `If` control flow nodes.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ElseInfo {
     /// Total branches in the if/else-if chain, when chained.
     pub chain_len: Option<usize>,
@@ -184,9 +184,9 @@ pub struct ElseInfo {
 }
 
 /// A control flow construct with nesting context.
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ControlFlowFact {
-    /// Discriminant: if, match, loop variant, or closure.
+    /// Discriminant: if, match, loop variant, `try`, or closure.
     pub kind: ControlFlowKind,
     /// Location of the keyword.
     pub span: IrSpan,
@@ -215,7 +215,9 @@ pub enum ControlFlowKind {
     WhileLoop,
     /// Bare `loop` (infinite).
     Loop,
-    /// Closure expression (counts as nesting).
+    /// `try`, with its handlers. Kotlin states one; Rust has no such construct.
+    Try,
+    /// Closure expression. It is a value, so it adds no level.
     Closure,
 }
 

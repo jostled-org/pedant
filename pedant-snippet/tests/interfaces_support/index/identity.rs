@@ -107,7 +107,7 @@ fn admitted_bytes_and_paths_participate() {
     );
 }
 
-/// One source in each of the six languages, recognized as that language, and
+/// One source in each of the seven languages, recognized as that language, and
 /// its digest reaching the identity.
 ///
 /// Every language separately, because a recognizer that stopped seeing one of
@@ -115,7 +115,7 @@ fn admitted_bytes_and_paths_participate() {
 /// row here stayed green — and a digest that reached the claim for Python
 /// proves nothing about the one this build takes for Bash.
 fn every_language_states_its_own_sources_and_digests() {
-    let rows: [(&str, &str, &str, Language); 6] = [
+    let rows: [(&str, &str, &str, Language); 7] = [
         (
             "a.rs",
             "pub fn a() {}\n",
@@ -152,12 +152,18 @@ fn every_language_states_its_own_sources_and_digests() {
             "a() {\n  echo two\n}\n",
             Language::Bash,
         ),
+        (
+            "a.kt",
+            "fun a() {}\n",
+            "fun a(): Int {\n    return 1\n}\n",
+            Language::Kotlin,
+        ),
     ];
 
     // Mapped over the table rather than pushed into a growing list, so the
-    // arity stays in the type: six rows in, six labelled digests out, and a
+    // arity stays in the type: seven rows in, seven labelled digests out, and a
     // row that returned nothing cannot shrink the set the guard below compares.
-    let identities: [(String, String); 6] = rows.map(|(path, source, edited, language)| {
+    let identities: [(String, String); 7] = rows.map(|(path, source, edited, language)| {
         let repository = Repository::of(&[(path, source)]);
         let state = indexed(&repository);
         let record = state

@@ -30,6 +30,7 @@ default = [
   "lang-typescript",
   "lang-python",
   "lang-bash",
+  "lang-kotlin",
   "graph-rust",
   "graph-go",
 ]
@@ -45,6 +46,7 @@ lang-javascript = ["pedant-syntax/ts-javascript"]
 lang-typescript = ["pedant-syntax/ts-typescript"]
 lang-python = ["pedant-syntax/ts-python"]
 lang-bash = ["pedant-syntax/ts-bash"]
+lang-kotlin = ["pedant-syntax/ts-kotlin"]
 
 # The two graph producers. Each one selects the resolution substrate and the
 # graph projector, and neither selects the judgment surface, the semantic tier,
@@ -137,6 +139,7 @@ features = [
   "lang-typescript",
   "lang-python",
   "lang-bash",
+  "lang-kotlin",
   "graph-rust",
   "graph-go",
 ]

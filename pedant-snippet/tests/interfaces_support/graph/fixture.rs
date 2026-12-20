@@ -183,6 +183,15 @@ publish() {
 publish
 ";
 
+/// One Kotlin source, which this build resolves no project for.
+pub const ANDROID_KOTLIN: &str = "\
+fun assemble(): Int = 1
+
+class Assembler {
+    fun emit(): Int = 1
+}
+";
+
 /// A Cargo manifest no loader can read, so the package it names states no slice.
 pub const BROKEN_MANIFEST: &str = "[package\nname = broken\n";
 
@@ -204,6 +213,7 @@ pub const SYNTAX_ONLY_SOURCES: &[(&str, &str)] = &[
     ("web/bundle.js", "bundle"),
     ("web/compile.ts", "compile"),
     ("scripts/publish.sh", "publish"),
+    ("android/Assemble.kt", "assemble"),
     ("broken/src/lib.rs", "stranded"),
 ];
 
@@ -237,6 +247,7 @@ pub fn repository() -> Repository {
             "{\n  \"compilerOptions\": { \"strict\": true }\n}\n",
         ),
         ("scripts/publish.sh", DEPLOY_SCRIPT),
+        ("android/Assemble.kt", ANDROID_KOTLIN),
         ("broken/Cargo.toml", BROKEN_MANIFEST),
         ("broken/src/lib.rs", STRANDED_LIBRARY),
     ]);

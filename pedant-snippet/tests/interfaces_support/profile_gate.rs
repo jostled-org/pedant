@@ -1,8 +1,8 @@
-//! The feature selection a mixed six-language claim needs, stated once.
+//! The feature selection a mixed-language claim needs, stated once.
 //!
 //! Three support trees make the same claim about the same repository — the index
 //! cases, the navigation cases, and the transport journeys — and none of them is
-//! answerable by a build that links four of the six languages or one of the two
+//! answerable by a build that links four of those languages or one of the two
 //! graph producers. The gate is written here rather than in each tree, because
 //! two copies of a feature list are two chances for a profile to compile one
 //! tree and skip the other.
@@ -13,12 +13,12 @@
 /// The one place the feature list is written. Both forms below expand through
 /// it, so a language added to the closed table is added here and nowhere else.
 ///
-/// All eight are named, including the two the graph features already forward
+/// All nine are named, including the two the graph features already forward
 /// to. `graph-rust = ["lang-rust", ...]` and `graph-go = ["lang-go", ...]` are
 /// statements in the manifest rather than in this gate, so a build that stopped
-/// forwarding either edge would compile the whole six-language journey tree
-/// against five grammars and say nothing. The gate claims to state the closed
-/// selection, so it states it.
+/// forwarding either edge would compile the whole mixed-language journey tree
+/// against one grammar too few and say nothing. The gate claims to state the
+/// closed selection, so it states it.
 macro_rules! complete_profile {
     ($($item:item)*) => {
         $(
@@ -29,6 +29,7 @@ macro_rules! complete_profile {
                 feature = "lang-typescript",
                 feature = "lang-python",
                 feature = "lang-bash",
+                feature = "lang-kotlin",
                 feature = "graph-rust",
                 feature = "graph-go"
             ))]

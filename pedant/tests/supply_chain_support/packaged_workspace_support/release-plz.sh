@@ -21,6 +21,15 @@ case "${1:-}" in
             presence=present
         fi
         printf 'update release-plz semver-checks-%s\n' "${presence}" >> "${state}/operations"
+        # The real tool reads the tree on the branch the upstream names, not the
+        # one that was checked out, and stages nothing where that branch does
+        # not hold the release.
+        staged="$(git rev-parse HEAD)"
+        upstream="$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}')"
+        git checkout --quiet "${upstream#*/}"
+        if [ "$(git rev-parse HEAD)" != "${staged}" ]; then
+            exit 0
+        fi
         cp -R "${FAKE_STAGED_TREE}/." .
         ;;
     *)

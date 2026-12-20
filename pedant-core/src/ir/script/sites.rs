@@ -2,11 +2,13 @@
 
 use pedant_syntax::tree_sitter::{Node, node_text};
 
+use crate::ir::tree::span_of;
+
 use super::around::Around;
 use super::facts::{ScriptSite, ScriptSiteKind};
 use super::syntax::{
     callee_text, code_children, first_argument, is_async_function, is_function, member_parts,
-    plain_name, sole_child, span_of, unparenthesized,
+    plain_name, sole_child, unparenthesized,
 };
 
 /// Comment directives that switch the type checker off.

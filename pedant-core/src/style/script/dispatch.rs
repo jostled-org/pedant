@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use crate::check_config::CheckConfig;
 use crate::ir::script::ScriptFacts;
+use crate::style::extent;
 use crate::style::size::check_source_line_count;
 use crate::violation::Violation;
 
@@ -22,9 +23,15 @@ pub fn check_script(
     let mut violations = Vec::new();
     nesting::check_nesting(&facts.control_flow, config, file_path, &mut violations);
     sites::check_sites(&facts.sites, config, file_path, &mut violations);
-    size::check_functions(&facts.functions, config, file_path, &mut violations);
+    extent::check_functions(
+        &facts.functions,
+        size::PARAMETER_ADVICE,
+        config,
+        file_path,
+        &mut violations,
+    );
     check_source_line_count(facts.line_count, config, file_path, &mut violations);
-    size::check_classes(facts.classes, config, file_path, &mut violations);
+    extent::check_types(facts.classes, config, file_path, &mut violations);
     violations.sort_by_key(|violation| (violation.line, violation.column));
     violations
 }

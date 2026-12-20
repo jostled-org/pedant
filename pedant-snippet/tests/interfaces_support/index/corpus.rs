@@ -1,7 +1,9 @@
 //! What the index admits, and which projects it selects.
 
-use pedant_snippet::{CodeIntelligenceState, ProjectAuthority};
-use pedant_types::Language;
+use pedant_snippet::{
+    CodeIntelligenceState, MatchMode, PageRequest, ProjectAuthority, SymbolQuery,
+};
+use pedant_types::{Language, StructureKind};
 
 use super::fixture::Repository;
 use super::harness::{
@@ -269,5 +271,59 @@ fn a_claimed_member_selects_once_whatever_its_place_in_the_list(
         nested_first.index().revision(),
         nested_last.index().revision(),
         "explicit ordering does not change the index revision"
+    );
+}
+
+/// A Kotlin source is admitted beside no project: no authority names one, and
+/// its structures answer a search under the `kotlin` language.
+///
+/// The repository is this case's own. The mixed one states six languages, and
+/// every query and journey row is written against exactly those.
+#[test]
+fn a_kotlin_source_is_searched_and_selects_no_project() {
+    let repository = Repository::of(&[
+        ("build.gradle.kts", "plugins { id(\"x\") }\n"),
+        (
+            "src/main/kotlin/Store.kt",
+            "class Store {\n    fun load() = 1\n}\n\nfun open() = Store()\n",
+        ),
+    ]);
+    let state = indexed(&repository);
+    let index = state.index();
+    assert_eq!(
+        &*paths(&state),
+        ["build.gradle.kts", "src/main/kotlin/Store.kt"]
+    );
+    assert!(index.projects().is_empty(), "no authority names Kotlin");
+    assert!(!index.graph_coverage().contains(&Language::Kotlin));
+
+    let query = SymbolQuery {
+        text: Box::from(""),
+        mode: MatchMode::Contains,
+        language: Some(Language::Kotlin),
+        kind: None,
+        owner_name: None,
+        path_prefix: None,
+    };
+    let every = PageRequest {
+        size: None,
+        cursor: None,
+    };
+    let answer = state
+        .search_symbols(&query, &every)
+        .expect("a search of an admitted language answers");
+    let found: Box<[(&str, Option<&str>, StructureKind)]> = answer
+        .result()
+        .iter()
+        .map(|found| (found.path(), found.name(), found.kind()))
+        .collect();
+    let path = "src/main/kotlin/Store.kt";
+    assert_eq!(
+        &*found,
+        [
+            (path, Some("Store"), StructureKind::Class),
+            (path, Some("load"), StructureKind::Method),
+            (path, Some("open"), StructureKind::Function),
+        ]
     );
 }

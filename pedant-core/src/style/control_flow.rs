@@ -1,10 +1,33 @@
+//! Depth, nested branches, `else` chains, and the `else` ban, for each language
+//! whose control flow the Rust vocabulary states.
+
 use std::sync::Arc;
 
 use crate::check_config::CheckConfig;
-use crate::ir::{BranchContext, ControlFlowKind, FileIr};
+use crate::ir::{BranchContext, ControlFlowFact, ControlFlowKind};
 use crate::violation::{Violation, ViolationType};
 
 use super::common::emit_violation;
+
+/// What each branch finding says, in the words of one language.
+pub(in crate::style) struct BranchMessages {
+    pub(in crate::style) nested_if: &'static str,
+    pub(in crate::style) if_in_match: &'static str,
+    pub(in crate::style) nested_match: &'static str,
+    pub(in crate::style) match_in_if: &'static str,
+    /// What to use instead of a long `else` chain.
+    pub(in crate::style) else_chain_advice: &'static str,
+    pub(in crate::style) forbidden_else: &'static str,
+}
+
+pub(in crate::style) const RUST_BRANCH_MESSAGES: BranchMessages = BranchMessages {
+    nested_if: "if nested inside if, consider combining conditions",
+    if_in_match: "if inside match arm, consider match guard",
+    nested_match: "nested match expression, consider tuple matching",
+    match_in_if: "match inside if, consider restructuring",
+    else_chain_advice: "match",
+    forbidden_else: "use match or early return instead of else",
+};
 
 /// The `max-depth` message for a construct of any language.
 pub(in crate::style) fn depth_message(depth: usize, config: &CheckConfig) -> String {
@@ -14,13 +37,14 @@ pub(in crate::style) fn depth_message(depth: usize, config: &CheckConfig) -> Str
     )
 }
 
-pub(super) fn check_control_flow(
-    ir: &FileIr,
+pub(in crate::style) fn check_control_flow(
+    control_flow: &[ControlFlowFact],
+    messages: &BranchMessages,
     config: &CheckConfig,
     fp: &Arc<str>,
     violations: &mut Vec<Violation>,
 ) {
-    for cf in &ir.control_flow {
+    for cf in control_flow {
         if cf.kind != ControlFlowKind::Closure && cf.depth > config.max_depth {
             emit_violation(
                 violations,
@@ -30,102 +54,78 @@ pub(super) fn check_control_flow(
                 depth_message(cf.depth, config),
             );
         }
-
-        match cf.kind {
-            ControlFlowKind::If => {
-                check_if_branching(cf, config, fp, violations);
-            }
-            ControlFlowKind::Match => {
-                check_match_branching(cf, config, fp, violations);
-            }
-            _ => {}
+        if let Some((violation_type, message)) = nested_branch(cf, messages, config) {
+            emit_violation(violations, fp, cf.span, violation_type, message);
         }
+        check_else(cf, messages, config, fp, violations);
     }
 }
 
-fn check_if_branching(
-    cf: &crate::ir::ControlFlowFact,
+/// The finding for a branch construct inside another, if its check is on.
+fn nested_branch(
+    cf: &ControlFlowFact,
+    messages: &BranchMessages,
+    config: &CheckConfig,
+) -> Option<(ViolationType, &'static str)> {
+    let (enabled, violation_type, message) = match (cf.kind, cf.parent_branch?) {
+        (ControlFlowKind::If, BranchContext::If) => (
+            config.check_nested_if,
+            ViolationType::NestedIf,
+            messages.nested_if,
+        ),
+        (ControlFlowKind::If, BranchContext::Match) => (
+            config.check_if_in_match,
+            ViolationType::IfInMatch,
+            messages.if_in_match,
+        ),
+        (ControlFlowKind::Match, BranchContext::Match) => (
+            config.check_nested_match,
+            ViolationType::NestedMatch,
+            messages.nested_match,
+        ),
+        (ControlFlowKind::Match, BranchContext::If) => (
+            config.check_match_in_if,
+            ViolationType::MatchInIf,
+            messages.match_in_if,
+        ),
+        _ => return None,
+    };
+    enabled.then_some((violation_type, message))
+}
+
+/// A chain past the threshold, and each `else`.
+fn check_else(
+    cf: &ControlFlowFact,
+    messages: &BranchMessages,
     config: &CheckConfig,
     fp: &Arc<str>,
     violations: &mut Vec<Violation>,
 ) {
-    match cf.parent_branch {
-        Some(BranchContext::If) if config.check_nested_if => {
-            emit_violation(
-                violations,
-                fp,
-                cf.span,
-                ViolationType::NestedIf,
-                "if nested inside if, consider combining conditions",
-            );
-        }
-        Some(BranchContext::Match) if config.check_if_in_match => {
-            emit_violation(
-                violations,
-                fp,
-                cf.span,
-                ViolationType::IfInMatch,
-                "if inside match arm, consider match guard",
-            );
-        }
-        _ => {}
-    }
-
-    let Some(ref else_info) = cf.else_info else {
+    let Some(else_info) = &cf.else_info else {
         return;
     };
-
-    if let (true, Some(chain_len)) = (
-        config.check_else_chain,
-        else_info
-            .chain_len
-            .filter(|&len| len >= config.else_chain_threshold),
-    ) {
+    let long_chain = else_info
+        .chain_len
+        .filter(|&len| config.check_else_chain && len >= config.else_chain_threshold);
+    if let Some(chain_len) = long_chain {
         emit_violation(
             violations,
             fp,
             cf.span,
             ViolationType::ElseChain,
-            format!("if/else chain has {chain_len} branches, consider match"),
+            format!(
+                "if/else chain has {chain_len} branches, consider {}",
+                messages.else_chain_advice
+            ),
         );
     }
-
-    if let (true, Some(else_sp)) = (config.forbid_else, else_info.span) {
+    if let (true, Some(span)) = (config.forbid_else, else_info.span) {
         emit_violation(
             violations,
             fp,
-            else_sp,
+            span,
             ViolationType::ForbiddenElse,
-            "use match or early return instead of else",
+            messages.forbidden_else,
         );
-    }
-}
-
-fn check_match_branching(
-    cf: &crate::ir::ControlFlowFact,
-    config: &CheckConfig,
-    fp: &Arc<str>,
-    violations: &mut Vec<Violation>,
-) {
-    match cf.parent_branch {
-        Some(BranchContext::Match) if config.check_nested_match => {
-            emit_violation(
-                violations,
-                fp,
-                cf.span,
-                ViolationType::NestedMatch,
-                "nested match expression, consider tuple matching",
-            );
-        }
-        Some(BranchContext::If) if config.check_match_in_if => {
-            emit_violation(
-                violations,
-                fp,
-                cf.span,
-                ViolationType::MatchInIf,
-                "match inside if, consider restructuring",
-            );
-        }
-        _ => {}
     }
 }

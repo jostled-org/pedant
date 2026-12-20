@@ -58,6 +58,7 @@ const JOURNEY_OPERATIONS: &[&str] = &[
     "snippet list-projects",
     "snippet search",
     "snippet search",
+    "snippet search",
     "snippet outline",
     "snippet read",
     "snippet at",

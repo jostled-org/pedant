@@ -4,11 +4,11 @@
 #
 # Sourced by every reader; run directly it lists itself and nothing else.
 #
-# `pedant-snippet` publishes six language features and two graph producers, and
+# `pedant-snippet` publishes seven language features and two graph producers, and
 # four separate authorities used to state which features each named profile
 # selects: the configuration matrix's compile arguments, its identity tokens,
 # its liveness arguments, and the dependency closure's row arguments. Every one
-# of them was a full spelling of the same twelve selections, and nothing checked
+# of them was a full spelling of the same selections, and nothing checked
 # that the four agreed — so a row whose compile line said `graph-go` while its
 # liveness line said `graph-rust` passed every guard those files carry, and the
 # two sections silently tested different profiles under one name. They had
@@ -42,7 +42,7 @@
 # Unloaded, `cargo_feature_flags` is "command not found" and
 # `CARGO_FEATURE_FLAGS` is unset — so `CODE_INTELLIGENCE_ARGS` below would come
 # back empty through its own `+` guard, and every label would run as the
-# installed default. Twelve rows testing one profile, reported as twelve.
+# installed default. Thirteen rows testing one profile, reported as thirteen.
 #
 # Sourced only when the translator is absent. Both checkers read
 # `repository_check_lib.sh` first, which loads that file and then keeps a
@@ -63,8 +63,8 @@ if ! command -v cargo_feature_flags > /dev/null 2>&1; then
     . "${CODE_INTELLIGENCE_PROFILES_DIR}/cargo_infrastructure.sh" || exit 75
 fi
 
-# The twelve profiles, in the order the plan names them: no feature, each of the
-# six languages on its own, each resolved language, the combined selection, the
+# The thirteen profiles, in the order the plan names them: no feature, each of the
+# seven languages on its own, each resolved language, the combined selection, the
 # installed default, and everything at once.
 code_intelligence_profiles() {
     cat <<'PROFILES'
@@ -75,6 +75,7 @@ snippet-lang-python|lang-python|
 snippet-lang-javascript|lang-javascript|
 snippet-lang-typescript|lang-typescript|
 snippet-lang-bash|lang-bash|
+snippet-lang-kotlin|lang-kotlin|
 snippet-graph-rust|graph-rust|graph
 snippet-graph-go|graph-go|graph
 snippet-combined|graph-rust,graph-go,lang-typescript|graph
@@ -89,7 +90,7 @@ PROFILES
 # sections across two files write their rows out one label at a time — the
 # compile, identity, and liveness matrices and the dependency closure — because
 # a row table models and mutates each row by name. Nothing held those four
-# lists to this table, so a thirteenth profile added here was compiled by no
+# lists to this table, so another profile added here was compiled by no
 # matrix row, closed by no closure row, and reported by nothing at all: the
 # authority this file exists to be, read by none of its readers.
 code_intelligence_profile_labels() {
@@ -165,11 +166,11 @@ code_intelligence_profile_args() {
 # it; the configuration matrix derives each row's compiled-package forbids. Only
 # the closure derived. The matrix kept the shape that had already failed in the
 # closure — a separate runtime-plus-grammar string and a hand-typed forbid list
-# on each of the six `lang-*` rows and on the combined one — and there the
+# on each of the `lang-*` rows and on the combined one — and there the
 # TypeScript row forbade Go, Python, and Bash and never named JavaScript, which
 # is exactly where a `ts-typescript` that started forwarding to `ts-javascript`
 # would land. Two lists that are complete on the day they are typed are two
-# lists a sixth grammar joins neither of.
+# lists the next grammar joins neither of.
 #
 # Stated by name because a grammar is not a workspace member, so nothing derives
 # it from `cargo metadata`. This is what is left of the hand-written half, and
@@ -180,6 +181,7 @@ CODE_INTELLIGENCE_GRAMMARS=(
     tree-sitter-typescript
     tree-sitter-go
     tree-sitter-bash
+    tree-sitter-kotlin-codanna
     tree-sitter-svelte-ng
 )
 CODE_INTELLIGENCE_GRAMMAR_RUNTIME="tree-sitter"
@@ -196,6 +198,7 @@ SNIPPET_GRAMMARS=(
     tree-sitter-typescript
     tree-sitter-go
     tree-sitter-bash
+    tree-sitter-kotlin-codanna
 )
 
 # Every grammar one row does not link, in `CODE_INTELLIGENCE_NO_OTHER_GRAMMAR`.
@@ -284,7 +287,7 @@ code_intelligence_require_profile_args() {
 # An empty label table is refused on its own terms too, and the guard was
 # one-sided until it was: the membership loop below ranges over the table, so a
 # table that answered with nothing ran its body no times, left `missing` at 0,
-# and returned 0. A matrix that ran one profile of twelve passed — the very
+# and returned 0. A matrix that ran one profile of thirteen passed — the very
 # failure this function is named for, read backwards. The count is taken in that
 # same loop rather than beside it, so it is a reading of the rows compared and
 # not a second opinion about them.

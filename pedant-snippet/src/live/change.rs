@@ -165,11 +165,34 @@ impl ObservedChange {
         &self.path
     }
 
+    /// Whether a directory arrived here: created, or moved in whole.
+    ///
+    /// The host starts to watch a directory after it reports it, so a file
+    /// written there at once is written unseen, and a directory moved in brings
+    /// files no report names. A link is no directory here, because the corpus
+    /// walk follows none.
+    pub(super) fn brings_a_directory(&self) -> bool {
+        matches!(
+            self.reported,
+            ReportedChange::Stated(ChangeKind::Created) | ReportedChange::Renamed
+        ) && self
+            .path
+            .symlink_metadata()
+            .is_ok_and(|found| found.is_dir())
+    }
+
+    /// Whether what was here may have left: the path is gone, or a rename names
+    /// it. After a rename, something else can already be in its place.
+    pub(super) fn takes_away(&self) -> bool {
+        self.reported == ReportedChange::Renamed || self.settled() == ChangeKind::Removed
+    }
+
     /// What happened to it, asking the filesystem where the report cannot say.
     ///
     /// Not published, and not an accessor a caller could reach by accident: it
-    /// is the one place a live update touches the filesystem before a rebuild,
-    /// and normalization calls it only for a path it has already admitted.
+    /// can cost a `stat`. Normalization calls it only for a path it has already
+    /// admitted, for a `.git` entry, or for a name that the published index
+    /// names something beneath or has an issue about.
     pub(super) fn settled(&self) -> ChangeKind {
         self.reported.settled(&self.path)
     }

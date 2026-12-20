@@ -59,9 +59,8 @@ PROOF_COMMIT_SUBJECT="feat!: implement code-intelligence-index-and-surfaces"
 RELEASE_STAGING_SUBJECT="chore: stage the release-plz update"
 PROOF_IDENTITY_NAME="pedant packaged workspace proof"
 PROOF_IDENTITY_EMAIL="packaged-workspace-proof@pedant.invalid"
-PROOF_BRANCH_NAME="packaged-workspace-proof"
 readonly PROOF_COMMIT_SUBJECT RELEASE_STAGING_SUBJECT
-readonly PROOF_IDENTITY_NAME PROOF_IDENTITY_EMAIL PROOF_BRANCH_NAME
+readonly PROOF_IDENTITY_NAME PROOF_IDENTITY_EMAIL
 
 RELEASE_PACKAGE_COUNT=8
 STAGING_PREFIX="pedant-packaged-workspace"
@@ -495,9 +494,11 @@ isolated_commit() {
 # the plan's base, holding the complete final tree.
 #
 # The base is checked out detached so nothing can be mistaken for the clone's
-# own history, and the staged commit is then moved onto a tracking branch:
-# release-plz resolves `@{upstream}` to locate the project and refuses a
-# repository whose HEAD points at no branch.
+# own history, and the clone's branch is then moved to the staged commit.
+# release-plz takes the branch name from `@{upstream}`, checks that branch out,
+# and compares what it holds with the registry. A staged commit on a branch of
+# any other name would leave it reading the caller's last commit, and a working
+# tree over a published one would look like nothing to release.
 stage_isolated_source() {
     clone_isolated_base
     overlay_working_tree
@@ -507,10 +508,10 @@ stage_isolated_source() {
         fail "the working tree matches ${PLAN_BASE_SHA}; there is no release to prove."
     fi
     isolated_commit "${PROOF_COMMIT_SUBJECT}"
-    git -C "${clone_root}" checkout --quiet -B "${PROOF_BRANCH_NAME}" \
+    git -C "${clone_root}" checkout --quiet -B "${clone_branch}" \
         || fail "the staged release could not be moved onto a branch."
     git -C "${clone_root}" branch --quiet \
-        --set-upstream-to="origin/${clone_branch}" "${PROOF_BRANCH_NAME}" \
+        --set-upstream-to="origin/${clone_branch}" "${clone_branch}" \
         || fail "the staged branch could not track origin/${clone_branch}."
 }
 
@@ -972,8 +973,8 @@ verify_packaged_graph() {
 #
 # One file per language this product admits, plus the three project authorities
 # that make two of them resolvable. The whole table is the point: this build
-# links six grammars and both graph producers, and a fixture of one language
-# would let a packaged binary that lost five of them answer the journey exactly
+# links seven grammars and both graph producers, and a fixture of one language
+# would let a packaged binary that lost six of them answer the journey exactly
 # as a complete one does.
 #
 # It is written under the staging root rather than anywhere in the caller's
@@ -981,6 +982,7 @@ verify_packaged_graph() {
 # was pointed at rather than about the workspace it was built from.
 write_journey_repository() {
     mkdir -p -- "${journey_root}/crate-a/src" "${journey_root}/scripts" "${journey_root}/web" \
+        "${journey_root}/android" \
         || fail "the journey repository could not be created."
     printf '[workspace]\nmembers = ["crate-a"]\nresolver = "3"\n' \
         > "${journey_root}/Cargo.toml" || fail "the journey workspace manifest could not be written."
@@ -1002,6 +1004,8 @@ write_journey_repository() {
         > "${journey_root}/web/app.js" || fail "the journey JavaScript source could not be written."
     printf 'export function typed(): number {\n  return 1;\n}\n' \
         > "${journey_root}/web/app.ts" || fail "the journey TypeScript source could not be written."
+    printf 'fun assemble(): Int = 1\n' \
+        > "${journey_root}/android/Assemble.kt" || fail "the journey Kotlin source could not be written."
 }
 
 # Install the navigation product the way a consumer receives it.
@@ -1029,7 +1033,7 @@ install_packaged_snippet() {
 # index this journey is over.
 #
 # The first question states the revision and every later one has to agree with
-# it. Nine processes indexing one tree either state one identity or that
+# it. The processes indexing one tree either state one identity or that
 # identity is not the repository's, and no single answer can tell the two apart.
 ask_journey() {
     local label="$1"
@@ -1092,16 +1096,20 @@ assert_journey_field() {
 # Every question this product publishes, asked of the packaged binary.
 #
 # One field per answer and never only the exit status: a binary that printed an
-# empty envelope for every question would exit zero nine times. The two graph
-# questions are here for the same reason the six languages are — a feature
+# empty envelope for every question would exit zero every time. The graph
+# questions are here for the same reason the all-language search is — a feature
 # closure that arrived at the registry without its graph producers would answer
-# the first five and refuse these.
+# the others and refuse these.
 assert_packaged_cli_journey() {
     local make_id main_id project_id
     ask_journey projects list-projects
     assert_journey_field projects '[.result[].language] | sort | unique | join(",")' "go,rust"
     project_id="$(journey_field projects \
         '[.result[] | select(.unit == "crate-a::bin::crate-a")][0].handle.id')"
+
+    ask_journey languages search "" --mode contains
+    assert_journey_field languages '[.result[].language] | unique | join(",")' \
+        "bash,go,java_script,kotlin,python,rust,type_script"
 
     ask_journey search search make --mode exact --language rust
     assert_journey_field search '.result | length' 1

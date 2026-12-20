@@ -12,13 +12,17 @@
 //! there is no row to carry a name with no repository spelling, and the rebuild
 //! the count forces is what records the refusal, under the classification the
 //! corpus walk already owns.
+//!
+//! A directory that arrived or left is counted for the same reason: no row can
+//! name the files it took along, and the rebuild reads what is there now.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use crate::index::{CanonicalRoot, IgnoreRules};
+use crate::index::{CanonicalRoot, CodeIntelligenceState, IgnoreRules};
 
 use super::change::{ChangeKind, ChangeRole, ObservedChange, SourceChange};
+use super::directory::Directories;
 use super::fold::Folded;
 use super::key::{Keyed, keyed};
 
@@ -34,6 +38,7 @@ use super::key::{Keyed, keyed};
 pub struct EventBatch {
     changes: Arc<[SourceChange]>,
     unkeyable: u32,
+    directories: u32,
 }
 
 impl EventBatch {
@@ -42,18 +47,22 @@ impl EventBatch {
     /// The ignore rules are borrowed mutably because they cache the rules of
     /// every directory they reach. The first batch naming a
     /// directory reads the rule files above it; every later batch naming the
-    /// same directory reads nothing.
+    /// same directory reads nothing. The published state says what a directory
+    /// that left took with it.
     pub(super) fn normalized(
         root: &CanonicalRoot,
         rules: &mut IgnoreRules,
+        published: &CodeIntelligenceState,
         observed: &[ObservedChange],
     ) -> Self {
         let mut folded: BTreeMap<Arc<str>, Folded> = BTreeMap::new();
         let mut unkeyable = 0_u32;
+        let mut directories = Directories::over(published);
         for change in observed {
             match keyed(root, rules, change.path()) {
                 Keyed::Discarded => (),
                 Keyed::Unkeyable => unkeyable = unkeyable.saturating_add(1),
+                Keyed::Unrecognized { relative } => directories.read(rules, change, relative),
                 Keyed::Admitted { relative, role } => {
                     admit(&mut folded, &relative, role, change.settled());
                 }
@@ -68,6 +77,7 @@ impl EventBatch {
         Self {
             changes: Arc::from(changes),
             unkeyable,
+            directories: directories.count(),
         }
     }
 
@@ -80,6 +90,7 @@ impl EventBatch {
         Self {
             changes: Arc::default(),
             unkeyable: 0,
+            directories: 0,
         }
     }
 
@@ -98,14 +109,24 @@ impl EventBatch {
         self.unkeyable
     }
 
+    /// How many directories arrived with something to read, or left with
+    /// something the published index names. Each is counted once.
+    ///
+    /// A count rather than rows, because a directory is no corpus member. What
+    /// it holds may never be reported, so the count forces the rebuild that
+    /// reads the tree as it is now.
+    pub fn directories(&self) -> u32 {
+        self.directories
+    }
+
     /// Whether this batch selects nothing this index answers for.
     ///
-    /// A batch holding only unkeyable names selects something. The names have
-    /// no repository spelling, so no row can carry them, and calling the batch
+    /// A batch holding only unkeyable names, or only directories that arrived or
+    /// left, selects something. The names have no repository spelling, so no row can carry them, and calling the batch
     /// empty would discard the one refusal a live update has no other way to
     /// state.
     pub fn is_empty(&self) -> bool {
-        self.changes.is_empty() && self.unkeyable == 0
+        self.changes.is_empty() && self.unkeyable == 0 && self.directories == 0
     }
 
     /// Whether this batch changes what the corpus walk reads its rules from.
@@ -113,13 +134,17 @@ impl EventBatch {
     /// The rules answer from the rule files as they were when they first
     /// reached each directory, so the one change that can make their answers
     /// wrong is a change to those files, or to a `.git` entry that decides
-    /// where a repository's rules stop. Reported here rather than inspected by
-    /// the caller, because the caller would be reading the role vocabulary this
-    /// module owns to ask a question this module can answer.
+    /// where a repository's rules stop. A directory that arrives can bring such
+    /// a file to a place whose rules were already read, and no report names it.
+    /// Reported here rather than inspected by the caller, because the caller
+    /// would be reading the role vocabulary this module owns to ask a question
+    /// this module can answer.
     pub(super) fn restates_rules(&self) -> bool {
-        self.changes
-            .iter()
-            .any(|change| change.role() == ChangeRole::Ignore)
+        self.directories > 0
+            || self
+                .changes
+                .iter()
+                .any(|change| change.role() == ChangeRole::Ignore)
     }
 }
 

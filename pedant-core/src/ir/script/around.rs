@@ -19,6 +19,8 @@ struct Level<'tree, 's> {
     /// The nearest node around it that is not a pair of parentheses.
     outside: Option<Node<'tree>>,
     place: Place<'tree>,
+    /// The number of the function it is or is in.
+    function: Option<usize>,
     /// The `catch` clause that what it holds runs in, if no function lies
     /// between.
     handler: Option<Node<'tree>>,
@@ -42,12 +44,13 @@ impl<'tree, 's> Around<'tree, 's> {
             open: Vec::new(),
             bound: BTreeSet::new(),
         };
-        around.enter(root, 0);
+        around.enter(root, 0, None);
         around
     }
 
-    /// Leave every node at `depth` or deeper, and stand at `node`.
-    pub(super) fn enter(&mut self, node: Node<'tree>, depth: usize) {
+    /// Leave every node at `depth` or deeper, and stand at `node`, which is
+    /// function number `function` if it is one.
+    pub(super) fn enter(&mut self, node: Node<'tree>, depth: usize, function: Option<usize>) {
         while self.open.len() > depth {
             self.leave();
         }
@@ -61,6 +64,7 @@ impl<'tree, 's> Around<'tree, 's> {
             _ if is_function(node) => None,
             _ => holder.and_then(|holder| holder.handler),
         };
+        let function = function.or_else(|| holder.and_then(|holder| holder.function));
         let place = Place::of(
             node,
             holder.map(|holder| (holder.node, holder.place)),
@@ -72,6 +76,7 @@ impl<'tree, 's> Around<'tree, 's> {
             node,
             outside,
             place,
+            function,
             handler,
             names,
         });
@@ -91,9 +96,12 @@ impl<'tree, 's> Around<'tree, 's> {
             .and_then(|index| self.open.get(index))
     }
 
-    /// The node that holds the one under visit.
-    pub(super) fn holder(&self) -> Option<Node<'tree>> {
-        self.above(2).map(|holder| holder.node)
+    /// The node that holds the next one to enter, at `depth`.
+    pub(super) fn above_next(&self, depth: usize) -> Option<Node<'tree>> {
+        depth
+            .checked_sub(1)
+            .and_then(|index| self.open.get(index))
+            .map(|holder| holder.node)
     }
 
     /// The nearest node around the one under visit that is not a pair of
@@ -105,6 +113,11 @@ impl<'tree, 's> Around<'tree, 's> {
     /// Where the node under visit stands in the control flow.
     pub(super) fn place(&self) -> Option<Place<'tree>> {
         self.open.last().map(|level| level.place)
+    }
+
+    /// The number of the function around the node under visit.
+    pub(super) fn function(&self) -> Option<usize> {
+        self.open.last().and_then(|level| level.function)
     }
 
     /// The `catch` clause that what the node under visit holds runs in, if no

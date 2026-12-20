@@ -298,5 +298,5 @@ pub(crate) fn script_checks_are_in_the_catalog() {
             "{code} has a rationale"
         );
     }
-    assert_eq!(pedant_core::ALL_CHECKS.len(), 64);
+    assert_eq!(pedant_core::ALL_CHECKS.len(), 72);
 }

@@ -41,13 +41,22 @@ pub(super) fn analyze_file_list(
     let mut seen_build_roots: BTreeSet<Box<Path>> = BTreeSet::new();
     for file_path in files {
         let path = Path::new(file_path.as_str());
-        match pedant_lang::classify_path(path) {
+        let classification = match pedant_core::lint::classify_file(path) {
+            Ok(classification) => classification,
+            Err(source) => {
+                crate::report_error(stderr, format_args!("{file_path}: {source}"));
+                acc.had_error = true;
+                continue;
+            }
+        };
+        match classification {
             FileClassification::SourceAndManifest(lang) => {
                 let Some(source) = read_source(file_path, acc, stderr) else {
                     continue;
                 };
                 analyze_non_rust_source(path, &source, lang, acc);
                 analyze_manifest_source(path, &source, acc);
+                analyze_style(file_path, &source, ctx, acc, stderr);
             }
             FileClassification::Source(lang) => {
                 let Some(source) = read_source(file_path, acc, stderr) else {
@@ -143,10 +152,11 @@ fn record_capabilities(analysis: CapabilityAnalysis, acc: &mut AnalysisAccumulat
         .extend(analysis.into_profile().findings.into_vec());
 }
 
-/// Judge the style of a script, a Svelte component, or a Kotlin file under the config
-/// of its own path, when the command asks for style. Any other file has no style
-/// here. A path an override disables is skipped, as a Rust file's is; a source the
-/// grammar cannot read is an error, as a Rust file that does not parse is.
+/// Judge the style of a source in any language but Rust, under the config of its
+/// own path, when the command asks for style. A path an override disables is
+/// skipped, as a Rust file's is. A source the grammar cannot read is an error, as
+/// a Rust file that does not parse is. The parts of a Bash file that its grammar
+/// cannot read are named, and fail nothing.
 fn analyze_style(
     file_path: &str,
     source: &str,
@@ -164,7 +174,16 @@ fn analyze_style(
         return;
     };
     match judged {
-        Ok(violations) => acc.violations.extend(violations),
+        Ok(analysis) => {
+            acc.violations.extend(analysis.violations);
+            // Only the Bash grammar can leave a part of a file unread.
+            for lines in &analysis.unread {
+                crate::report_error(
+                    stderr,
+                    format_args!("{file_path}: Bash not judged at lines {lines}"),
+                );
+            }
+        }
         Err(error) => {
             crate::report_error(stderr, format_args!("{file_path}: {error}"));
             acc.had_error = true;

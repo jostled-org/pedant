@@ -5,7 +5,7 @@ use std::path::Path;
 use pedant_types::Language;
 use serde::{Deserialize, Serialize};
 
-use crate::classify::{FileClassification, classify_extension, classify_path, language_or_shebang};
+use crate::classify::{FileClassification, classify_path, language_or_shebang};
 
 /// A language whose syntax `pedant-syntax` can parse.
 ///
@@ -56,8 +56,8 @@ impl From<Language> for SyntaxLanguage {
 /// Detect the syntax language of a source file.
 ///
 /// `.tsx` resolves to [`SyntaxLanguage::Tsx`] before classification and Rust
-/// source resolves to [`SyntaxLanguage::Rust`]. A manifest name resolves by
-/// extension alone. Every other path follows the existing
+/// source resolves to [`SyntaxLanguage::Rust`]. A manifest that holds no source
+/// resolves to nothing. Every other path follows the existing
 /// [`crate::detect_language`] rules, including the shebang fallback.
 /// Unrecognized files, and manifests that hold no source, return `None`.
 ///
@@ -72,7 +72,8 @@ pub fn syntax_language(path: &Path, source: &str) -> Option<SyntaxLanguage> {
     }
     match classify_path(path) {
         FileClassification::Rust => Some(SyntaxLanguage::Rust),
-        FileClassification::Manifest => manifest_syntax(path),
+        // A manifest holds no source, whatever its first line says.
+        FileClassification::Manifest => None,
         // A component's regions state their own languages, which
         // `crate::svelte` reads with its own grammar; the shared tail answers
         // `None` for the file itself.
@@ -83,22 +84,4 @@ pub fn syntax_language(path: &Path, source: &str) -> Option<SyntaxLanguage> {
             language_or_shebang(classification, source).map(SyntaxLanguage::from)
         }
     }
-}
-
-/// The syntax language of a path a manifest name claimed, by extension alone.
-///
-/// A manifest filename is matched before any extension is, so `setup.py`
-/// classifies as a manifest and names no language. Falling through to the
-/// shebang rule would then make the same Python file extractable for one author
-/// and not for the next; the extension is the deterministic answer. It resolves
-/// `setup.py` as Python and leaves `package.json`, `pyproject.toml`,
-/// `Makefile`, and `justfile` — which hold no source — at `None`.
-///
-/// No manifest name carries a `.rs` extension, so no Rust arm is reachable
-/// here; a manifest that later did would classify as unsupported and answer
-/// `None` rather than answer wrongly.
-fn manifest_syntax(path: &Path) -> Option<SyntaxLanguage> {
-    classify_extension(path)
-        .language()
-        .map(SyntaxLanguage::from)
 }

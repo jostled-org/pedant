@@ -1,13 +1,14 @@
-//! The rationale of each Kotlin check names every fix the reader chooses
-//! between.
+//! The rationale of each check that one language or two have names every fix the
+//! reader chooses between.
 
 use pedant_core::ALL_CHECKS;
 use pedant_core::checks::lookup_rationale;
 
-/// A Kotlin check's code, and the spelling or words its fix must hold for each
-/// alternative.
-const ALTERNATIVES: &[(&str, &[&str])] = &[
+/// A check's category and code, and the spelling or words its fix must hold for
+/// each alternative.
+const ALTERNATIVES: &[(&str, &str, &[&str])] = &[
     (
+        "kotlin",
         "not-null-assertion",
         &[
             "?:",
@@ -19,6 +20,7 @@ const ALTERNATIVES: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "exceptions",
         "swallowed-exception",
         &[
             "Handle",
@@ -26,18 +28,30 @@ const ALTERNATIVES: &[(&str, &[&str])] = &[
             "getOrNull",
             "narrow",
             "rethrow",
+            "test for",
+            "contextlib.suppress",
             "propagate",
         ],
     ),
     (
+        "exceptions",
         "dropped-exception-cause",
-        &["cause", "rethrow the original", "sealed"],
+        &[
+            "cause",
+            "rethrow the original",
+            "sealed",
+            "from error",
+            "from None",
+            "add_note",
+        ],
     ),
     (
+        "exceptions",
         "generic-catch",
         &["narrow", "sealed", "propagate", "boundary"],
     ),
     (
+        "kotlin",
         "swallowed-cancellation",
         &[
             "`CancellationException` clause first",
@@ -48,6 +62,7 @@ const ALTERNATIVES: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "kotlin",
         "unstructured-coroutine",
         &[
             "`suspend`",
@@ -57,14 +72,17 @@ const ALTERNATIVES: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "kotlin",
         "run-blocking",
         &["`suspend`", "launch", "owning scope", "callback"],
     ),
     (
+        "kotlin",
         "hardcoded-dispatcher",
         &["inject", "default parameter", "boundary"],
     ),
     (
+        "kotlin",
         "exposed-mutable-state",
         &[
             "private backing property",
@@ -75,36 +93,117 @@ const ALTERNATIVES: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "kotlin",
         "mutable-data-class",
         &["`val`", "copy()", "plain class", "identity", "builder"],
     ),
     (
+        "kotlin",
         "lateinit-usage",
         &["constructor parameter", "by lazy", "nullable type", "order"],
     ),
     (
+        "kotlin",
         "nested-scope-function",
         &["named local", "extract a function", "one scope function"],
     ),
     (
+        "kotlin",
         "tuple-return",
         &["named data class", "split the function", "existing type"],
     ),
     (
+        "kotlin",
         "extension-dump-file",
         &["receiver's file", "its one client", "members"],
     ),
+    (
+        "go",
+        "discarded-error",
+        &["%w", "handle it", "errors.Join", "log it", "boundary"],
+    ),
+    (
+        "go",
+        "unstoppable-goroutine",
+        &[
+            "ctx.Done()",
+            "channel that its owner closes",
+            "done channel",
+            "in the caller",
+        ],
+    ),
+    (
+        "go",
+        "library-panic",
+        &[
+            "Return an error",
+            "`Must`",
+            "where it enters",
+            "type that cannot hold",
+        ],
+    ),
+    (
+        "go",
+        "stored-context",
+        &["first parameter", "CancelFunc", "one call"],
+    ),
+    (
+        "python",
+        "blocking-in-async",
+        &[
+            "async library",
+            "asyncio.to_thread",
+            "plain `def`",
+            "out of the coroutine",
+        ],
+    ),
+    (
+        "python",
+        "mutable-module-state",
+        &[
+            "Pass the value in",
+            "class that owns it",
+            "functools.cache",
+            "contextvars",
+            "constant once",
+        ],
+    ),
+    (
+        "bash",
+        "hidden-failure",
+        &[
+            "one status",
+            "test for the case first",
+            "both outcomes",
+            "log the failure",
+            "let it fail",
+        ],
+    ),
+    (
+        "bash",
+        "unchecked-cd",
+        &[
+            "|| exit",
+            "|| return",
+            "subshell",
+            "git -C",
+            "absolute paths",
+        ],
+    ),
 ];
 
-pub(crate) fn kotlin_rationales_name_their_alternatives() {
-    for (code, alternatives) in ALTERNATIVES {
+/// The categories whose checks each have more than one fix.
+const CATEGORIES: &[&str] = &["exceptions", "kotlin", "go", "python", "bash"];
+
+pub(crate) fn language_rationales_name_their_alternatives() {
+    for (category, code, alternatives) in ALTERNATIVES {
         let info = ALL_CHECKS
             .iter()
             .find(|info| info.code == *code)
             .unwrap_or_else(|| panic!("{code} is missing from the catalog"));
         assert_eq!(
             (info.category, info.llm_specific),
-            ("kotlin", false),
+            (*category, false),
             "{code}"
         );
         let fix = lookup_rationale(code)
@@ -119,7 +218,7 @@ pub(crate) fn kotlin_rationales_name_their_alternatives() {
     }
     let listed = ALL_CHECKS
         .iter()
-        .filter(|info| info.category == "kotlin")
+        .filter(|info| CATEGORIES.contains(&info.category))
         .count();
     assert_eq!(listed, ALTERNATIVES.len());
 }
@@ -136,19 +235,19 @@ const EXPLAINED: &[(&str, &str, &str, &str)] = &[
     (
         "swallowed-exception",
         "The failure disappears. The code after it runs as if the work succeeded, and nothing records why it did not. A comment in the block does not change that.",
-        "Handle the error, call an API that does not throw (`toIntOrNull`, `getOrNull`), narrow the caught type and rethrow the rest, or remove the `catch` and let the exception propagate.",
+        "Handle the error, narrow the caught type and rethrow the rest, test for the case first, or remove the handler and let the exception propagate. Kotlin: an API that does not throw (`toIntOrNull`, `getOrNull`). Python: `contextlib.suppress` with the narrow type, which says that the failure is expected.",
         "None.",
     ),
     (
         "dropped-exception-cause",
-        "The new exception replaces the caught one, so the log shows where the code gave up and not what went wrong. A message copied from the caught exception keeps no stack trace.",
-        "Pass the caught exception as the `cause`, rethrow the original, or return a sealed error type that carries it.",
-        "An exception that crosses a trust boundary and must not reveal what failed, after the original is logged.",
+        "The new exception does not name the caught one as its cause. In Kotlin the log shows where the code gave up and not what went wrong, and a message copied from the caught exception keeps no stack trace. In Python the traceback shows both, but says that the second happened while the first was handled, and `__cause__` is empty.",
+        "State the cause, rethrow the original, or return an error type that carries it. Kotlin: pass the caught exception as the `cause`, or return a sealed error type. Python: `raise ... from error`, `from None` to hide it on purpose, or `add_note` and a bare `raise`.",
+        "An exception that crosses a trust boundary and must not reveal what failed, after the original is logged. In Python, `from None` states that.",
     ),
     (
         "generic-catch",
-        "`Exception`, `Throwable`, and `RuntimeException` cover programming errors too, so a null dereference or a bad index is handled as if it were the failure the code expected.",
-        "Narrow the type to what the call can throw, return a sealed result that names each failure, or let the exception propagate to a boundary that owns the policy.",
+        "A handler for every exception covers programming errors too, so a null dereference, a misspelled name, or a bad index is handled as if it were the failure the code expected. Kotlin: `Exception`, `Throwable`, and `RuntimeException`. Python: a bare `except`, `Exception`, and `BaseException`.",
+        "Narrow the type to what the call can throw, return a result that names each failure (in Kotlin, a sealed type), or let the exception propagate to a boundary that owns the policy.",
         "That boundary itself, such as a request handler or a worker loop, kept in a path override that records why.",
     ),
     (
@@ -222,5 +321,4 @@ pub(crate) fn each_kotlin_rationale_is_exact() {
             "{code}"
         );
     }
-    assert_eq!(EXPLAINED.len(), ALTERNATIVES.len());
 }

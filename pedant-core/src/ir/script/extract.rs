@@ -4,13 +4,13 @@ use pedant_syntax::tree_sitter::{Node, first_error, parse_bound, walk_levels};
 
 use crate::ir::tree::{code_children, sole_child, unparenthesized};
 
-use crate::ir::IrSpan;
+use crate::ir::{CallableContents, IrSpan};
 
 use super::around::Around;
 use super::error::ScriptParseError;
 use super::facts::{ScriptClass, ScriptControlFlow, ScriptFacts, ScriptFunction, ScriptSite};
 use super::runes::{self, RuneFacts};
-use super::{ScriptDialect, callables, legacy, nesting, sites};
+use super::{ScriptDialect, callables, legacy, nesting, sites, syntax};
 
 /// Parse `source` as `dialect` and state its facts.
 ///
@@ -31,6 +31,7 @@ pub fn extract_script(
 pub(super) struct Walked {
     pub(super) control_flow: Vec<ScriptControlFlow>,
     pub(super) functions: Vec<ScriptFunction>,
+    pub(super) contents: CallableContents,
     pub(super) classes: Vec<ScriptClass>,
     pub(super) sites: Vec<ScriptSite>,
     pub(super) runes: RuneFacts,
@@ -59,8 +60,36 @@ impl Walked {
         self.runes.relocate(at);
     }
 
+    /// Keep the functions `stays` accepts. What another one holds belongs to no
+    /// function.
+    pub(super) fn retain_functions(&mut self, stays: impl Fn(&ScriptFunction) -> bool) {
+        let mut kept = 0;
+        let numbers: Vec<Option<usize>> = self
+            .functions
+            .iter()
+            .map(|function| {
+                let number = stays(function).then_some(kept);
+                kept += usize::from(number.is_some());
+                number
+            })
+            .collect();
+        self.functions.retain(stays);
+        self.renumber(|number| numbers.get(number).copied().flatten());
+    }
+
+    /// Move every reference to a function through `at`.
+    fn renumber(&mut self, at: impl Fn(usize) -> Option<usize>) {
+        for flow in &mut self.control_flow {
+            flow.containing_fn = flow.containing_fn.and_then(&at);
+        }
+        self.contents.renumber(at);
+    }
+
     /// Take in another walk's findings.
-    pub(super) fn absorb(&mut self, other: Self) {
+    pub(super) fn absorb(&mut self, mut other: Self) {
+        let first = self.functions.len();
+        other.renumber(|number| Some(first + number));
+        self.contents.absorb(other.contents);
         self.control_flow.extend(other.control_flow);
         self.functions.extend(other.functions);
         self.classes.extend(other.classes);
@@ -86,6 +115,7 @@ impl Walked {
             line_count,
             control_flow: self.control_flow.into_boxed_slice(),
             functions: self.functions.into_boxed_slice(),
+            contents: self.contents,
             classes: self.classes.into_boxed_slice(),
             sites: found.into_boxed_slice(),
         }
@@ -110,15 +140,18 @@ pub(super) fn walk(source: &str, dialect: ScriptDialect) -> Result<Walked, Scrip
     let mut walked = Walked::default();
     let mut around = Around::new(root, bytes);
     walk_levels(root, |node, depth| {
-        around.enter(node, depth);
-        let holder = around.holder();
+        let holder = around.above_next(depth);
+        let function = callables::function(node, holder, bytes);
+        let number = function.as_ref().map(|_| walked.functions.len());
+        walked.functions.extend(function);
+        around.enter(node, depth, number);
         let control_flow = around
             .place()
-            .and_then(|place| nesting::control_flow(node, place));
+            .and_then(|place| nesting::control_flow(node, place, around.function()));
         walked.control_flow.extend(control_flow);
         walked
-            .functions
-            .extend(callables::function(node, holder, bytes));
+            .contents
+            .add(around.function(), syntax::part(node, bytes));
         walked.classes.extend(callables::class(node, holder, bytes));
         walked.sites.extend(sites::site(node, &around, bytes));
         walked.runes.visit(node, &around, bytes);

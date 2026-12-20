@@ -93,9 +93,9 @@ macro_rules! for_each_bool_check {
             "Flag Svelte 4 syntax that runes replace.", check_svelte_legacy_syntax, false;
             "Flag `{@html}` of a value that is not a literal.", check_raw_html, false;
             "Flag the Kotlin not-null assertion `!!`.", check_not_null_assertion, false;
-            "Flag a Kotlin `catch` with no statement.", check_swallowed_exception, false;
-            "Flag an exception thrown in a Kotlin `catch` without the caught one.", check_dropped_exception_cause, false;
-            "Flag a Kotlin `catch` of every exception that never rethrows.", check_generic_catch, false;
+            "Flag a `catch` or `except` that drops what it caught.", check_swallowed_exception, false;
+            "Flag an exception raised in a handler without the caught one as its cause.", check_dropped_exception_cause, false;
+            "Flag a handler of every exception that never rethrows.", check_generic_catch, false;
             "Flag coroutine cancellation caught and not rethrown.", check_swallowed_cancellation, false;
             "Flag a coroutine launched in a scope nothing owns.", check_unstructured_coroutine, false;
             "Flag `runBlocking` outside `main` and tests.", check_run_blocking, false;
@@ -106,6 +106,14 @@ macro_rules! for_each_bool_check {
             "Flag a scope function inside another's lambda.", check_nested_scope_function, false;
             "Flag a visible function or property declared as `Pair` or `Triple`.", check_tuple_return, false;
             "Flag a file that only holds extensions of one type.", check_extension_dump_file, false;
+            "Flag a Go error value that nothing reads.", check_discarded_error, false;
+            "Flag a goroutine whose loop has no way out.", check_unstoppable_goroutine, false;
+            "Flag a `panic` outside `package main`.", check_library_panic, false;
+            "Flag a struct field that holds a `context.Context`.", check_stored_context, false;
+            "Flag a blocking call in an `async def`.", check_blocking_in_async, false;
+            "Flag a module-level value that a function changes.", check_mutable_module_state, false;
+            "Flag a command whose every failure `|| true` accepts.", check_hidden_failure, false;
+            "Flag a `cd` whose failure nothing tests.", check_unchecked_cd, false;
         }
     };
 }

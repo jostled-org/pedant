@@ -8,7 +8,7 @@
 
 use crate::go::context::{FactContext, named_children, named_nodes, text};
 use crate::go::span::GoFactSpan;
-use crate::go::written_type::{WrittenType, field_type, type_parts};
+use crate::go::written_type::{GoWrittenType, field_type, type_parts};
 use crate::tree_sitter::Node;
 
 /// What binds one name into a scope.
@@ -88,7 +88,7 @@ pub struct GoBindingFact<'source> {
     span: GoFactSpan,
     scope: u32,
     declaration: Option<u32>,
-    written: WrittenType<'source>,
+    written: GoWrittenType<'source>,
     initializer: Option<GoInitializer<'source>>,
 }
 
@@ -169,7 +169,7 @@ pub(super) fn bindings_at<'source>(
 fn binding<'source>(
     kind: GoBindingKind,
     name_node: Node<'_>,
-    written: WrittenType<'source>,
+    written: GoWrittenType<'source>,
     source: &'source str,
     context: FactContext,
 ) -> GoBindingFact<'source> {
@@ -238,7 +238,7 @@ fn locals<'source>(
                 binding(
                     GoBindingKind::Local,
                     name,
-                    WrittenType::default(),
+                    GoWrittenType::default(),
                     source,
                     context,
                 ),
@@ -360,7 +360,7 @@ fn body_type<'source>(
             binding(
                 GoBindingKind::Type,
                 name,
-                WrittenType::default(),
+                GoWrittenType::default(),
                 source,
                 context,
             )

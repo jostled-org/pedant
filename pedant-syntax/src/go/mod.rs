@@ -44,5 +44,6 @@ pub use reference::{GoReferenceFact, GoReferenceKind};
 pub use scope::{GoScopeFact, GoScopeKind};
 pub use signature::{GoSignatureRole, GoSignatureTermFact};
 pub use span::GoFactSpan;
+pub use written_type::GoWrittenType;
 
 pub(crate) use facts::{offer_unit_declarations, structure_facts};

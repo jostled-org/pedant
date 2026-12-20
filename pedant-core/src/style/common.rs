@@ -1,6 +1,13 @@
 use std::sync::Arc;
 
 use crate::ir::IrSpan;
+#[cfg(any(
+    feature = "bash-checks",
+    feature = "go-checks",
+    feature = "kotlin-checks",
+    feature = "python-checks"
+))]
+use crate::ir::Site;
 use crate::violation::{Severity, Violation, ViolationType};
 
 /// Emit a single `Deny`-severity violation with the given metadata.
@@ -39,4 +46,26 @@ pub(super) fn emit_violation_with_severity(
         )
         .with_severity(severity),
     );
+}
+
+/// Report each of `sites` that `judgment` gives a check and its advice for. The
+/// message names the site's spelling, then the advice.
+#[cfg(any(
+    feature = "bash-checks",
+    feature = "go-checks",
+    feature = "kotlin-checks",
+    feature = "python-checks"
+))]
+pub(super) fn check_sites<K: Copy>(
+    sites: &[Site<K>],
+    fp: &Arc<str>,
+    violations: &mut Vec<Violation>,
+    judgment: impl Fn(K) -> Option<(ViolationType, &'static str)>,
+) {
+    for site in sites {
+        if let Some((violation_type, advice)) = judgment(site.kind) {
+            let message = format!("`{}` {advice}", site.detail);
+            emit_violation(violations, fp, site.span, violation_type, message);
+        }
+    }
 }

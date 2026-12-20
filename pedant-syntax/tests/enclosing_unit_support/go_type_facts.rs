@@ -332,9 +332,9 @@ fn result_row(declared: &GoDeclarationFact<'_>) -> String {
     format!(
         "{}|{}|{}|{}",
         declared.name(),
-        declared.result_qualifier().unwrap_or("-"),
-        declared.result_name().unwrap_or("-"),
-        declared.result_pointer()
+        declared.result_type().qualifier().unwrap_or("-"),
+        declared.result_type().name().unwrap_or("-"),
+        declared.result_type().pointer()
     )
 }
 
@@ -358,9 +358,9 @@ fn embedded_type_row(declared: &GoDeclarationFact<'_>) -> String {
     format!(
         "{}|{}|{}|{}",
         declared.name(),
-        declared.embedded_qualifier().unwrap_or("-"),
-        declared.embedded_name().unwrap_or("-"),
-        declared.embedded_pointer()
+        declared.embedded_type().qualifier().unwrap_or("-"),
+        declared.embedded_type().name().unwrap_or("-"),
+        declared.embedded_type().pointer()
     )
 }
 

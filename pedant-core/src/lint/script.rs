@@ -5,6 +5,8 @@ use crate::check_config::CheckConfig;
 use crate::ir;
 use crate::violation::Violation;
 
+use super::source::SourceAnalysis;
+
 /// Run the style checks over one JavaScript or TypeScript source.
 ///
 /// Capability detection for scripts belongs to `pedant-lang`; this judges
@@ -16,11 +18,8 @@ pub fn analyze_script(
     dialect: ir::script::ScriptDialect,
     config: &CheckConfig,
 ) -> Result<Box<[Violation]>, ir::script::ScriptParseError> {
-    judge_script(
-        file_path,
-        ir::script::extract_script(source, dialect)?,
-        config,
-    )
+    let facts = ir::script::extract_script(source, dialect)?;
+    Ok(judge(file_path, facts, config).violations)
 }
 
 /// Judge the style of a Svelte component.
@@ -35,7 +34,8 @@ pub fn analyze_component(
     source: &str,
     config: &CheckConfig,
 ) -> Result<Box<[Violation]>, ir::script::ScriptParseError> {
-    judge_script(file_path, ir::script::extract_component(source)?, config)
+    let facts = ir::script::extract_component(source)?;
+    Ok(judge(file_path, facts, config).violations)
 }
 
 /// Judge the style of a JavaScript or TypeScript file, or of a Svelte
@@ -47,7 +47,8 @@ pub fn analyze_script_style(
     source: &str,
     config: &CheckConfig,
 ) -> Option<Result<Box<[Violation]>, ir::script::ScriptParseError>> {
-    analyze_by_path(file_path, source, config)
+    judge_by_path(file_path, source, config)
+        .map(|judged| judged.map(|analysis| analysis.violations))
 }
 
 /// Judge the style of a script or a component, chosen by its path. `None` for
@@ -55,26 +56,24 @@ pub fn analyze_script_style(
 ///
 /// One rule for every caller: a `.svelte` path is a component, and any other
 /// path is a script when [`ir::script::ScriptDialect::detect`] names a dialect.
-pub(super) fn analyze_by_path(
+pub(super) fn judge_by_path(
     file_path: &str,
     source: &str,
     config: &CheckConfig,
-) -> Option<Result<Box<[Violation]>, ir::script::ScriptParseError>> {
+) -> Option<Result<SourceAnalysis, ir::script::ScriptParseError>> {
     let path = std::path::Path::new(file_path);
-    match pedant_syntax::classify_path(path) {
-        pedant_syntax::FileClassification::Component => {
-            Some(analyze_component(file_path, source, config))
-        }
-        _ => ir::script::ScriptDialect::detect(path, source)
-            .map(|dialect| analyze_script(file_path, source, dialect, config)),
-    }
+    let facts = match pedant_syntax::classify_path(path) {
+        pedant_syntax::FileClassification::Component => ir::script::extract_component(source),
+        _ => ir::script::extract_script(source, ir::script::ScriptDialect::detect(path, source)?),
+    };
+    Some(facts.map(|facts| judge(file_path, facts, config)))
 }
 
-fn judge_script(
-    file_path: &str,
-    facts: ir::script::ScriptFacts,
-    config: &CheckConfig,
-) -> Result<Box<[Violation]>, ir::script::ScriptParseError> {
+fn judge(file_path: &str, facts: ir::script::ScriptFacts, config: &CheckConfig) -> SourceAnalysis {
     let file_path: std::sync::Arc<str> = std::sync::Arc::from(file_path);
-    Ok(crate::style::check_script(&file_path, facts, config).into_boxed_slice())
+    SourceAnalysis {
+        fn_fingerprints: facts.fingerprints(),
+        violations: crate::style::check_script(&file_path, facts, config).into_boxed_slice(),
+        unread: Box::new([]),
+    }
 }

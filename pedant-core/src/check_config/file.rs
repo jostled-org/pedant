@@ -257,13 +257,13 @@ pub struct ConfigFile {
     /// Flag the Kotlin not-null assertion `!!`.
     #[serde(default)]
     pub check_not_null_assertion: bool,
-    /// Flag a Kotlin `catch` with no statement.
+    /// Flag a `catch` or `except` that drops what it caught.
     #[serde(default)]
     pub check_swallowed_exception: bool,
-    /// Flag an exception thrown in a Kotlin `catch` without the caught one.
+    /// Flag an exception raised in a handler without the caught one as its cause.
     #[serde(default)]
     pub check_dropped_exception_cause: bool,
-    /// Flag a Kotlin `catch` of every exception that never rethrows.
+    /// Flag a handler of every exception that never rethrows.
     #[serde(default)]
     pub check_generic_catch: bool,
     /// Flag coroutine cancellation caught and not rethrown.
@@ -296,6 +296,30 @@ pub struct ConfigFile {
     /// Flag a file that only holds extensions of one type.
     #[serde(default)]
     pub check_extension_dump_file: bool,
+    /// Flag a Go error value that nothing reads.
+    #[serde(default)]
+    pub check_discarded_error: bool,
+    /// Flag a goroutine whose loop has no way out.
+    #[serde(default)]
+    pub check_unstoppable_goroutine: bool,
+    /// Flag a `panic` outside `package main`.
+    #[serde(default)]
+    pub check_library_panic: bool,
+    /// Flag a struct field that holds a `context.Context`.
+    #[serde(default)]
+    pub check_stored_context: bool,
+    /// Flag a blocking call in an `async def`.
+    #[serde(default)]
+    pub check_blocking_in_async: bool,
+    /// Flag a module-level value that a function changes.
+    #[serde(default)]
+    pub check_mutable_module_state: bool,
+    /// Flag a command whose every failure `|| true` accepts.
+    #[serde(default)]
+    pub check_hidden_failure: bool,
+    /// Flag a `cd` whose failure nothing tests.
+    #[serde(default)]
+    pub check_unchecked_cd: bool,
     /// Per-path configuration overrides keyed by glob pattern.
     #[serde(default)]
     pub overrides: BTreeMap<Box<str>, PathOverride>,

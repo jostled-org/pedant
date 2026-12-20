@@ -71,11 +71,16 @@ impl Resolved {
     }
 }
 
-/// A file is analyzable when pedant recognizes it as source or as a manifest.
+/// A file a walk finds is analyzable when pedant recognizes it as source or
+/// as a manifest.
+///
+/// A file with no extension is a script only by its first line, so one whose
+/// first line cannot be read is not known to be source and is left out. A
+/// path the caller names is read whatever it is, so its failure is reported.
 fn is_analyzable(path: &Path) -> bool {
     !matches!(
-        pedant_lang::classify_path(path),
-        FileClassification::Unsupported
+        pedant_core::lint::classify_file(path),
+        Ok(FileClassification::Unsupported) | Err(_)
     )
 }
 

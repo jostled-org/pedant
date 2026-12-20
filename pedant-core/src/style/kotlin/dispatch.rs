@@ -5,20 +5,21 @@ use std::sync::Arc;
 
 use crate::check_config::CheckConfig;
 use crate::ir::kotlin::{KotlinFacts, KotlinTypeGraph};
-use crate::style::control_flow::{BranchMessages, check_control_flow};
+use crate::style::control_flow::{BranchMessages, MatchMessages, check_control_flow};
 use crate::style::extent::{check_functions, check_types};
 use crate::style::mixed_concerns::check_connections;
 use crate::style::size::check_source_line_count;
 use crate::violation::Violation;
 
-use super::extent::PARAMETER_ADVICE;
 use super::sites::check_sites;
 
 const BRANCH_MESSAGES: BranchMessages = BranchMessages {
     nested_if: "if nested inside if, consider combining conditions",
-    if_in_match: "if inside when branch, consider a guard condition",
-    nested_match: "nested when expression, consider one when over both subjects",
-    match_in_if: "when inside if, consider restructuring",
+    matches: Some(MatchMessages {
+        if_in_match: "if inside when branch, consider a guard condition",
+        nested_match: "nested when expression, consider one when over both subjects",
+        match_in_if: "when inside if, consider restructuring",
+    }),
     else_chain_advice: "`when`",
     forbidden_else: "use when or early return instead of else",
 };
@@ -43,7 +44,7 @@ pub fn check_kotlin(
     );
     check_functions(
         &facts.callables,
-        PARAMETER_ADVICE,
+        "group them into a data class",
         config,
         file_path,
         &mut found,
@@ -51,7 +52,7 @@ pub fn check_kotlin(
     check_sites(&facts.sites, config, file_path, &mut found);
     check_source_line_count(facts.line_count, config, file_path, &mut found);
     check_mixed_concerns(&facts.type_graph, config, file_path, &mut found);
-    check_types(facts.types, config, file_path, &mut found);
+    check_types(facts.types, "classes", config, file_path, &mut found);
     found.sort_by_key(|violation| (violation.line, violation.column));
     found
 }

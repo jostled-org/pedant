@@ -229,14 +229,14 @@ pub(crate) fn source_style_judges_kotlin_by_its_path() {
     let config = CheckConfig::default();
     for path in ["src/A.kt", "build.gradle.kts", "run.kts"] {
         let judged = analyze_source_style(path, NESTED_IF, &config).expect("Kotlin has style");
-        let found = judged.expect("the source parses");
+        let found = judged.expect("the source parses").violations;
         assert_eq!(found[0].violation_type.code(), "nested-if", "{path}");
         assert_eq!(&*found[0].file_path, path);
     }
     let script = format!("#!/usr/bin/env kotlin\n{NESTED_IF}");
     let judged = analyze_source_style("run", &script, &config).expect("its shebang names Kotlin");
-    assert_eq!(judged.expect("the source parses").len(), 1);
-    for path in ["a.rs", "a.py", "a.java", "build.gradle"] {
+    assert_eq!(judged.expect("the source parses").violations.len(), 1);
+    for path in ["a.rs", "a.java", "build.gradle"] {
         assert!(analyze_source_style(path, "", &config).is_none(), "{path}");
     }
 }

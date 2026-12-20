@@ -15,10 +15,29 @@ use crate::tree_sitter::Node;
 /// only ever read together: a receiver's method set depends on the type's name,
 /// its package qualifier, and whether it was written in pointer form.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub(super) struct WrittenType<'source> {
+pub struct GoWrittenType<'source> {
     pub(super) qualifier: Option<&'source str>,
     pub(super) name: Option<&'source str>,
     pub(super) pointer: bool,
+}
+
+impl<'source> GoWrittenType<'source> {
+    /// The package qualifier written before the name, for a type another
+    /// package declares.
+    pub fn qualifier(self) -> Option<&'source str> {
+        self.qualifier
+    }
+
+    /// The written type's own name, absent whenever the shape names no single
+    /// type.
+    pub fn name(self) -> Option<&'source str> {
+        self.name
+    }
+
+    /// Whether the source wrote a pointer form.
+    pub fn pointer(self) -> bool {
+        self.pointer
+    }
 }
 
 /// One written type as its grammar states it, before any text is read.
@@ -44,8 +63,8 @@ pub(super) struct ReadType<'tree> {
 
 impl<'tree> ReadType<'tree> {
     /// The same type, spelled the way `source` writes it.
-    pub(super) fn written<'source>(self, source: &'source str) -> WrittenType<'source> {
-        WrittenType {
+    pub(super) fn written<'source>(self, source: &'source str) -> GoWrittenType<'source> {
+        GoWrittenType {
             qualifier: self.qualifier.map(|node| text(node, source)),
             name: self.name.map(|node| text(node, source)),
             pointer: self.pointer,
@@ -67,7 +86,7 @@ pub(super) fn field_type<'source>(
     node: Node<'_>,
     field: &str,
     source: &'source str,
-) -> WrittenType<'source> {
+) -> GoWrittenType<'source> {
     node.child_by_field_name(field)
         .map(|declared| type_parts(declared, false).written(source))
         .unwrap_or_default()
@@ -82,9 +101,20 @@ pub(super) fn field_type<'source>(
 /// the most common single-result signature Go has. A list holding several
 /// declarations, or one declaration binding several names, states several
 /// results and therefore no single type.
-pub(super) fn result_type<'source>(node: Node<'_>, source: &'source str) -> WrittenType<'source> {
+pub(super) fn result_type<'source>(node: Node<'_>, source: &'source str) -> GoWrittenType<'source> {
     node.child_by_field_name("result")
         .and_then(sole_result)
+        .map(|declared| type_parts(declared, false).written(source))
+        .unwrap_or_default()
+}
+
+/// The type one method declaration is declared on, if it states one.
+pub(super) fn receiver_type<'source>(
+    node: Node<'_>,
+    source: &'source str,
+) -> GoWrittenType<'source> {
+    node.child_by_field_name("receiver")
+        .and_then(sole_parameter_type)
         .map(|declared| type_parts(declared, false).written(source))
         .unwrap_or_default()
 }

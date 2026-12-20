@@ -48,6 +48,10 @@ mod build_script_cases;
 #[path = "index_support/gate_grouping_cases.rs"]
 mod gate_grouping_cases;
 
+/// The style pass over Go, Python, and Bash files. Same `#[path]` reason.
+#[path = "index_support/language_style_cases.rs"]
+mod language_style_cases;
+
 /// The style pass over JavaScript and TypeScript files. Same `#[path]` reason.
 #[path = "index_support/script_style_cases.rs"]
 mod script_style_cases;
@@ -56,6 +60,10 @@ mod script_style_cases;
 /// Same `#[path]` reason.
 #[path = "index_support/kotlin_cases.rs"]
 mod kotlin_cases;
+
+/// Scripts with no extension, which their shebang names.
+#[path = "index_support/script_file_cases.rs"]
+mod script_file_cases;
 
 /// Recovery of a poisoned index lock. Same `#[path]` reason.
 #[path = "index_support/recovery_cases.rs"]

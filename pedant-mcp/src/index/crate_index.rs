@@ -3,9 +3,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use pedant_core::gate::{GateScope, GateVerdict, evaluate_capability_gate};
-use pedant_core::lint::analyze_source_style;
+use pedant_core::lint::{SourceAnalysis, analyze_source_style};
 use pedant_core::project::FileShape;
-use pedant_core::{AnalysisResult, Config, GateConfig, SemanticContext, Violation};
+use pedant_core::{AnalysisResult, Config, GateConfig, SemanticContext};
 use pedant_lang::FileClassification;
 use pedant_types::{CapabilityAnalysis, CapabilityProfile, SymbolAttributionStatus};
 
@@ -79,12 +79,18 @@ pub(super) fn build_crate_index(
     let (paths, unreadable) = indexed_files(&crate_index.layout);
     let mut unreadable = unreadable.into_vec();
     for path in paths {
-        let analyzed = match crate_index.layout.role(&path) {
-            Some(role) => analyze_role(role, &path, config, || semantic)?,
-            None => None,
-        };
-        let Some(analyzed) = analyzed else {
+        let Some(role) = crate_index.layout.role(&path) else {
             continue;
+        };
+        let analyzed = match analyze_role(role, &path, config, || semantic) {
+            Ok(Some(analyzed)) => analyzed,
+            Ok(None) => continue,
+            // A file that cannot be read costs itself, not the index.
+            Err(error @ IndexError::Io { .. }) => {
+                unreadable.push(Unreadable { path, error });
+                continue;
+            }
+            Err(error) => return Err(error),
         };
         if let Some(error) = crate_index.insert(path.to_string_lossy().into(), analyzed) {
             unreadable.push(Unreadable {
@@ -212,10 +218,12 @@ fn analyze_non_rust(path: &Path, config: &WorkspaceConfig) -> Result<Analyzed, I
     let mut result = analyze_non_rust_or_manifest(path, &source);
     let path_str = path.to_string_lossy();
     let unjudged = match judge_style(&path_str, &source, config) {
-        Ok(violations) => {
-            result.violations = violations;
-            None
+        Ok(Some(analysis)) => {
+            result.violations = analysis.violations;
+            result.fn_fingerprints = analysis.fn_fingerprints;
+            IndexError::unread(&path_str, analysis.unread).map(Box::new)
         }
+        Ok(None) => None,
         Err(error) => Some(Box::new(error)),
     };
     Ok(Analyzed {
@@ -225,19 +233,19 @@ fn analyze_non_rust(path: &Path, config: &WorkspaceConfig) -> Result<Analyzed, I
     })
 }
 
-/// The style violations of a script, a Svelte component, or a Kotlin file under
-/// its own path's config. Any other file, and a path an override disables, has
+/// The style of a source in any language but Rust, under its own path's config.
+/// A file in a language without checks, and a path an override disables, has
 /// none.
 fn judge_style(
     path_str: &str,
     source: &str,
     config: &WorkspaceConfig,
-) -> Result<Box<[Violation]>, IndexError> {
-    let Some(cfg) = config.resolve_for_path(path_str) else {
-        return Ok(Box::new([]));
-    };
-    let judged = analyze_source_style(path_str, source, &cfg).unwrap_or(Ok(Box::new([])));
-    judged.map_err(|refusal| IndexError::style(path_str, refusal))
+) -> Result<Option<SourceAnalysis>, IndexError> {
+    config
+        .resolve_for_path(path_str)
+        .and_then(|cfg| analyze_source_style(path_str, source, &cfg))
+        .transpose()
+        .map_err(|refusal| IndexError::style(path_str, refusal))
 }
 
 /// Analyze a non-Rust source file or manifest via `pedant-lang`.

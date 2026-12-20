@@ -115,6 +115,30 @@ mod source_entry;
 #[path = "script_style_support/kotlin_absent.rs"]
 mod kotlin_absent;
 
+/// What the style cases of Go, Python, and Bash share.
+#[cfg(any(
+    feature = "go-checks",
+    feature = "python-checks",
+    feature = "bash-checks"
+))]
+#[path = "source_style_support/mod.rs"]
+mod source_style;
+
+/// Go style: the shared checks, each Go check, and hostile sources.
+#[cfg(feature = "go-checks")]
+#[path = "go_style_support/mod.rs"]
+mod go_style;
+
+/// Python style: the shared checks, each Python check, and hostile sources.
+#[cfg(feature = "python-checks")]
+#[path = "python_style_support/mod.rs"]
+mod python_style;
+
+/// Bash style: the shared checks, each Bash check, and hostile sources.
+#[cfg(feature = "bash-checks")]
+#[path = "bash_style_support/mod.rs"]
+mod bash_style;
+
 /// Configs the style cases start from.
 #[path = "integration_support/common.rs"]
 mod common;
@@ -134,8 +158,8 @@ mod rationale;
 mod readme_catalog;
 
 /// Each Kotlin rationale names the fixes its reader chooses between.
-#[path = "integration_support/kotlin_rationale.rs"]
-mod kotlin_rationale;
+#[path = "integration_support/language_rationale.rs"]
+mod language_rationale;
 
 /// Configured bans on attributes, types, calls, and macros.
 #[path = "integration_support/forbidden.rs"]
@@ -265,8 +289,8 @@ cases!(#[cfg(feature = "kotlin-checks")] kotlin_checks: [
     refused_kotlin_source_returns_no_violations,
 ]);
 
-cases!(kotlin_rationale: [
-    kotlin_rationales_name_their_alternatives,
+cases!(language_rationale: [
+    language_rationales_name_their_alternatives,
     each_kotlin_rationale_is_exact,
 ]);
 

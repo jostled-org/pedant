@@ -58,9 +58,7 @@ fn region_facts(region: &Region) -> Result<Walked, ScriptParseError> {
     let mut walked = walk(&region.code, dialect_of(region.language))
         .map_err(|error| relocate_error(error, region))?;
     if binds_template_names(&region.role) {
-        walked
-            .functions
-            .retain(|function| function.span != REGION_START);
+        walked.retain_functions(|function| function.span != REGION_START);
     }
     let constructs = std::mem::take(&mut walked.constructs);
     if region.role != RegionRole::ModuleScript {

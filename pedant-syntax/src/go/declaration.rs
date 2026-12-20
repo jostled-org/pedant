@@ -2,7 +2,7 @@
 
 use crate::go::context::{FactContext, named_children, text};
 use crate::go::span::{GoFactSpan, spec_span};
-use crate::go::written_type::{ReadType, WrittenType, result_type, type_parts};
+use crate::go::written_type::{GoWrittenType, ReadType, receiver_type, result_type, type_parts};
 use crate::tree_sitter::Node;
 
 /// What one Go declaration declares.
@@ -49,8 +49,9 @@ pub struct GoDeclarationFact<'source> {
     receiver: Option<u32>,
     scope: u32,
     general_terms: bool,
-    result: WrittenType<'source>,
-    embedded: WrittenType<'source>,
+    result: GoWrittenType<'source>,
+    receiver_type: GoWrittenType<'source>,
+    embedded: GoWrittenType<'source>,
 }
 
 impl<'source> GoDeclarationFact<'source> {
@@ -92,6 +93,12 @@ impl<'source> GoDeclarationFact<'source> {
         self.receiver
     }
 
+    /// The type a method declaration is declared on, whether or not its receiver
+    /// binds a name.
+    pub fn receiver_type(&self) -> GoWrittenType<'source> {
+        self.receiver_type
+    }
+
     /// The scope this declaration is stated in.
     pub fn scope(&self) -> u32 {
         self.scope
@@ -107,39 +114,20 @@ impl<'source> GoDeclarationFact<'source> {
         self.general_terms
     }
 
-    /// The package qualifier of the single result this callable declares.
-    pub fn result_qualifier(&self) -> Option<&'source str> {
-        self.result.qualifier
-    }
-
-    /// The name of the single result this callable declares.
+    /// The single result this callable declares.
     ///
-    /// Absent for a declaration that is not a callable, for a callable stating
-    /// no result, and for one stating a result the model names no single type
-    /// for — several results, or an unnamed composite. A caller reading a call's
-    /// value therefore learns a type only when the source states exactly one.
-    pub fn result_name(&self) -> Option<&'source str> {
-        self.result.name
+    /// It has no name for a declaration that is not a callable, for a callable
+    /// stating no result, and for one stating a result the model names no
+    /// single type for — several results, or an unnamed composite. A caller
+    /// reading a call's value therefore learns a type only when the source
+    /// states exactly one.
+    pub fn result_type(&self) -> GoWrittenType<'source> {
+        self.result
     }
 
-    /// Whether the single declared result is a pointer form.
-    pub fn result_pointer(&self) -> bool {
-        self.result.pointer
-    }
-
-    /// The package qualifier of the type this field embeds.
-    pub fn embedded_qualifier(&self) -> Option<&'source str> {
-        self.embedded.qualifier
-    }
-
-    /// The name of the type this field embeds.
-    pub fn embedded_name(&self) -> Option<&'source str> {
-        self.embedded.name
-    }
-
-    /// Whether the embedded type is written in pointer form.
-    pub fn embedded_pointer(&self) -> bool {
-        self.embedded.pointer
+    /// The type this field embeds.
+    pub fn embedded_type(&self) -> GoWrittenType<'source> {
+        self.embedded
     }
 
     /// Name the receiver binding a method declaration states.
@@ -223,8 +211,9 @@ fn declaration<'source>(
         receiver: None,
         scope: context.scope,
         general_terms: false,
-        result: WrittenType::default(),
-        embedded: WrittenType::default(),
+        result: GoWrittenType::default(),
+        receiver_type: GoWrittenType::default(),
+        embedded: GoWrittenType::default(),
     }
 }
 
@@ -239,18 +228,24 @@ fn constrained<'source>(
     }
 }
 
-/// The same declaration, carrying the single result its callable declares.
-fn returning<'source>(
+/// The same declaration, carrying the types its callable's signature writes
+/// once: its receiver's, and its single result's.
+fn signed<'source>(
     declared: GoDeclarationFact<'source>,
-    result: WrittenType<'source>,
+    node: Node<'_>,
+    source: &'source str,
 ) -> GoDeclarationFact<'source> {
-    GoDeclarationFact { result, ..declared }
+    GoDeclarationFact {
+        receiver_type: receiver_type(node, source),
+        result: result_type(node, source),
+        ..declared
+    }
 }
 
 /// The same declaration, carrying the type its field embeds.
 fn embedding<'source>(
     declared: GoDeclarationFact<'source>,
-    embedded: WrittenType<'source>,
+    embedded: GoWrittenType<'source>,
 ) -> GoDeclarationFact<'source> {
     GoDeclarationFact {
         embedded,
@@ -278,7 +273,7 @@ fn callable_declaration<'source>(
         .then(|| node.child_by_field_name("name"))
         .flatten()
         .map(|name| {
-            returning(
+            signed(
                 declaration(
                     kind,
                     name,
@@ -287,7 +282,8 @@ fn callable_declaration<'source>(
                     context,
                     parent,
                 ),
-                result_type(node, source),
+                node,
+                source,
             )
         })
         .into_iter()

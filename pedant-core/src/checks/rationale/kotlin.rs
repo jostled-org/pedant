@@ -12,27 +12,6 @@ pub(in crate::checks) const NOT_NULL_ASSERTION: CheckRationale = CheckRationale 
     llm_specific: false,
 };
 
-pub(in crate::checks) const SWALLOWED_EXCEPTION: CheckRationale = CheckRationale {
-    problem: "The failure disappears. The code after it runs as if the work succeeded, and nothing records why it did not. A comment in the block does not change that.",
-    fix: "Handle the error, call an API that does not throw (`toIntOrNull`, `getOrNull`), narrow the caught type and rethrow the rest, or remove the `catch` and let the exception propagate.",
-    exception: "None.",
-    llm_specific: false,
-};
-
-pub(in crate::checks) const DROPPED_EXCEPTION_CAUSE: CheckRationale = CheckRationale {
-    problem: "The new exception replaces the caught one, so the log shows where the code gave up and not what went wrong. A message copied from the caught exception keeps no stack trace.",
-    fix: "Pass the caught exception as the `cause`, rethrow the original, or return a sealed error type that carries it.",
-    exception: "An exception that crosses a trust boundary and must not reveal what failed, after the original is logged.",
-    llm_specific: false,
-};
-
-pub(in crate::checks) const GENERIC_CATCH: CheckRationale = CheckRationale {
-    problem: "`Exception`, `Throwable`, and `RuntimeException` cover programming errors too, so a null dereference or a bad index is handled as if it were the failure the code expected.",
-    fix: "Narrow the type to what the call can throw, return a sealed result that names each failure, or let the exception propagate to a boundary that owns the policy.",
-    exception: "That boundary itself, such as a request handler or a worker loop, kept in a path override that records why.",
-    llm_specific: false,
-};
-
 pub(in crate::checks) const SWALLOWED_CANCELLATION: CheckRationale = CheckRationale {
     problem: "A cancelled coroutine stops by throwing `CancellationException`. Code that catches it and goes on keeps a cancelled coroutine running, and its scope waits for it. `runCatching` catches it too.",
     fix: "Put a rethrowing `CancellationException` clause first, catch a narrower type, call `ensureActive()` in the clause, or move the `try` out of suspend code. A project that needs this often can keep one project helper that rethrows.",

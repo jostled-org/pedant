@@ -68,17 +68,13 @@ fn tsx_precedes_typescript_classification() {
 
 /// `(path, source, expected)` over manifest, shebang, and unsupported rules.
 ///
-/// `setup.py` states its rule in a named test instead: it is the one path
-/// where syntax dispatch and capability classification disagree, the same
-/// way Rust and `.tsx` are the two languages they disagree about.
-///
 /// `.jsx` and `.cts` are here because they were `Unsupported` until the
 /// extension arms named them: every such file answered nothing, so a row
 /// that only asserts the language would have passed before the arms
 /// existed too. `.jsx` names the plain JavaScript grammar rather than a JSX
 /// dialect of its own, which the JavaScript backend's own case extracts
 /// through.
-const DETECTION_CASES: [(&str, &str, Option<SyntaxLanguage>); 17] = [
+const DETECTION_CASES: [(&str, &str, Option<SyntaxLanguage>); 18] = [
     ("pkg/package.json", "", None),
     ("pkg/pyproject.toml", "", None),
     ("pkg/Makefile", "", None),
@@ -100,6 +96,7 @@ const DETECTION_CASES: [(&str, &str, Option<SyntaxLanguage>); 17] = [
         Some(SyntaxLanguage::JavaScript),
     ),
     ("pkg/app.py", "", Some(SyntaxLanguage::Python)),
+    ("pkg/setup.py", "", Some(SyntaxLanguage::Python)),
     ("pkg/app.js", "", Some(SyntaxLanguage::JavaScript)),
     ("web/App.jsx", "", Some(SyntaxLanguage::JavaScript)),
     ("pkg/app.ts", "", Some(SyntaxLanguage::TypeScript)),
@@ -150,12 +147,10 @@ fn every_language_states_a_detection_rule() {
 
 /// Whether a file is extractable never depends on its shebang.
 ///
-/// A manifest filename claims a path before any extension does, so
-/// `setup.py` classifies as `Manifest` and names no language. Falling
-/// through to the shebang rule would then make the same file Python for one
-/// author and nothing for the next. The extension answers instead: source
-/// that is also a manifest resolves, and a manifest that is not source does
-/// not.
+/// A manifest filename claims a path before any extension does. Falling
+/// through to the shebang rule would make the same file one language for one
+/// author and another for the next. `setup.py` is source as well as a manifest,
+/// so its classification names Python; any other manifest names nothing.
 #[test]
 fn a_manifest_answers_the_same_with_and_without_a_shebang() {
     for (path, expected) in [

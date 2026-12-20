@@ -45,18 +45,16 @@ pub fn classify_path(path: &Path) -> FileClassification {
         .and_then(|name| name.to_str())
         .unwrap_or("");
     match filename {
-        "package.json" | "setup.py" | "pyproject.toml" | "Makefile" | "makefile"
-        | "GNUmakefile" | "justfile" | "Justfile" => FileClassification::Manifest,
+        "package.json" | "pyproject.toml" | "Makefile" | "makefile" | "GNUmakefile"
+        | "justfile" | "Justfile" => FileClassification::Manifest,
+        // A package build runs this one, and it is Python source as well.
+        "setup.py" => FileClassification::SourceAndManifest(Language::Python),
         _ => classify_extension(path),
     }
 }
 
 /// Classify a path a manifest name does not claim, by extension alone.
-///
-/// Visible to the crate so syntax dispatch can ask the extension question about
-/// a path a manifest name already claimed, which is how `setup.py` resolves as
-/// Python source without a second extension table.
-pub(crate) fn classify_extension(path: &Path) -> FileClassification {
+fn classify_extension(path: &Path) -> FileClassification {
     match path.extension().and_then(|ext| ext.to_str()) {
         Some("rs") => FileClassification::Rust,
         Some("py") => FileClassification::Source(Language::Python),

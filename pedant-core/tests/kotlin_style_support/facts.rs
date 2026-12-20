@@ -201,20 +201,22 @@ val lambda = { a: Int, b: Int, c: Int -> a }
                 callable.span.column,
                 callable.param_count,
                 callable.body_line_count,
+                callable.states_result,
             )
         })
         .collect();
+    // A constructor's `: this(…)` delegates; it states no result.
     assert_eq!(
         callables,
         [
-            ("constructor", 2, 4, 2, 3),
-            ("constructor", 5, 4, 1, 0),
-            ("get", 7, 8, 0, 1),
-            ("set", 9, 8, 1, 3),
-            ("ext", 13, 0, 3, 1),
-            ("block", 16, 0, 0, 5),
-            ("signature", 21, 14, 2, 0),
-            ("<anonymous>", 22, 9, 2, 1),
+            ("constructor", 2, 4, 2, 3, false),
+            ("constructor", 5, 4, 1, 0, false),
+            ("get", 7, 8, 0, 1, false),
+            ("set", 9, 8, 1, 3, false),
+            ("ext", 13, 0, 3, 1, true),
+            ("block", 16, 0, 0, 5, false),
+            ("signature", 21, 14, 2, 0, false),
+            ("<anonymous>", 22, 9, 2, 1, true),
         ]
     );
     assert_eq!(found.line_count, 23);

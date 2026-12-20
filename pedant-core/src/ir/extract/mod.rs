@@ -30,7 +30,6 @@ mod call_forms;
 mod enrich;
 mod extent;
 mod extractor;
-mod fingerprint;
 mod fn_scope;
 mod impls;
 mod imports;
@@ -52,10 +51,10 @@ mod unsafe_sites;
 mod use_paths;
 mod visitor;
 
+pub use super::fingerprint::compute_fingerprints;
 #[cfg(feature = "semantic")]
 pub use extractor::enrich;
 pub use extractor::{SemanticInput, extract};
-pub use fingerprint::compute_fingerprints;
 pub use mismatch::SemanticSourceMismatch;
 #[cfg(feature = "checks")]
 pub(crate) use parse::parse_source;

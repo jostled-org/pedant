@@ -1,7 +1,7 @@
 //! One declaration a snapshotted Go source states, retained by the snapshot
 //! rather than borrowed from the parse it came from.
 
-use pedant_syntax::go::{GoDeclarationFact, GoDeclarationKind, GoFactSpan};
+use pedant_syntax::go::{GoDeclarationFact, GoDeclarationKind, GoFactSpan, GoWrittenType};
 
 use super::written_type_fact::GoWrittenTypeRecord;
 
@@ -37,16 +37,8 @@ impl GoDeclarationRecord {
             receiver: fact.receiver(),
             scope: fact.scope(),
             general_terms: fact.states_general_terms(),
-            result: GoWrittenTypeRecord::of(
-                fact.result_qualifier(),
-                fact.result_name(),
-                fact.result_pointer(),
-            ),
-            embedded: GoWrittenTypeRecord::of(
-                fact.embedded_qualifier(),
-                fact.embedded_name(),
-                fact.embedded_pointer(),
-            ),
+            result: retained(fact.result_type()),
+            embedded: retained(fact.embedded_type()),
         }
     }
 
@@ -140,4 +132,8 @@ impl GoDeclarationRecord {
     pub fn embedded_pointer(&self) -> bool {
         self.embedded.pointer()
     }
+}
+
+fn retained(written: GoWrittenType<'_>) -> GoWrittenTypeRecord {
+    GoWrittenTypeRecord::of(written.qualifier(), written.name(), written.pointer())
 }

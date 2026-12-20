@@ -12,7 +12,7 @@
 //! exists and that this model cannot name it, rather than being handed a guess.
 
 use crate::go::context::{name_count, named_nodes};
-use crate::go::written_type::{WrittenType, field_type, type_parts};
+use crate::go::written_type::{GoWrittenType, field_type, type_parts};
 use crate::tree_sitter::Node;
 
 /// Where one signature term is written.
@@ -30,7 +30,7 @@ pub struct GoSignatureTermFact<'source> {
     declaration: u32,
     role: GoSignatureRole,
     position: u32,
-    written: WrittenType<'source>,
+    written: GoWrittenType<'source>,
     variadic: bool,
 }
 
@@ -152,7 +152,7 @@ fn repeated<'source>(
     declared: Node<'_>,
     source: &'source str,
     variadic: bool,
-) -> impl Iterator<Item = (WrittenType<'source>, bool)> {
+) -> impl Iterator<Item = (GoWrittenType<'source>, bool)> {
     let written = field_type(declared, "type", source);
     std::iter::repeat_n((written, variadic), name_count(declared).max(1))
 }
@@ -171,7 +171,7 @@ fn variadic_form(declared: Node<'_>) -> Option<bool> {
 fn term<'source>(
     declaration: u32,
     stated: (GoSignatureRole, u32),
-    written: WrittenType<'source>,
+    written: GoWrittenType<'source>,
     variadic: bool,
 ) -> GoSignatureTermFact<'source> {
     let (role, position) = stated;

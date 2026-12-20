@@ -22,6 +22,14 @@ mod script_check;
 #[path = "integration_support/kotlin_check.rs"]
 mod kotlin_check;
 
+/// Go, Python, and Bash style, with their exit codes and stderr.
+#[path = "integration_support/language_check.rs"]
+mod language_check;
+
+/// Scripts named by their shebang, and `setup.py`.
+#[path = "integration_support/script_files.rs"]
+mod script_files;
+
 /// Rust data flows exist only at the semantic tier, so the whole module is
 /// selected with it.
 #[cfg(feature = "semantic")]

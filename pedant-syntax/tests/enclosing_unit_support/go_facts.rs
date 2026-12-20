@@ -7,7 +7,8 @@
 //! scopes, the bindings, the conditions, and the anchors are all read off the
 //! same bytes rather than off a fixture per claim. What that source writes as
 //! the type of each name it binds is read beside them, in
-//! [`go_type_facts`](crate::go_type_facts).
+//! [`go_type_facts`](crate::go_type_facts), and the enclosing units it anchors
+//! in [`go_fact_anchors`](crate::go_fact_anchors).
 //!
 //! Every span assertion resolves back through the source: a fact's byte range
 //! slices the exact text it names, so a span that drifts fails here rather than
@@ -17,9 +18,8 @@ use pedant_syntax::go::{
     GoBindingKind, GoBuildConditionKind, GoDeclarationKind, GoFactLimits, GoFactSpan, GoFileFacts,
     GoImportForm, GoReferenceKind, GoScopeKind,
 };
-use pedant_syntax::tree_sitter::SourceUnitAnchor;
-use pedant_syntax::{Location, SourceUnitKind};
 
+use crate::go_fact_anchors::assert_anchors;
 use crate::go_fact_source::{FACT_SOURCE, complete_facts, facts};
 
 /// One import as this module compares it: form, path, alias, bound name, and
@@ -236,6 +236,20 @@ fn assert_declaration_owners(facts: &GoFileFacts<'_>) {
         receiver.pointer(),
         "the receiver is written in pointer form"
     );
+    assert_eq!(method.receiver_type().name(), Some("Config"));
+    assert_unnamed_receivers_state_their_type();
+}
+
+/// A method whose receiver binds no name is still declared on a type.
+fn assert_unnamed_receivers_state_their_type() {
+    let source = "package a\nfunc (S) f() {}\nfunc (*T[K]) g() {}\nfunc h() {}\n";
+    let facts = facts(source, GoFactLimits::UNBOUNDED).expect("a Go inventory");
+    let stated: Vec<_> = facts
+        .declarations()
+        .iter()
+        .map(|declared| (declared.name(), declared.receiver_type().name()))
+        .collect();
+    assert_eq!(stated, [("f", Some("S")), ("g", Some("T")), ("h", None)]);
 }
 
 /// Reference sites carry the call, selector, type, and value shapes resolution
@@ -387,80 +401,6 @@ fn encloses(facts: &GoFileFacts<'_>, outer: u32, inner: u32) -> bool {
         }
     }
     false
-}
-
-/// The inventory is the sole Go declaration index, so it answers the same
-/// enclosing-unit question the public extraction API does.
-fn assert_anchors(facts: &GoFileFacts<'_>) {
-    let anchors = facts.enclosing_unit_anchors(&[
-        Location {
-            line: 36,
-            column: Some(2),
-        },
-        Location {
-            line: 41,
-            column: Some(2),
-        },
-        Location {
-            line: 18,
-            column: Some(2),
-        },
-        Location {
-            line: 23,
-            column: Some(2),
-        },
-        Location {
-            line: 4,
-            column: Some(1),
-        },
-    ]);
-    let stated: Box<[String]> = anchors.iter().map(render_anchor).collect();
-    assert_eq!(
-        &*stated,
-        &[
-            "function build 30:1",
-            "method Run 40:1",
-            "struct Config 17:1",
-            "none",
-            "none",
-        ],
-        "only functions, methods, and struct types anchor a unit"
-    );
-}
-
-/// One enclosing-unit answer as this module compares it, or `none`.
-///
-/// Rendered rather than tupled so a failure prints the row a reader can find in
-/// the fixture, and so this module states one comparison shape rather than a
-/// second one beside the import rows.
-fn render_anchor(anchor: &Option<SourceUnitAnchor>) -> String {
-    let Some(anchor) = anchor else {
-        return String::from("none");
-    };
-    let column = anchor
-        .start
-        .column
-        .expect("an anchor's start comes from a byte offset, so it carries a column");
-    format!(
-        "{} {} {}:{column}",
-        unit_kind_name(anchor.kind),
-        anchor.name.as_deref().unwrap_or("<unnamed>"),
-        anchor.start.line
-    )
-}
-
-/// The spelling one unit kind is written down as.
-///
-/// The three Go declarations that carry a unit are named; every other kind is a
-/// failure this table would have to be revised to accept, so it is spelled out
-/// rather than derived from `Debug`.
-fn unit_kind_name(kind: SourceUnitKind) -> &'static str {
-    match kind {
-        SourceUnitKind::Function => "function",
-        SourceUnitKind::Method => "method",
-        SourceUnitKind::Struct => "struct",
-        other => panic!("Go anchors no {other:?} unit"),
-    }
 }
 
 /// A recovery tree is stated rather than hidden, and a session of another

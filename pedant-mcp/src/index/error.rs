@@ -1,6 +1,7 @@
 use std::io::ErrorKind;
 use std::path::PathBuf;
 
+use pedant_core::ir::LineRange;
 use pedant_core::lint::SourceStyleError;
 use thiserror::Error;
 
@@ -48,6 +49,24 @@ pub enum IndexError {
         /// Where the grammar stopped reading it.
         source: pedant_core::ir::script::ScriptParseError,
     },
+    /// A Go file's style could not be judged, because the grammar could not read
+    /// it whole. Its capabilities are still indexed.
+    #[error("failed to judge the Go style of {path}: {source}")]
+    GoStyle {
+        /// Path of the Go file.
+        path: Box<str>,
+        /// Where the grammar stopped reading it.
+        source: pedant_core::ir::go::GoParseError,
+    },
+    /// A Python file's style could not be judged, because the grammar could not
+    /// read it whole. Its capabilities are still indexed.
+    #[error("failed to judge the Python style of {path}: {source}")]
+    PythonStyle {
+        /// Path of the Python file.
+        path: Box<str>,
+        /// Where the grammar stopped reading it.
+        source: pedant_core::ir::python::PythonParseError,
+    },
     /// A Kotlin file's style could not be judged, because the grammar could not
     /// read it whole. Its capabilities are still indexed.
     #[error("failed to judge the Kotlin style of {path}: {source}")]
@@ -56,6 +75,15 @@ pub enum IndexError {
         path: Box<str>,
         /// Where the grammar stopped reading it.
         source: pedant_core::ir::kotlin::KotlinParseError,
+    },
+    /// Parts of a Bash file were not judged, because the grammar could not read
+    /// them. The rest of the file is judged and indexed.
+    #[error("Bash not judged in {path} at lines {}", joined(lines))]
+    UnreadLines {
+        /// Path of the Bash file.
+        path: Box<str>,
+        /// The lines of each part.
+        lines: Box<[LineRange]>,
     },
 }
 
@@ -66,8 +94,18 @@ impl IndexError {
         let path = path.into();
         match refusal {
             SourceStyleError::Script(source) => Self::ScriptStyle { path, source },
+            SourceStyleError::Go(source) => Self::GoStyle { path, source },
+            SourceStyleError::Python(source) => Self::PythonStyle { path, source },
             SourceStyleError::Kotlin(source) => Self::KotlinStyle { path, source },
         }
+    }
+
+    /// The mark for a file whose `lines` no check judged, if it has any.
+    pub(super) fn unread(path: &str, lines: Box<[LineRange]>) -> Option<Self> {
+        (!lines.is_empty()).then(|| Self::UnreadLines {
+            path: path.into(),
+            lines,
+        })
     }
 
     /// Whether the path the read named, or a directory on the way to it, was
@@ -80,7 +118,10 @@ impl IndexError {
             Self::Project { .. }
             | Self::RustAnalysis { .. }
             | Self::ScriptStyle { .. }
-            | Self::KotlinStyle { .. } => None,
+            | Self::GoStyle { .. }
+            | Self::KotlinStyle { .. }
+            | Self::PythonStyle { .. }
+            | Self::UnreadLines { .. } => None,
         };
         matches!(kind, Some(ErrorKind::NotFound | ErrorKind::NotADirectory))
     }
@@ -97,4 +138,10 @@ pub struct Unreadable {
     pub path: PathBuf,
     /// Why it could not be read.
     pub error: IndexError,
+}
+
+/// Each run of `lines`, as a message lists them.
+fn joined(lines: &[LineRange]) -> String {
+    let runs: Vec<String> = lines.iter().map(LineRange::to_string).collect();
+    runs.join(", ")
 }

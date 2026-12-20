@@ -51,6 +51,14 @@ mod go_fact_cases;
 #[path = "capability_support/bash_cases.rs"]
 mod bash_cases;
 
+/// The rows for runtime-built code and clock reads in Go, Python, and Bash.
+#[path = "capability_support/runtime_code_table.rs"]
+mod runtime_code_table;
+
+/// `setup.py`, which is Python source and a manifest.
+#[path = "capability_support/setup_script_cases.rs"]
+mod setup_script_cases;
+
 /// The spec's Kotlin capability table, one source line per cell.
 #[cfg(feature = "ts-kotlin")]
 #[path = "capability_support/kotlin_table.rs"]

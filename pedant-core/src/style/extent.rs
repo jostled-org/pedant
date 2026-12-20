@@ -30,6 +30,12 @@ pub(in crate::style) trait FunctionExtent {
 }
 
 /// What the size checks read of a class or class-like type in any language.
+#[cfg(any(
+    feature = "go-checks",
+    feature = "kotlin-checks",
+    feature = "python-checks",
+    feature = "script-checks"
+))]
 pub(in crate::style) trait TypeExtent {
     /// The type itself.
     fn subject(&self) -> Subject<'_>;
@@ -81,9 +87,17 @@ pub(in crate::style) fn check_functions<F: FunctionExtent>(
 }
 
 /// Each type with more methods than the ceiling. A forwarder counts only when
-/// `count_forwarders` asks for it, as for a Rust type.
+/// `count_forwarders` asks for it, as for a Rust type. `parts` says what the
+/// language splits one into.
+#[cfg(any(
+    feature = "go-checks",
+    feature = "kotlin-checks",
+    feature = "python-checks",
+    feature = "script-checks"
+))]
 pub(in crate::style) fn check_types<T: TypeExtent>(
     types: Box<[T]>,
+    parts: &str,
     config: &CheckConfig,
     fp: &Arc<str>,
     violations: &mut Vec<Violation>,
@@ -101,7 +115,7 @@ pub(in crate::style) fn check_types<T: TypeExtent>(
         };
         if count > config.max_methods {
             let message = format!(
-                "`{}` has {count} methods (limit: {}), split its responsibilities into focused classes",
+                "`{}` has {count} methods (limit: {}), split its responsibilities into focused {parts}",
                 name, config.max_methods
             );
             emit_violation(
@@ -113,6 +127,72 @@ pub(in crate::style) fn check_types<T: TypeExtent>(
                 },
                 message,
             );
+        }
+    }
+}
+
+#[cfg(any(
+    feature = "bash-checks",
+    feature = "go-checks",
+    feature = "kotlin-checks",
+    feature = "python-checks"
+))]
+mod shapes {
+    #[cfg(any(
+        feature = "go-checks",
+        feature = "kotlin-checks",
+        feature = "python-checks"
+    ))]
+    use super::TypeExtent;
+    use super::{FunctionExtent, Subject};
+    use crate::ir::Callable;
+    #[cfg(any(
+        feature = "go-checks",
+        feature = "kotlin-checks",
+        feature = "python-checks"
+    ))]
+    use crate::ir::MethodOwner;
+
+    impl FunctionExtent for Callable {
+        fn subject(&self) -> Subject<'_> {
+            Subject {
+                name: &self.name,
+                span: self.span,
+            }
+        }
+
+        fn param_count(&self) -> usize {
+            self.param_count
+        }
+
+        fn body_line_count(&self) -> usize {
+            self.body_line_count
+        }
+    }
+
+    #[cfg(any(
+        feature = "go-checks",
+        feature = "kotlin-checks",
+        feature = "python-checks"
+    ))]
+    impl TypeExtent for MethodOwner {
+        fn subject(&self) -> Subject<'_> {
+            Subject {
+                name: &self.name,
+                span: self.span,
+            }
+        }
+
+        fn method_count(&self) -> usize {
+            self.method_count
+        }
+
+        fn forwarder_count(&self) -> usize {
+            self.forwarder_count
+        }
+
+        fn into_name(self) -> Box<str> {
+            self.name
         }
     }
 }

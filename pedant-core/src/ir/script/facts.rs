@@ -1,6 +1,8 @@
 //! The facts one script walk states.
 
-use crate::ir::IrSpan;
+use crate::ir::contents::CallableFacts;
+use crate::ir::fingerprint::Signature;
+use crate::ir::{CallableContents, ControlFlowKind, FnFingerprint, IrSpan};
 
 use super::ScriptDialect;
 
@@ -15,10 +17,45 @@ pub struct ScriptFacts {
     pub control_flow: Box<[ScriptControlFlow]>,
     /// Each function, method, arrow, and signature, in source order.
     pub functions: Box<[ScriptFunction]>,
+    /// What each function holds, for its fingerprint.
+    pub contents: CallableContents,
     /// Each class, in source order.
     pub classes: Box<[ScriptClass]>,
     /// Each single site a check judges, in source order.
     pub sites: Box<[ScriptSite]>,
+}
+
+impl ScriptFacts {
+    /// The structural fingerprint of each function.
+    pub fn fingerprints(&self) -> Box<[FnFingerprint]> {
+        crate::ir::fingerprint::fingerprints(self)
+    }
+}
+
+impl CallableFacts for ScriptFacts {
+    const FAMILY: &'static [u8] = b"script";
+
+    fn signatures(&self) -> Box<[Signature<'_>]> {
+        self.functions
+            .iter()
+            .map(|function| Signature {
+                name: &function.name,
+                span: function.span,
+                param_count: function.param_count,
+                returns: function.states_result,
+            })
+            .collect()
+    }
+
+    fn constructs(&self) -> impl Iterator<Item = (Option<usize>, ControlFlowKind)> {
+        self.control_flow
+            .iter()
+            .map(|flow| (flow.containing_fn, flow.kind.shared()))
+    }
+
+    fn contents(&self) -> &CallableContents {
+        &self.contents
+    }
 }
 
 /// A construct that adds a nesting level.
@@ -42,6 +79,9 @@ pub struct ScriptControlFlow {
     pub chain_len: Option<usize>,
     /// Where this `if`'s own `else` starts, if it has one.
     pub else_span: Option<IrSpan>,
+    /// The function around it, by its place in
+    /// [`functions`](ScriptFacts::functions).
+    pub containing_fn: Option<usize>,
 }
 
 /// The constructs that add a nesting level.
@@ -63,6 +103,19 @@ pub enum ScriptControlKind {
     Try,
 }
 
+impl ScriptControlKind {
+    /// The same construct in the words every language shares.
+    fn shared(self) -> ControlFlowKind {
+        match self {
+            Self::If => ControlFlowKind::If,
+            Self::Switch => ControlFlowKind::Match,
+            Self::For | Self::ForIn => ControlFlowKind::ForLoop,
+            Self::While | Self::DoWhile => ControlFlowKind::WhileLoop,
+            Self::Try => ControlFlowKind::Try,
+        }
+    }
+}
+
 /// The branch constructs a nested construct is judged against.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScriptBranch {
@@ -81,6 +134,8 @@ pub struct ScriptFunction {
     pub span: IrSpan,
     /// Its parameters, without a TypeScript `this` parameter.
     pub param_count: usize,
+    /// Whether it states a result type.
+    pub states_result: bool,
     /// Lines from the first line of its body to the last; 0 with no body.
     pub body_line_count: usize,
 }

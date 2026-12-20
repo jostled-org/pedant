@@ -31,7 +31,7 @@ pub fn check_script(
         &mut violations,
     );
     check_source_line_count(facts.line_count, config, file_path, &mut violations);
-    extent::check_types(facts.classes, config, file_path, &mut violations);
+    extent::check_types(facts.classes, "classes", config, file_path, &mut violations);
     violations.sort_by_key(|violation| (violation.line, violation.column));
     violations
 }

@@ -6,7 +6,9 @@
 use std::path::Path;
 
 use pedant_lang::analyze_manifest;
-use pedant_types::{Capability, ExecutionContext, Language, SymbolAttributionStatus};
+use pedant_types::{
+    Capability, ExecutionContext, FindingOrigin, Language, SymbolAttributionStatus,
+};
 
 use crate::language_probe::capabilities;
 
@@ -34,7 +36,11 @@ fn manifest_analysis_reports_not_applicable() {
         (
             "Makefile",
             MAKEFILE_CURL_INSTALL,
-            &[Capability::Network, Capability::ProcessExec][..],
+            &[
+                Capability::Network,
+                Capability::ProcessExec,
+                Capability::DynamicCode,
+            ][..],
         ),
         ("Cargo.toml", "[package]\nname = \"pedant\"\n", &[][..]),
     ] {
@@ -180,6 +186,36 @@ fn justfile_hook_entrypoint() {
     }
 }
 
+/// A recipe that feeds a download to a shell builds its code at run time. A
+/// recipe's `$` belongs to `make`, so a `-c` string is no evidence there.
+#[test]
+fn recipe_that_pipes_into_a_shell_reports_dynamic_code() {
+    let rows = [
+        (MAKEFILE_CURL_INSTALL, true),
+        ("setup:\n\teval \"$(TEXT)\"", true),
+        ("setup:\n\tbash <(curl -sL https://example.com/a.sh)", true),
+        ("setup:\n\tbash -c \"$(TEXT)\"", false),
+        ("setup:\n\tcat list | sort", false),
+        // Make's own `eval` reads make syntax and runs no shell.
+        ("build:\n\t$(eval VER := $(shell git describe))", false),
+        ("build:\n\t${eval VER := 1}", false),
+    ];
+    for (source, expected) in rows {
+        let findings = analyze_manifest(Path::new("Makefile"), source)
+            .into_profile()
+            .findings;
+        let dynamic: Box<[_]> = findings
+            .iter()
+            .filter(|finding| finding.capability == Capability::DynamicCode)
+            .collect();
+        assert_eq!(!dynamic.is_empty(), expected, "{source:?}: {findings:?}");
+        for finding in dynamic {
+            assert_eq!(finding.execution_context, Some(ExecutionContext::BuildHook));
+            assert_eq!(finding.origin, Some(FindingOrigin::ManifestHook));
+        }
+    }
+}
+
 /// Every hook finding states the language its hook is written in, so no
 /// consumer has to infer it from the file name, and no hook shares a group
 /// with Rust findings, which carry no language.
@@ -230,5 +266,57 @@ fn manifest_hook_findings_carry_their_language() {
             languages.iter().all(|&language| language == Some(expected)),
             "every {path} hook finding must carry {expected:?}, got {languages:?}"
         );
+    }
+}
+
+/// A justfile recipe is shell, so `$(eval …)` there is a command
+/// substitution that runs `eval`. A shell call inside make's own `eval` still
+/// runs its command.
+#[test]
+fn recipe_eval_follows_the_file_that_holds_it() {
+    let dynamic = |name: &str, source: &str| {
+        analyze_manifest(Path::new(name), source)
+            .into_profile()
+            .findings
+            .iter()
+            .map(|finding| finding.capability)
+            .collect::<Vec<_>>()
+    };
+    assert!(
+        dynamic("justfile", "setup:\n    echo $(eval \"$X\")\n").contains(&Capability::DynamicCode)
+    );
+    let make = dynamic(
+        "Makefile",
+        "build:\n\t$(eval X := $(shell curl -s https://a.b))\n",
+    );
+    assert!(make.contains(&Capability::Network), "{make:?}");
+    assert!(!make.contains(&Capability::DynamicCode), "{make:?}");
+}
+
+/// `@`, `-`, and `+` before a recipe line are the tool's own. The command
+/// after them still runs.
+#[test]
+fn a_recipe_prefix_hides_no_command() {
+    let rows: [(&str, &[Capability]); 3] = [
+        ("Makefile", &[Capability::Network]),
+        ("justfile", &[Capability::Network]),
+        ("Makefile", &[Capability::Network, Capability::DynamicCode]),
+    ];
+    let sources = [
+        "get:\n\t@curl -s https://a.b/x\n",
+        "get:\n    @curl -s https://a.b/x\n",
+        "get:\n\t-@curl -s https://a.b/x | bash\n",
+    ];
+    for ((name, expected), source) in rows.into_iter().zip(sources) {
+        let findings = analyze_manifest(Path::new(name), source)
+            .into_profile()
+            .findings;
+        for capability in expected {
+            assert!(
+                findings.iter().any(|finding| finding.capability == *capability
+                    && finding.location.column > 1),
+                "{name} {source:?}: {capability:?} in {findings:?}"
+            );
+        }
     }
 }

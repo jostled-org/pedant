@@ -146,3 +146,94 @@ fn test_find_structural_duplicates_unknown_scope() {
         result_text(&result)
     );
 }
+
+// ---------------------------------------------------------------------------
+// Duplicates in every language family, each grouped within its own
+// ---------------------------------------------------------------------------
+
+/// One function shape: a loop over a parameter, a branch in it, a call in
+/// that, and an assignment. The Python and Bash spellings share every fact but
+/// the family. TypeScript and a Svelte component are one family.
+const SHAPES: &[(&str, &str)] = &[
+    (
+        "tools/a.py",
+        "def py_one(x):\n    for y in x:\n        if y:\n            g(y)\n    z = 1\n",
+    ),
+    (
+        "tools/b.py",
+        "def py_two(x):\n    for y in x:\n        if y:\n            g(y)\n    z = 1\n",
+    ),
+    (
+        "tools/a.sh",
+        "sh_one() {\n  for y in \"$1\"; do\n    if [ \"$y\" ]; then g \"$y\"; fi\n  done\n  z=1\n}\n",
+    ),
+    (
+        "tools/b.sh",
+        "sh_two() {\n  for y in \"$1\"; do\n    if [ \"$y\" ]; then g \"$y\"; fi\n  done\n  z=1\n}\n",
+    ),
+    (
+        "web/a.ts",
+        "export function tsOne(x) {\n  for (const y of x) { if (y) { g(y); } }\n  let z = 1;\n}\n",
+    ),
+    (
+        "web/Widget.svelte",
+        "<script>\n  function svelteOne(x) {\n    for (const y of x) { if (y) { g(y); } }\n    let z = 1;\n  }\n</script>\n",
+    ),
+    (
+        "tools/A.kt",
+        "fun ktOne(x: List<Int>) {\n    for (y in x) { if (y > 0) { g(y) } }\n    val z = 1\n}\nfun ktTwo(x: List<Int>) {\n    for (y in x) { if (y > 0) { g(y) } }\n    val z = 1\n}\n",
+    ),
+    (
+        "tools/a.go",
+        "package p\nfunc goOne(x []int) {\n\tfor _, y := range x { if y > 0 { g(y) } }\n\tz := 1\n\th(z)\n}\nfunc goTwo(x []int) {\n\tfor _, y := range x { if y > 0 { g(y) } }\n\tz := 1\n\th(z)\n}\n",
+    ),
+];
+
+#[test]
+fn duplicates_group_within_each_language_family() {
+    let tmp = tempfile::tempdir().expect("a temporary directory");
+    std::fs::create_dir_all(tmp.path().join("src")).expect("src");
+    for directory in ["tools", "web"] {
+        std::fs::create_dir_all(tmp.path().join(directory)).expect("a directory");
+    }
+    std::fs::write(
+        tmp.path().join("Cargo.toml"),
+        "[package]\nname = \"shapes\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    )
+    .expect("a manifest");
+    std::fs::write(tmp.path().join("src/lib.rs"), "pub fn rust_side() {}\n").expect("lib.rs");
+    for (relative, source) in SHAPES {
+        std::fs::write(tmp.path().join(relative), source).expect("a source");
+    }
+    let index = pedant_mcp::index::WorkspaceIndex::build(tmp.path(), None).expect("an index");
+    let result = find_structural_duplicates(
+        FindStructuralDuplicatesParams {
+            scope: "shapes".into(),
+            min_fact_count: None,
+        },
+        &index,
+    );
+    assert!(!is_error(&result));
+    let text = result_text(&result);
+    let groups: Vec<serde_json::Value> = serde_json::from_str(&text).unwrap();
+    let mut grouped: Vec<Vec<&str>> = groups
+        .iter()
+        .map(|group| {
+            let mut names = group_fn_names(group).into_vec();
+            names.sort_unstable();
+            names
+        })
+        .collect();
+    grouped.sort();
+    assert_eq!(
+        grouped,
+        [
+            vec!["goOne", "goTwo"],
+            vec!["ktOne", "ktTwo"],
+            vec!["py_one", "py_two"],
+            vec!["sh_one", "sh_two"],
+            vec!["svelteOne", "tsOne"]
+        ],
+        "{text}"
+    );
+}

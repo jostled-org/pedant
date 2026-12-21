@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.12.0](https://github.com/jostled-org/pedant/compare/pedant-lang-v0.11.0...pedant-lang-v0.12.0) - 2026-12-20
+
+### Added
+
+- [**breaking**] check go, python, and bash style and read their runtime code
+
+### Fixed
+
+- *(kotlin)* end text-tier names at any non-identifier character
+
 ## [0.11.0](https://github.com/jostled-org/pedant/compare/pedant-lang-v0.10.0...pedant-lang-v0.11.0) - 2026-12-20
 
 ### Added

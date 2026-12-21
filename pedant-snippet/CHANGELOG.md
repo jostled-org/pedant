@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0](https://github.com/jostled-org/pedant/compare/pedant-snippet-v0.8.0...pedant-snippet-v0.9.0) - 2026-12-20
+
+### Added
+
+- [**breaking**] check go, python, and bash style and read their runtime code
+- [**breaking**] check kotlin style and index kotlin in pedant-snippet
+
+### Fixed
+
+- *(kotlin)* end text-tier names at any non-identifier character
+
 ## [0.8.0](https://github.com/jostled-org/pedant/compare/pedant-snippet-v0.7.2...pedant-snippet-v0.8.0) - 2026-12-20
 
 ### Added

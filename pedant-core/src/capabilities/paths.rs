@@ -21,14 +21,12 @@ const FILESYSTEM_PREFIXES: &[(&str, Capability)] = &[
 ];
 
 const PROCESS_PREFIXES: &[(&str, Capability)] = &[
-    ("std::process", Capability::ProcessExec),
-    ("tokio::process", Capability::ProcessExec),
+    ("std::process::Command", Capability::ProcessExec),
+    ("tokio::process::Command", Capability::ProcessExec),
     ("duct", Capability::ProcessExec),
 ];
 
 const ENV_PREFIXES: &[(&str, Capability)] = &[
-    ("std::env::var", Capability::EnvAccess),
-    ("std::env::vars", Capability::EnvAccess),
     ("dotenvy", Capability::EnvAccess),
     ("envy", Capability::EnvAccess),
 ];
@@ -70,6 +68,8 @@ const ALL_PREFIX_TABLES: &[&[(&str, Capability)]] = &[
 
 const FS_WRITE_SUFFIXES: &[&str] = &[
     "copy",
+    "File::create",
+    "File::create_new",
     "create_dir",
     "create_dir_all",
     "hard_link",
@@ -100,6 +100,18 @@ fn path_matches_prefix(path: &str, prefix: &str) -> bool {
 }
 
 pub(super) fn resolve_capabilities(path: &str) -> Option<Capability> {
+    if matches!(
+        path,
+        "std::env::var" | "std::env::vars" | "std::env::var_os" | "std::env::vars_os"
+    ) {
+        return Some(Capability::EnvAccess);
+    }
+    if matches!(
+        path,
+        "std::fs" | "std::fs::File" | "tokio::fs" | "tokio::fs::File"
+    ) {
+        return None;
+    }
     if is_fs_write_function(path) {
         return Some(Capability::FileWrite);
     }

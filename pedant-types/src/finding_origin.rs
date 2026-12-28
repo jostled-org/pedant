@@ -13,7 +13,7 @@ pub enum FindingOrigin {
     StringLiteral,
     /// Detected via an attribute (e.g., `#[link]`, `#[proc_macro]`).
     Attribute,
-    /// Detected via an `unsafe` block, `unsafe fn`, `unsafe impl`, or `extern` block.
+    /// Detected at an expression path, an `unsafe` block, `unsafe fn`, `unsafe impl`, or `extern` block.
     CodeSite,
     /// Detected in a Cargo.toml build hook or similar manifest-level directive.
     ManifestHook,

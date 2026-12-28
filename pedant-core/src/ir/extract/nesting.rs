@@ -13,6 +13,7 @@ use crate::ir::facts::{BranchContext, ControlFlowKind, ElseInfo};
 use crate::ir::type_introspection::for_each_pat_ident;
 
 use super::extractor::IrExtractor;
+use super::path_bindings::LexicalScope;
 use super::syn_helpers::{count_else_chain, span_from};
 
 /// Walk an `if` and every `else if` link that continues it.
@@ -50,7 +51,10 @@ pub(super) fn visit_for_loop(extractor: &mut IrExtractor, node: &ExprForLoop) {
             inner.visit_label(label);
         }
         inner.visit_pat(&node.pat);
+        let scope = inner.sites.paths.enter(LexicalScope::Block);
+        inner.sites.paths.pattern(&node.pat);
         inner.visit_block(&node.body);
+        inner.sites.paths.restore(scope);
     });
 }
 
@@ -81,8 +85,10 @@ fn visit_link_parts<'ast>(extractor: &mut IrExtractor, link: &'ast ExprIf) -> Op
     for attr in &link.attrs {
         extractor.visit_attribute(attr);
     }
+    let scope = extractor.sites.paths.enter(LexicalScope::Block);
     extractor.visit_expr(&link.cond);
     extractor.visit_block(&link.then_branch);
+    extractor.sites.paths.restore(scope);
     match link.else_branch.as_ref().map(|(_, branch)| branch.as_ref()) {
         Some(Expr::If(next)) => Some(next),
         Some(branch) => {

@@ -290,3 +290,48 @@ fn project_and_snapshot_limits_report_each_owner() {
     assert_member_scan_limit_is_project_owned();
     assert_snapshot_limits_report_their_owner();
 }
+
+#[test]
+fn attribute_macro_candidates_keep_cfg_and_ambiguity_and_obey_the_ceiling() {
+    let repository = fixture::build_repository(
+        &[
+            (
+                "repo/Cargo.toml",
+                "[package]\nname='app'\nversion='0.1.0'\nedition='2024'\n",
+            ),
+            (
+                "repo/src/lib.rs",
+                r#"#[cfg(unix)] #[launch] fn kernel() {}
+#[cfg(not(unix))] #[launch] fn kernel() {}
+fn caller() { crate::kernel::dispatch(); }"#,
+            ),
+        ],
+        false,
+    );
+    for ceiling in [2, 1] {
+        let project = fixture::load_project(
+            &repository,
+            ResolutionLimits {
+                max_candidates_per_reference: ceiling,
+                ..ResolutionLimits::default()
+            },
+        )
+        .expect("project");
+        let snapshot = project
+            .snapshot_resolution(app_library(&project))
+            .expect("snapshot");
+        let resolved = RustResolver::resolve_syntactic(&snapshot);
+        if ceiling == 1 {
+            assert!(matches!(
+                resolved,
+                Err(RustResolutionError::LimitExceeded { limit: 1 })
+            ));
+            continue;
+        }
+        let resolution = resolved.expect("exact ceiling");
+        assert_eq!(
+            record_for(resolution.report(), "crate::kernel::dispatch", 2),
+            "crate::kernel::dispatch@src/lib.rs:2:14-2:37|Possible:kernel,Possible:kernel|MacroExpansion,ConditionalCompilation,Ambiguous"
+        );
+    }
+}

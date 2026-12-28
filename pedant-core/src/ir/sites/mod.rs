@@ -35,4 +35,4 @@ pub use reference::ReferenceSite;
 pub use scope::ModuleScope;
 pub use structure::{DefinitionSiteId, StructureSite, StructureSiteId};
 
-pub(crate) use reference::ReferenceOrigin;
+pub(crate) use reference::{PathBinding, ReferenceOrigin};

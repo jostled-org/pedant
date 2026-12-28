@@ -190,16 +190,20 @@ Directories are searched recursively for any file pedant recognizes. Build direc
 | Capability | What triggers it |
 |---|---|
 | `network` | `std::net`, `reqwest`, `curl`, `fetch()`, `net/http`, `okhttp3`, `java.net.URL`, URL literals |
-| `file_read` | `std::fs`, `open()`, `os.Open()`, `File.readText()` |
+| `file_read` | `std::fs::read`, `open()`, `os.Open()`, `File.readText()` |
 | `file_write` | `std::fs::write`, `cp`, `mv`, `rm`, `File.writeText()` |
-| `process_exec` | `std::process`, `subprocess`, `exec`, `bash -c`, `ProcessBuilder`, a Gradle `exec { }` |
-| `env_access` | `std::env::var`, `process.env`, `os.Getenv`, `export`, `System.getenv` |
+| `process_exec` | `std::process::Command`, `subprocess`, `exec`, `bash -c`, `ProcessBuilder`, a Gradle `exec { }` |
+| `env_access` | `std::env::var`, `std::env::var_os`, `process.env`, `os.Getenv`, `export`, `System.getenv` |
 | `unsafe_code` | `unsafe` blocks, `unsafe fn`, `unsafe impl`, `sun.misc.Unsafe` |
 | `ffi` | `extern` blocks, `ctypes`, `import "C"`, a Kotlin `external fun` |
 | `crypto` | `ring`, `openssl`, `javax.crypto`, PEM blocks, hex keys, credential prefixes |
 | `system_time` | `SystemTime`, `chrono`, `Date.now()`, `Instant.now()`, `time.Now()` (Go), `time.time()` and `datetime.now()` (Python), `date` and `$EPOCHSECONDS`, also bare in `$(( ))` (Bash) |
 | `proc_macro` | `#[proc_macro]`, `#[proc_macro_derive]`, a KSP or `javax.annotation` processor |
 | `dynamic_code` | `eval()`, `new Function()`, `vm`, `import()` of a computed name (JavaScript and TypeScript); `Class.forName`, class loaders, `javax.script` (Kotlin); `plugin.Open` and embedded interpreters (Go); `eval`, `exec`, `compile`, `importlib.import_module` of a computed name (Python); `eval`, `curl … \| bash`, `source <(…)`, `bash -c "$cmd"` (Bash) |
+
+Rust analysis follows explicit imports and aliases within a file. For example, `use std::fs as io` followed by `io::write(...)` reports `file_write` at the call. Importing `fs` alone gives no read finding. Returning `ExitCode` gives no process execution finding.
+
+Endpoint literals remain visible in profiles, gate checks and finding diffs. Across languages, a literal alone cannot add or retain `network` in a capability change report. Adding a network API to a crate that already contains a URL still raises a new capability.
 
 A `setup.py` that imports `setuptools` or `distutils`, or passes `cmdclass` to `setup()`, runs when the package is built or installed, so its findings form a build-hook group, as a Gradle build file's do. Its `url=` is metadata and gives no `network` finding. A Python `from X import Y` binds `Y`, so `Y()` matches the row for `X.Y`.
 
@@ -365,6 +369,10 @@ pedant-snippet search make --mode exact
 Every language and both graph producers are default features, so an installed binary answers all eight questions. A build that selects no graph producer serves the first five and advertises no others.
 
 Rust and Go projects are graph-backed, so `relations`, `path`, and `graph` answer from a resolved project graph. JavaScript, TypeScript, Python, Bash, and Kotlin are syntax-only: search, outline, read, and point lookup are complete for them, and a graph request over one of them returns typed syntax-only coverage rather than an empty answer that reads as "no callers". Their graph extractors are later work and change no command, tool, or index.
+
+Rust caller queries can report `coverage: possible` when attributes may hide callers. For example, `kernels::add_one::AddOne::new()` can yield a possible call to an attributed `add_one` if ordinary lookup fails and no competing owner exists. Pedant does not expand the macro. A direct call keeps its own certainty.
+
+Incoming and bidirectional walks that include calls return `"incoming_gaps": ["macro_expansion"]` for such declarations, even with only resolved edges selected. JSON omits the field when empty. The final tab-separated column of a text relation row lists incoming gaps after the unresolved count and uses `-` for none. A selected possible edge also limits neighborhood coverage to `possible`. An empty result cannot prove a function is unused.
 
 The index reads source files and does nothing else. It writes no file, spawns no process, opens no socket, and invokes no language server or toolchain, so it is safe to point at a repository you did not author.
 

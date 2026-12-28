@@ -56,6 +56,7 @@ pub(super) struct FunctionEntry {
 pub(super) fn enter_function(
     extractor: &mut IrExtractor,
     sig: &syn::Signature,
+    attrs: &[syn::Attribute],
     associated_with: Option<Arc<str>>,
     declaration: IrRange,
 ) -> FunctionEntry {
@@ -64,12 +65,10 @@ pub(super) fn enter_function(
         _ => SymbolKind::Function,
     };
     FunctionEntry {
-        position: extractor.sites.push_declaration(declared(
-            kind,
-            &sig.ident,
-            declaration,
-            associated_with,
-        )),
+        position: extractor.sites.push_declaration(DeclarationEntry {
+            may_expand: super::attributes::may_expand(attrs),
+            ..declared(kind, &sig.ident, declaration, associated_with)
+        }),
         receivers: extractor.receivers.enter(),
     }
 }
@@ -87,6 +86,7 @@ fn declared(
     associated_with: Option<Arc<str>>,
 ) -> DeclarationEntry {
     DeclarationEntry {
+        may_expand: false,
         kind,
         name: ident.to_string().into_boxed_str(),
         name_range: range_of(ident.span()),
@@ -188,6 +188,7 @@ pub(super) fn record_import(extractor: &mut IrExtractor, node: &syn::ItemUse) {
             extractor,
             ReferenceEntry {
                 kind: ReferenceKind::Import,
+                absolute: node.leading_colon.is_some(),
                 origin: ReferenceOrigin::Import,
                 text: path_text(&leaf.segments),
                 range,
@@ -222,7 +223,10 @@ pub(super) fn record_expression_path(extractor: &mut IrExtractor, path: &syn::Pa
     };
     push_reference(
         extractor,
-        ReferenceEntry::path(classified.0, classified.1, text, range, segments),
+        ReferenceEntry {
+            absolute: path.leading_colon.is_some(),
+            ..ReferenceEntry::path(classified.0, classified.1, text, range, segments)
+        },
     );
 }
 
@@ -235,6 +239,7 @@ pub(super) fn record_method_call(extractor: &mut IrExtractor, node: &syn::ExprMe
         ReferenceEntry {
             kind: ReferenceKind::Call,
             origin: ReferenceOrigin::MethodCall,
+            absolute: false,
             segments: Box::from([name.clone()]),
             text: name,
             range: range_of(node.method.span()),

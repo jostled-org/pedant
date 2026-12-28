@@ -31,8 +31,8 @@ extern "C" {
 static MODULE_ENDPOINT: &str = "https://example.test/module";
 
 pub fn connect_remote() {
-    use std::fs;
-    let _ = fs::metadata("/tmp");
+    use std::fs::metadata;
+    let _ = metadata("/tmp");
     let _first = "https://example.test/a";
     let _second = "https://example.test/a";
 }
@@ -95,11 +95,19 @@ const ALL_FAMILIES_EXPECTED: &[ExpectedFinding] = &[
         capability: Capability::FileRead,
         line: 11,
         column: 5,
-        evidence: "std::fs",
+        evidence: "std::fs::metadata",
         owner: Some(CONNECT_REMOTE),
     },
     ExpectedFinding {
-        family: FactFamily::UsePath,
+        family: FactFamily::Expression,
+        capability: Capability::FileRead,
+        line: 12,
+        column: 13,
+        evidence: "metadata",
+        owner: Some(CONNECT_REMOTE),
+    },
+    ExpectedFinding {
+        family: FactFamily::Expression,
         capability: Capability::ProcessExec,
         line: 32,
         column: 17,
@@ -260,7 +268,7 @@ const NESTED_HANDLER: ExpectedSymbol = ExpectedSymbol {
 
 const DUPLICATE_EXPECTED: &[ExpectedFinding] = &[
     ExpectedFinding {
-        family: FactFamily::UsePath,
+        family: FactFamily::Expression,
         capability: Capability::ProcessExec,
         line: 2,
         column: 13,
@@ -389,6 +397,14 @@ const MODULE_EVIDENCE_EXPECTED: &[ExpectedFinding] = &[
         line: 8,
         column: 5,
         evidence: "std::net::TcpStream",
+        owner: Some(SECOND),
+    },
+    ExpectedFinding {
+        family: FactFamily::Expression,
+        capability: Capability::Network,
+        line: 9,
+        column: 13,
+        evidence: "TcpStream::connect",
         owner: Some(SECOND),
     },
     ExpectedFinding {

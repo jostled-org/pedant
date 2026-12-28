@@ -1,12 +1,17 @@
 use pedant_core::gate::GateSeverity;
 use pedant_core::ir::DataFlowFact;
 use pedant_core::violation::Severity;
-use pedant_types::{AnalysisTier, Capability, CapabilityFinding, ExecutionContext, Language};
+use pedant_types::{
+    AnalysisTier, Capability, CapabilityFinding, ExecutionContext, FindingOrigin, Language,
+};
 use serde::Serialize;
 
 #[derive(Serialize)]
 pub(super) struct FindingOutput<'a> {
     pub(super) capability: Capability,
+    pub(super) column: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) origin: Option<FindingOrigin>,
     pub(super) file: &'a str,
     pub(super) line: usize,
     pub(super) evidence: &'a str,
@@ -73,6 +78,8 @@ pub(super) struct CapabilitySearchResult<'a> {
 pub(super) fn finding_output(f: &CapabilityFinding) -> FindingOutput<'_> {
     FindingOutput {
         capability: f.capability,
+        column: f.location.column,
+        origin: f.origin,
         file: &f.location.file,
         line: f.location.line,
         evidence: &f.evidence,

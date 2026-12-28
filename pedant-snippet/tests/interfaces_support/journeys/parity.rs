@@ -88,6 +88,9 @@ struct Compared {
 #[tokio::test]
 async fn code_intelligence_stdio_navigation_and_graph_journey_matches_cli() {
     let fixture = Fixture::new();
+    let library = crate::index::sources::RUST_LIBRARY
+        .replace("pub fn make", "#[vendor::rewrite] pub fn make");
+    fixture.write("crate-a/src/lib.rs", &library);
     let cases = cases(&fixture);
     let (compared, termination) = client::session(
         &root_arguments(&fixture),
@@ -337,7 +340,7 @@ fn traversal_cases(fixture: &Fixture) -> Vec<Case> {
             }),
             answered: true,
             shape: envelopes::relations,
-            states: "/result",
+            states: "/result/0/incoming_gaps",
         },
         Case {
             label: "find_path",

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Report possible Rust callers through attribute-generated paths. Incoming call queries expose `incoming_gaps` in JSON and a final gap column in text. Refresh revision handles and cursors after upgrading.
+
 ## [0.9.0](https://github.com/jostled-org/pedant/compare/pedant-snippet-v0.8.0...pedant-snippet-v0.9.0) - 2026-12-20
 
 ### Added

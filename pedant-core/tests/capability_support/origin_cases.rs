@@ -185,3 +185,155 @@ fn test_self_analysis_no_false_positives() {
         crypto_findings[0].evidence
     );
 }
+
+fn path_findings(source: &str) -> Box<[pedant_types::CapabilityFinding]> {
+    crate::symbol_expectations::analysis_of("paths.rs", source)
+        .profile
+        .findings
+}
+
+#[test]
+fn path_spelling_preserves_operation_and_site() {
+    for (imports, call) in [
+        ("", "std::fs::write"),
+        ("use std::fs;", "fs::write"),
+        ("use std::{fs, io};", "fs::write"),
+        ("use std::fs::{self as dir};", "dir::write"),
+        ("use std::fs as dir; use dir as out;", "out::write"),
+        ("use std::fs::File;", "File::create"),
+        ("use std::fs::{self, File as F};", "F::create_new"),
+        ("use std::fs as io;", "io::create_dir_all"),
+        ("use tokio::fs;", "fs::write"),
+    ] {
+        let findings = path_findings(&format!("{imports}\nfn save() {{ {call}(); }}"));
+        assert_eq!(findings.len(), 1, "{call}: {findings:?}");
+        let f = &findings[0];
+        assert_eq!(f.capability, Capability::FileWrite, "{call}");
+        assert_eq!(f.origin, Some(FindingOrigin::CodeSite));
+        assert_eq!(f.evidence.as_ref(), call);
+        assert_eq!((f.location.line, f.location.column), (2, 13));
+    }
+}
+
+#[test]
+fn imported_function_has_separate_call_evidence_and_respects_shadowing() {
+    let findings = path_findings(
+        r#"use std::fs::write as save;
+fn first() {
+    save();
+    let save = save();
+    save();
+    fn inner() { save(); }
+}
+fn second(save: fn()) { save(); }
+fn third() {
+    { use other::save; save(); }
+    let f = |save: fn()| save();
+    match x { Some(save) => save(), _ => save() }
+    for save in items { save(); }
+    if let Some(save) = x { save(); }
+    save();
+}"#,
+    );
+    let lines: Vec<_> = findings.iter().map(|f| f.location.line).collect();
+    assert_eq!(lines, [1, 3, 4, 6, 12, 15]);
+    assert_eq!(findings[0].origin, Some(FindingOrigin::Import));
+    assert!(
+        findings[1..]
+            .iter()
+            .all(|f| f.origin == Some(FindingOrigin::CodeSite) && f.evidence.as_ref() == "save")
+    );
+}
+
+#[test]
+fn imported_modules_are_lexical_and_never_guessed_from_suffixes() {
+    let findings = path_findings(
+        r#"use std::fs;
+mod other { pub fn go() { fs::write(); } }
+fn go() {
+    { fs::write(); use local::fs; }
+    { use std::fs as disk; disk::write(); }
+    disk::write();
+    fs::write();
+    { mod std {} std::fs::write(); ::std::fs::write(); }
+    { use b as a; use a as b; a::write(); }
+    { use std::fs::*; write(); }
+    { #[cfg(a)] use std::fs as x; #[cfg(b)] use other as x; x::write(); }
+}"#,
+    );
+    assert_eq!(
+        findings.iter().map(|f| f.location.line).collect::<Vec<_>>(),
+        [5, 7, 8]
+    );
+}
+
+#[test]
+fn status_only_is_quiet_while_command_reads_and_env_accessors_remain_visible() {
+    let findings = path_findings(
+        r#"use std::{process::ExitCode, fs::File, env};
+fn main() -> ExitCode {
+    File::open("a");
+    env::var("X"); env::var_os("X"); env::vars_os(); env::var_os_extra();
+    std::env::var_os::unrelated();
+    std::process::Command::new("ls").status();
+    ExitCode::SUCCESS
+}"#,
+    );
+    assert_eq!(
+        findings.iter().map(|f| f.capability).collect::<Vec<_>>(),
+        [
+            Capability::FileRead,
+            Capability::EnvAccess,
+            Capability::EnvAccess,
+            Capability::EnvAccess,
+            Capability::ProcessExec
+        ]
+    );
+}
+
+#[test]
+fn reference_sites_take_precedence_over_flat_paths_and_legacy_ir_still_works() {
+    let syntax = syn::parse_file("fn run() { std::fs::write(); }").unwrap();
+    let mut facts = ir::extract("legacy.rs", &syntax);
+    let current = detect_capabilities(&facts, None);
+    assert_eq!(current.profile.findings.len(), 1);
+    assert_eq!(
+        current.profile.findings[0].origin,
+        Some(FindingOrigin::CodeSite)
+    );
+    facts.reference_sites = Box::new([]);
+    let legacy = detect_capabilities(&facts, None);
+    assert_eq!(legacy.profile.findings.len(), 1);
+    assert_eq!(
+        legacy.profile.findings[0].origin,
+        Some(FindingOrigin::Import)
+    );
+    assert_eq!(legacy.profile.findings[0].capability, Capability::FileWrite);
+}
+
+#[test]
+fn aliases_preserve_other_capabilities_and_local_modules_hide_external_names() {
+    let findings = path_findings(
+        r#"use reqwest as http;
+use sha2::Sha256 as Hash;
+fn run() {
+    http::get();
+    Hash::new();
+    { mod reqwest {} reqwest::get(); }
+    { use tokio::process::Command as Cmd; Cmd::new(); }
+    std::process::exit(1);
+    std::process::abort();
+}"#,
+    );
+    assert_eq!(
+        findings.iter().map(|f| f.capability).collect::<Vec<_>>(),
+        [
+            Capability::Network,
+            Capability::Crypto,
+            Capability::Network,
+            Capability::Crypto,
+            Capability::ProcessExec,
+            Capability::ProcessExec,
+        ]
+    );
+}

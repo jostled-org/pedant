@@ -25,9 +25,7 @@ const INDENT: &str = "  ";
 
 /// What a text row prints where the record states no value.
 ///
-/// Gated with its one reader. Every other cell a text row prints is read off an
-/// accessor that always answers, so the marker exists for the graph rows alone
-/// — a graph member this index retained no declaration for.
+/// Used by graph rows for a missing declaration or an empty incoming gap list.
 #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
 const ABSENT: &str = "-";
 
@@ -157,7 +155,7 @@ fn owner_depths(structures: &[StructureDescriptor]) -> Box<[usize]> {
 fn neighborhood_row(out: &mut String, held: &pedant_snippet::RelationNeighborhood) {
     write!(
         out,
-        "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+        "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
         held.project().id().position(),
         held.seed().index(),
         held.coverage().token(),
@@ -166,6 +164,13 @@ fn neighborhood_row(out: &mut String, held: &pedant_snippet::RelationNeighborhoo
         held.edges().len(),
         held.containment().len(),
         held.unresolved().len(),
+        match held
+            .incoming_gaps()
+            .contains(&pedant_types::ResolutionGap::MacroExpansion)
+        {
+            false => ABSENT,
+            true => "macro_expansion",
+        },
     )
     .ok();
 }

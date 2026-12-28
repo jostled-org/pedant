@@ -57,7 +57,7 @@ pub(crate) const CAPABILITY_PROFILE_OWNERS: &[(&str, &[&str], &str)] = &[
     (
         CAPABILITY_CHECK,
         &["pedant-snippet/src"],
-        "assert_only_read_digest_exit_status_and_elapsed_under",
+        "assert_only_read_digest_and_elapsed_under",
     ),
     (
         SYNTAX_CAPABILITY_CHECK,

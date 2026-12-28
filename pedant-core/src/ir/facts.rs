@@ -65,7 +65,7 @@ pub struct FileIr {
     pub type_aliases: Box<[TypeAliasFact]>,
     /// Inherent and trait impl blocks.
     pub impl_blocks: Box<[ImplFact]>,
-    /// Flattened `use` paths for capability detection.
+    /// Flat imports and qualified expressions. Capability analysis prefers reference sites.
     pub use_paths: Box<[UsePathFact]>,
     /// Nesting-tracked control flow constructs.
     pub control_flow: Box<[ControlFlowFact]>,
@@ -343,7 +343,7 @@ pub struct ImplFact {
     pub edges: Box<[(Arc<str>, Arc<str>)]>,
 }
 
-/// A flattened `use` import path for capability detection.
+/// An import leaf or a qualified expression as written in the source.
 #[derive(Debug)]
 pub struct UsePathFact {
     /// Fully qualified path (e.g., `std::collections::HashMap`).

@@ -433,3 +433,62 @@ fn resolution_json_is_byte_identical_after_enumeration_order_changes() {
         "perturbing filesystem creation order cannot change one byte"
     );
 }
+
+#[test]
+fn attribute_macro_prefix_recovery_requires_call_evidence_and_no_real_owner() {
+    let tmp = fixture::build_repository(
+        &[
+            (
+                "repo/Cargo.toml",
+                "[package]\nname='app'\nversion='0.1.0'\nedition='2024'\n",
+            ),
+            (
+                "repo/src/kernels.rs",
+                r#"
+#[cube(launch)] pub fn add() {}
+#[cube] pub fn same() {}
+pub mod same { pub fn launch() {} }
+#[inline] pub fn plain() {}
+#[cfg_attr(feature="gpu", vendor::rewrite)] pub fn conditional() {}
+"#,
+            ),
+            (
+                "repo/src/lib.rs",
+                r#"mod kernels;
+use kernels::add as alias;
+fn run() {
+    kernels::add::Add::new();
+    alias::launch();
+    kernels::same::launch();
+    kernels::same::missing();
+    kernels::plain::missing();
+    let x = kernels::add::value;
+    kernels::conditional::launch();
+    kernels::add();
+}"#,
+            ),
+        ],
+        false,
+    );
+    let resolution = resolve_library(&tmp);
+    for (name, line, expected) in [
+        ("kernels::add::Add::new", 3, "|Possible:add|MacroExpansion"),
+        ("alias::launch", 4, "|Possible:add|MacroExpansion"),
+        ("kernels::same::launch", 5, "|Resolved:launch|"),
+        ("kernels::same::missing", 6, "||MissingDefinition"),
+        ("kernels::plain::missing", 7, "||MissingDefinition"),
+        ("kernels::add::value", 8, "||MissingDefinition"),
+        (
+            "kernels::conditional::launch",
+            9,
+            "|Possible:conditional|MacroExpansion",
+        ),
+        ("kernels::add", 10, "|Resolved:add|"),
+    ] {
+        let actual = record_for(resolution.report(), name, line);
+        assert!(
+            actual.ends_with(expected),
+            "{actual} should end with {expected}"
+        );
+    }
+}

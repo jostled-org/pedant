@@ -112,8 +112,9 @@ fn predicates_of(attrs: &[syn::Attribute]) -> Vec<Arc<str>> {
 /// `#[cfg_attr(P, cfg(Q), …)]` adds `cfg(Q)` when `P` holds, so each added
 /// `cfg` contributes the conjunction `all(P, Q)`.
 fn conditional_predicates(attr: &syn::Attribute) -> Vec<Arc<str>> {
-    let Some((gate, applied)) = conditional_attribute(attr) else {
-        return Vec::new();
+    let (gate, applied) = match conditional_attribute(&attr.meta) {
+        Some(parts) => parts,
+        None => return Vec::new(),
     };
     let rendered = gate.to_token_stream().to_string();
     applied
@@ -128,15 +129,11 @@ fn conditional_predicates(attr: &syn::Attribute) -> Vec<Arc<str>> {
 /// or states no predicate at all.
 ///
 /// The "first element is the predicate, the rest are attributes" rule is stated
-/// here alone. Its two readers ask different questions of the same `cfg_attr` —
-/// the conjunction an added `cfg` contributes, and the `#[path]` override a
-/// `mod` selects — and a second parse is a second chance to disagree about
-/// where the predicate ends. The gate comes back unrendered, because only the
-/// condition reader wants it as text.
-pub(crate) fn conditional_attribute(
-    attr: &syn::Attribute,
-) -> Option<(syn::Meta, Box<[syn::Meta]>)> {
-    let metas = attr
+/// here alone. Readers inspect conditions, module paths and possible macro attributes.
+pub(crate) fn conditional_attribute(meta: &syn::Meta) -> Option<(syn::Meta, Box<[syn::Meta]>)> {
+    let metas = meta
+        .require_list()
+        .ok()?
         .parse_args_with(syn::punctuated::Punctuated::<syn::Meta, syn::Token![,]>::parse_terminated)
         .ok()?;
     let mut stated = metas.into_iter();

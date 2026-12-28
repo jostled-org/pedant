@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Follow explicit Rust aliases for filesystem, environment and process operations. Bare filesystem namespaces and exit statuses no longer trigger reads or execution. Glob imports, macros and cross-file aliases can still hide operations.
+- Keep endpoint changes visible in diffs while reserving network capability changes for stronger evidence.
+
 ## [0.34.0](https://github.com/jostled-org/pedant/compare/pedant-v0.33.0...pedant-v0.34.0) - 2026-12-20
 
 ### Added

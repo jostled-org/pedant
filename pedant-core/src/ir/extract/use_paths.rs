@@ -1,5 +1,5 @@
 //! Projection of the authoritative reference sites into the flat qualified
-//! path list capability detection consumes.
+//! path list retained for IR consumers.
 //!
 //! Import trees and expression paths are walked once, by the site collector.
 //! This pass only selects: every `use` leaf and every expression path passes

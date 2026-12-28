@@ -39,8 +39,9 @@ fn declared(path: Option<Box<str>>, conditional: bool) -> impl Iterator<Item = D
 /// applied attributes differs. The predicate itself is ignored here, because
 /// nothing at this tier evaluates one.
 fn conditional_overrides(attr: &syn::Attribute) -> Vec<DeclaredModulePath> {
-    let Some((_, applied)) = conditional_attribute(attr) else {
-        return Vec::new();
+    let applied = match conditional_attribute(&attr.meta) {
+        Some((_, attributes)) => attributes,
+        None => return Vec::new(),
     };
     applied
         .iter()

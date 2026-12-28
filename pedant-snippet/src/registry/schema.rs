@@ -52,7 +52,7 @@ pub(crate) const STRUCTURE_AT: &str =
 
 /// What `relations` and `query_relations` answer.
 #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
-pub(crate) const QUERY_RELATIONS: &str = "Walk one declaration's graph neighborhood";
+pub(crate) const QUERY_RELATIONS: &str = "Walk a declaration’s graph neighborhood and report incoming_gaps for potentially hidden callers";
 
 /// What `path` and `find_path` answer.
 #[cfg(any(feature = "graph-rust", feature = "graph-go"))]

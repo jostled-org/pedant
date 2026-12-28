@@ -39,7 +39,7 @@ const BACKUP: ExpectedSymbol = ExpectedSymbol {
 
 const REPEATED_PATH_EXPECTED: &[ExpectedFinding] = &[
     ExpectedFinding {
-        family: FactFamily::UsePath,
+        family: FactFamily::Expression,
         capability: Capability::FileWrite,
         line: 2,
         column: 13,
@@ -47,7 +47,7 @@ const REPEATED_PATH_EXPECTED: &[ExpectedFinding] = &[
         owner: Some(SAVE),
     },
     ExpectedFinding {
-        family: FactFamily::UsePath,
+        family: FactFamily::Expression,
         capability: Capability::FileWrite,
         line: 6,
         column: 13,
@@ -79,7 +79,7 @@ const REPEATED_IN_ONE_CALLABLE_SOURCE: &str = r#"pub fn save() {
 
 const REPEATED_IN_ONE_CALLABLE_EXPECTED: &[ExpectedFinding] = &[
     ExpectedFinding {
-        family: FactFamily::UsePath,
+        family: FactFamily::Expression,
         capability: Capability::FileWrite,
         line: 2,
         column: 13,
@@ -87,7 +87,7 @@ const REPEATED_IN_ONE_CALLABLE_EXPECTED: &[ExpectedFinding] = &[
         owner: Some(SAVE),
     },
     ExpectedFinding {
-        family: FactFamily::UsePath,
+        family: FactFamily::Expression,
         capability: Capability::FileWrite,
         line: 3,
         column: 13,

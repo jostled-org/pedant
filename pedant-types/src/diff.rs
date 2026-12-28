@@ -1,7 +1,7 @@
 use rustc_hash::FxHashSet;
 use serde::{Deserialize, Serialize};
 
-use crate::{Capability, CapabilityFinding, CapabilityProfile};
+use crate::{Capability, CapabilityFinding, CapabilityProfile, FindingOrigin};
 
 /// Set-difference between two capability profiles.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
@@ -10,9 +10,9 @@ pub struct CapabilityDiff {
     pub added: Box<[CapabilityFinding]>,
     /// Findings present in `old` but absent from `new`.
     pub removed: Box<[CapabilityFinding]>,
-    /// Capability types that gained their first finding.
+    /// Capability types that gained qualifying evidence. Network literals alone do not qualify.
     pub new_capabilities: Box<[Capability]>,
-    /// Capability types that lost their last finding.
+    /// Capability types that lost their last qualifying finding.
     pub dropped_capabilities: Box<[Capability]>,
 }
 
@@ -44,8 +44,8 @@ impl CapabilityDiff {
             .cloned()
             .collect();
 
-        let old_caps: FxHashSet<Capability> = old.findings.iter().map(|f| f.capability).collect();
-        let new_caps: FxHashSet<Capability> = new.findings.iter().map(|f| f.capability).collect();
+        let old_caps = supported_kinds(old);
+        let new_caps = supported_kinds(new);
 
         let mut new_capabilities: Vec<Capability> =
             new_caps.difference(&old_caps).copied().collect();
@@ -62,4 +62,17 @@ impl CapabilityDiff {
             dropped_capabilities: dropped_capabilities.into_boxed_slice(),
         }
     }
+}
+
+/// An endpoint is observable evidence, but only a stronger finding establishes
+/// network capability. Keep legacy findings whose origin was never recorded.
+fn supported_kinds(profile: &CapabilityProfile) -> FxHashSet<Capability> {
+    profile
+        .findings
+        .iter()
+        .filter_map(|finding| match (finding.capability, finding.origin) {
+            (Capability::Network, Some(FindingOrigin::StringLiteral)) => None,
+            (kind, _) => Some(kind),
+        })
+        .collect()
 }

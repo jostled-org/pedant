@@ -16,7 +16,7 @@ use crate::resolution::rust::snapshot::RustResolutionSnapshot;
 use super::corpus::Corpus;
 use super::error::RustResolutionError;
 use super::imports::Imports;
-use super::lookup::{Outcome, Target, resolve_path};
+use super::lookup::{Outcome, Target, resolve_call, resolve_path};
 use super::promotion::{Promoted, Promotion, PromotionSite};
 use super::references::ReferenceEntry;
 
@@ -65,7 +65,10 @@ fn write_one<P: Promotion>(
     check_fan_out(&denotation, limits)?;
     let condition = effective(corpus, entry, site);
     let conditional = is_conditional(corpus, &condition, &denotation.candidates);
-    let certainty = certainty_of(&denotation.candidates, conditional || denotation.enumerated);
+    let certainty = certainty_of(
+        &denotation.candidates,
+        conditional || denotation.enumerated || denotation.gap.is_some(),
+    );
     builder.set_resolution(
         &entry.handle,
         candidates(corpus, &denotation.candidates, certainty),
@@ -116,6 +119,12 @@ fn denote(
         ReferenceOrigin::MacroInvocation => refused(ResolutionGap::MacroExpansion),
         ReferenceOrigin::MethodCall => method(corpus, entry.node, site),
         ReferenceOrigin::Import => imported(corpus, imports, (index, entry), site),
+        ReferenceOrigin::ExpressionPath if site.kind == pedant_types::ReferenceKind::Call => {
+            from_outcome(
+                corpus,
+                &resolve_call(corpus, imports.bindings(), entry.node, site.segments()),
+            )
+        }
         ReferenceOrigin::ModuleDeclaration
         | ReferenceOrigin::ExpressionPath
         | ReferenceOrigin::CallPath
@@ -175,6 +184,10 @@ fn from_outcome(corpus: &Corpus<'_>, outcome: &Outcome) -> Denotation {
         Outcome::Missing => refused(ResolutionGap::MissingDefinition),
         Outcome::Unsupported => refused(ResolutionGap::UnsupportedSyntax),
         Outcome::Found(targets) => found(corpus, targets),
+        Outcome::MacroPrefix(targets) => Denotation {
+            gap: Some(ResolutionGap::MacroExpansion),
+            ..found(corpus, targets)
+        },
     }
 }
 

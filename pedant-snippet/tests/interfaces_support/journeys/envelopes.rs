@@ -152,6 +152,7 @@ pub fn relations() -> Value {
         "project": handle(),
         "seed": "number",
         "coverage": "string",
+        "incoming_gaps?": "array",
         "neighbors": "array",
         "nodes": "array",
         "edges": "array",

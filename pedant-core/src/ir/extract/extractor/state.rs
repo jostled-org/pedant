@@ -16,6 +16,7 @@ use crate::pattern::extract_type_text;
 
 use super::super::extent::DeclarationExtent;
 use super::super::fn_scope::FnScope;
+use super::super::path_bindings::LexicalScope;
 use super::super::receivers::ReceiverScope;
 use super::super::site_visitor::{enter_impl_block, record_value_item};
 use super::super::sites::SiteCollector;
@@ -212,6 +213,7 @@ impl IrExtractor {
             match input {
                 FnArg::Typed(pt) => {
                     for_each_pat_ident(&pt.pat, &mut |name| {
+                        self.sites.paths.local(Box::from(&*name));
                         self.push_binding_fact(name, None, false, false, false, None);
                     });
                 }
@@ -434,6 +436,7 @@ impl IrExtractor {
         self.functions[fn_index].body_line_count = block_line_count(body);
 
         let saved = self.fn_scope.enter(fn_index);
+        let lexical = self.sites.paths.enter(LexicalScope::Function);
         let binding_start = self.bindings.len();
 
         self.record_fn_param_bindings(sig);
@@ -465,6 +468,7 @@ impl IrExtractor {
             self.item_depth -= 1;
         }
 
+        self.sites.paths.restore(lexical);
         self.fn_scope.leave(saved);
         fn_index
     }

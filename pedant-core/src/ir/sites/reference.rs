@@ -34,6 +34,14 @@ pub(crate) enum ReferenceOrigin {
     MacroInvocation,
 }
 
+/// Lexical matching leaves the source spelling and project resolution intact.
+#[derive(Debug)]
+pub(crate) enum PathBinding {
+    Written,
+    Expanded(Arc<str>),
+    Hidden,
+}
+
 /// One reference site, retaining every source occurrence.
 #[derive(Debug)]
 pub struct ReferenceSite {
@@ -48,6 +56,7 @@ pub struct ReferenceSite {
     /// The definition this reference occurs inside, in the same source.
     pub enclosing: Option<usize>,
     pub(crate) origin: ReferenceOrigin,
+    pub(crate) binding: PathBinding,
     pub(crate) segments: Box<[Box<str>]>,
     pub(crate) alias: Option<Box<str>>,
     pub(crate) glob: bool,

@@ -25,6 +25,7 @@ use pedant_types::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum FactFamily {
     UsePath,
+    Expression,
     Unsafe,
     ExternBlock,
     Attribute,
@@ -48,7 +49,9 @@ pub(crate) const ALL_FAMILIES: &[FactFamily] = &[
 const fn origin_of(family: FactFamily) -> FindingOrigin {
     match family {
         FactFamily::UsePath => FindingOrigin::Import,
-        FactFamily::Unsafe | FactFamily::ExternBlock => FindingOrigin::CodeSite,
+        FactFamily::Expression | FactFamily::Unsafe | FactFamily::ExternBlock => {
+            FindingOrigin::CodeSite
+        }
         FactFamily::Attribute => FindingOrigin::Attribute,
         FactFamily::StringLiteral => FindingOrigin::StringLiteral,
     }

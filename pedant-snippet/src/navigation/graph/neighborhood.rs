@@ -8,6 +8,7 @@
 //! about.
 
 use pedant_graph::{ContainmentEdge, GraphEdge, GraphNodeId, GraphReference};
+use pedant_types::ResolutionGap;
 use serde::Serialize;
 
 use crate::index::{ProjectHandle, StructureCoverage};
@@ -56,6 +57,8 @@ pub struct RelationNeighborhood {
     project: ProjectHandle,
     seed: GraphNodeId,
     coverage: StructureCoverage,
+    #[serde(skip_serializing_if = "<[ResolutionGap]>::is_empty")]
+    incoming_gaps: Box<[ResolutionGap]>,
     neighbors: Box<[RelationNeighbor]>,
     nodes: Box<[NavigationEntity]>,
     edges: Box<[GraphEdge]>,
@@ -69,14 +72,24 @@ impl RelationNeighborhood {
         selected: (ProjectHandle, GraphNodeId, StructureCoverage),
         reached: (Box<[RelationNeighbor]>, Box<[NavigationEntity]>),
         induced: InducedSelection,
+        incoming_gap: Option<ResolutionGap>,
     ) -> Self {
         let (project, seed, coverage) = selected;
         let (neighbors, nodes) = reached;
         let (edges, containment, unresolved) = induced;
+        let uncertain = incoming_gap.is_some()
+            || edges
+                .iter()
+                .any(|edge| edge.certainty() == pedant_graph::GraphCertainty::Possible);
+        let coverage = match (coverage, uncertain) {
+            (StructureCoverage::Resolved, true) => StructureCoverage::Possible,
+            _ => coverage,
+        };
         Self {
             project,
             seed,
             coverage,
+            incoming_gaps: incoming_gap.into_iter().collect(),
             neighbors,
             nodes,
             edges,
@@ -98,6 +111,11 @@ impl RelationNeighborhood {
     /// What evidence stands behind it.
     pub fn coverage(&self) -> StructureCoverage {
         self.coverage
+    }
+
+    /// Reasons callers of the seed may be missing even with no selected edges.
+    pub fn incoming_gaps(&self) -> &[ResolutionGap] {
+        &self.incoming_gaps
     }
 
     /// Every node the walk reached beyond the seed, in distance then node

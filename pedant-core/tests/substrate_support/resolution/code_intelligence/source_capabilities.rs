@@ -4,7 +4,7 @@
 //! The tracked profile in `check_code_intelligence_capabilities.sh` is the
 //! evidence producer the Step 10 route runs live: it mirrors the tree as
 //! sentinels, proves the detectors still report, and then holds the real profile
-//! to reads, hashing, and one exit status. What it cannot say is *which* module
+//! to reads, hashing, and a monotonic clock. What it cannot say is *which* module
 //! holds each of those, because a capability profile is a list of findings and
 //! not a map of owners — a reader moved into the query layer would leave the
 //! profile byte-identical.
@@ -261,6 +261,6 @@ fn assert_the_tracked_profile_is_registered() {
     assert_profile_owner_is_non_vacuous(
         CAPABILITY_CHECK,
         &[PRODUCT_TREE],
-        "assert_only_read_digest_exit_status_and_elapsed_under",
+        "assert_only_read_digest_and_elapsed_under",
     );
 }

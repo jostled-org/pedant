@@ -84,6 +84,8 @@ impl StructureHandle {
 /// a complete outline and no graph behind it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CodeStructure {
+    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    pub(crate) incoming_gap: Option<pedant_types::ResolutionGap>,
     id: StructureId,
     language: Language,
     kind: StructureKind,
@@ -108,6 +110,8 @@ impl CodeStructure {
     ) -> Self {
         Self {
             id,
+            #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+            incoming_gap: None,
             language,
             kind,
             name,
@@ -117,6 +121,12 @@ impl CodeStructure {
             #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
             instances: Box::new([]),
         }
+    }
+
+    #[cfg(feature = "graph-rust")]
+    pub(super) fn with_incoming_gap(mut self, gap: Option<pedant_types::ResolutionGap>) -> Self {
+        self.incoming_gap = gap;
+        self
     }
 
     /// The same structure, sealed with the graph memberships it states.

@@ -32,7 +32,7 @@
 //! use pedant_core::ir::extract;
 //! use pedant_types::{Capability, CapabilitySymbolKind, SymbolAttributionStatus};
 //!
-//! let source = "fn load() {\n    use std::fs;\n}\n";
+//! let source = "fn load() {\n    use std::fs;\n    let _ = fs::read(\"data\");\n}\n";
 //! let syntax = syn::parse_file(source).expect("source parses");
 //! let ir = extract("example.rs", &syntax);
 //! let analysis = detect_capabilities(&ir, None);

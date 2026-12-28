@@ -100,3 +100,27 @@ fn row_violation(row: &PriorRow) -> Option<String> {
 fn owned(stems: &[&str]) -> Vec<String> {
     stems.iter().map(|stem| (*stem).to_owned()).collect()
 }
+
+#[test]
+fn endpoint_only_upgrade_preserves_the_first_network_api_alert() {
+    let fixture = VendorFixture::new();
+    let dir = fixture.crate_dir("endpoint");
+    write_library_crate(&dir, &manifest("endpoint", "0.1.0"), "pub fn api() {}");
+    assert!(fixture.supply_chain("init").success());
+    write(&dir.join("Cargo.toml"), manifest("endpoint", "0.2.0"));
+    write(
+        &dir.join("src/lib.rs"),
+        r#"pub const URL: &str = "https://example.org";"#,
+    );
+    let literal = crate::baseline_cases::verify_failing_on_new_capability(&fixture);
+    assert!(literal.success(), "{}", literal.transcript());
+    assert!(fixture.supply_chain("update").success());
+    write(&dir.join("Cargo.toml"), manifest("endpoint", "0.3.0"));
+    write(
+        &dir.join("src/lib.rs"),
+        "pub fn api() { std::net::TcpStream::connect(addr); }",
+    );
+    let api = crate::baseline_cases::verify_failing_on_new_capability(&fixture);
+    assert_eq!(api.code(), Some(1), "{}", api.transcript());
+    assert!(api.stdout.contains("new capabilities: network"));
+}

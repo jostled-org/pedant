@@ -9,6 +9,7 @@ use super::attribution::{CapabilityDraft, CapabilitySourceFact, project_analysis
 use super::paths::resolve_capabilities;
 use super::strings::{KEY_MATERIAL_CHECKS, STRING_LITERAL_CHECKS, truncate_evidence};
 use crate::ir::FileIr;
+use crate::ir::sites::{PathBinding, ReferenceOrigin, ReferenceSite};
 use crate::observe::{self, Observation};
 
 struct FindingEmitter<'a> {
@@ -107,6 +108,13 @@ fn detect_use_paths(
         origin: FindingOrigin::Import,
         execution_context,
     };
+    if !ir.reference_sites.is_empty() {
+        for site in &ir.reference_sites {
+            emit_path(&mut emitter, site);
+        }
+        return;
+    }
+    // Older manually constructed IR can carry only the flat import list.
     emitter.emit_from_facts(&ir.use_paths, |use_path| {
         resolve_capabilities(&use_path.path).map(|capability| {
             (
@@ -117,6 +125,30 @@ fn detect_use_paths(
             )
         })
     });
+}
+
+fn emit_path(emitter: &mut FindingEmitter<'_>, site: &ReferenceSite) {
+    emitter.origin = match site.origin() {
+        ReferenceOrigin::Import => FindingOrigin::Import,
+        ReferenceOrigin::ExpressionPath | ReferenceOrigin::CallPath => FindingOrigin::CodeSite,
+        _ => return,
+    };
+    let path = match &site.binding {
+        PathBinding::Expanded(path) => path.as_ref(),
+        PathBinding::Written if site.origin() == ReferenceOrigin::CallPath => return,
+        PathBinding::Written => site.text.strip_suffix("::self").unwrap_or(&site.text),
+        PathBinding::Hidden => return,
+    };
+    if let Some(capability) = resolve_capabilities(path) {
+        let start = site.range.start;
+        emitter.emit(
+            capability,
+            start.line,
+            start.column,
+            &site.text,
+            site.containing_fn(),
+        );
+    }
 }
 
 fn detect_unsafe_sites(

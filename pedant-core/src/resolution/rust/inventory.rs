@@ -81,6 +81,16 @@ impl RustFileInventory {
         &self.structures
     }
 
+    /// Why incoming calls to this declaration may be hidden from syntax.
+    pub fn incoming_gap(&self, position: usize) -> Option<pedant_types::ResolutionGap> {
+        let definition = self.ir.structure_sites.get(position)?.definition?;
+        self.ir
+            .definition_sites
+            .get(definition.index())?
+            .may_expand
+            .then_some(pedant_types::ResolutionGap::MacroExpansion)
+    }
+
     /// Where the declared name of the structure at `position` sits, absent for
     /// a declaration that states no definition.
     ///

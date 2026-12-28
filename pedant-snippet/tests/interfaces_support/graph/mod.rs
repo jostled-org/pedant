@@ -12,7 +12,17 @@
 use crate::profile_gate::complete_profile_modules;
 
 complete_profile_modules!(
-    cache, coverage, fixture, join, limits, oracles, paging, paths, relations, selection,
+    attribute_macros,
+    cache,
+    coverage,
+    fixture,
+    join,
+    limits,
+    oracles,
+    paging,
+    paths,
+    relations,
+    selection,
     vocabulary,
 );
 

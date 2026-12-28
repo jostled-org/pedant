@@ -8,7 +8,9 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use pedant_types::{DefinitionHandle, ResolutionReportBuilder, ResolutionUnitHandle, SourceSpan};
+use pedant_types::{
+    DefinitionHandle, ResolutionReportBuilder, ResolutionUnitHandle, SourceSpan, SymbolKind,
+};
 
 use crate::ir::cfg::RustCfgCondition;
 use crate::ir::sites::DefinitionSite;
@@ -34,6 +36,7 @@ type ScopedDraft<K> = BTreeMap<K, BTreeMap<Box<str>, Vec<usize>>>;
 
 /// One definition as the report holds it.
 pub(super) struct DefinitionSlot {
+    pub(super) macro_prefix: bool,
     pub(super) node: usize,
     pub(super) name: Box<str>,
     pub(super) handle: DefinitionHandle,
@@ -202,6 +205,17 @@ fn add_definition(
     )?;
     let slot = draft.slots.len();
     draft.slots.push(DefinitionSlot {
+        macro_prefix: definition.may_expand
+            && definition.kind == SymbolKind::Function
+            && definition.associated_with.is_none()
+            && definition.parent.is_none_or(|parent| {
+                context
+                    .source
+                    .ir()
+                    .definition_sites
+                    .get(parent)
+                    .is_some_and(|owner| owner.kind == SymbolKind::Module)
+            }),
         node: context.node,
         name: definition.name.clone(),
         handle,

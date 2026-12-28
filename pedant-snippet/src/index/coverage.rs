@@ -16,7 +16,7 @@ use super::serialize::serialize_token;
 pub enum StructureCoverage {
     /// A resolver proved the evidence.
     Resolved,
-    /// A resolver stated candidates it could not narrow to one.
+    /// A candidate is uncertain or incoming calls may be hidden.
     Possible,
     /// The source has a complete structure inventory and no resolver.
     SyntaxOnly,

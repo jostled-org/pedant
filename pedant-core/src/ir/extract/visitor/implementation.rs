@@ -21,6 +21,7 @@ use super::super::extractor::{IrExtractor, TypeDefinition, ValueItem};
 use super::super::impls::impl_fact;
 use super::super::locals::record_binding;
 use super::super::nesting::{visit_for_loop, visit_if_chain};
+use super::super::path_bindings::LexicalScope;
 use super::super::site_visitor::{
     current_self_type, current_trait, enter_function, enter_module, leave_function,
     record_expression_path, record_implementation, record_import, record_macro, record_method_call,
@@ -61,7 +62,7 @@ impl<'ast> Visit<'ast> for IrExtractor {
     fn visit_item_fn(&mut self, node: &'ast syn::ItemFn) {
         record_unsafe_fn(self, &node.sig);
         self.with_cfg_gates(&node.attrs, |this| {
-            let entry = enter_function(this, &node.sig, None, node.extent());
+            let entry = enter_function(this, &node.sig, &node.attrs, None, node.extent());
             let fn_index = this.visit_fn_body(&node.sig, &node.block, false, true, |inner| {
                 syn::visit::visit_item_fn(inner, node);
             });
@@ -74,7 +75,7 @@ impl<'ast> Visit<'ast> for IrExtractor {
         record_unsafe_fn(self, &node.sig);
         self.with_cfg_gates(&node.attrs, |this| {
             let owner = current_self_type(this);
-            let entry = enter_function(this, &node.sig, owner, node.extent());
+            let entry = enter_function(this, &node.sig, &node.attrs, owner, node.extent());
             let fn_index = this.visit_fn_body(&node.sig, &node.block, true, false, |inner| {
                 syn::visit::visit_impl_item_fn(inner, node);
             });
@@ -92,7 +93,7 @@ impl<'ast> Visit<'ast> for IrExtractor {
     fn visit_trait_item_fn(&mut self, node: &'ast syn::TraitItemFn) {
         self.with_cfg_gates(&node.attrs, |this| {
             let owner = current_trait(this);
-            let entry = enter_function(this, &node.sig, owner, node.extent());
+            let entry = enter_function(this, &node.sig, &node.attrs, owner, node.extent());
             match &node.default {
                 Some(body) => {
                     record_unsafe_fn(this, &node.sig);
@@ -112,6 +113,24 @@ impl<'ast> Visit<'ast> for IrExtractor {
             }
             leave_function(this, entry);
         });
+    }
+
+    fn visit_block(&mut self, node: &'ast syn::Block) {
+        let scope = self.sites.paths.enter(LexicalScope::Block);
+        syn::visit::visit_block(self, node);
+        self.sites.paths.restore(scope);
+    }
+
+    fn visit_arm(&mut self, node: &'ast syn::Arm) {
+        let scope = self.sites.paths.enter(LexicalScope::Block);
+        self.sites.paths.pattern(&node.pat);
+        syn::visit::visit_arm(self, node);
+        self.sites.paths.restore(scope);
+    }
+
+    fn visit_expr_let(&mut self, node: &'ast syn::ExprLet) {
+        syn::visit::visit_expr_let(self, node);
+        self.sites.paths.pattern(&node.pat);
     }
 
     fn visit_expr_if(&mut self, node: &'ast ExprIf) {
@@ -138,7 +157,9 @@ impl<'ast> Visit<'ast> for IrExtractor {
     fn visit_expr_while(&mut self, node: &'ast syn::ExprWhile) {
         let span = span_from(node.while_token.span.start());
         self.visit_loop_body(ControlFlowKind::WhileLoop, span, |s| {
+            let scope = s.sites.paths.enter(LexicalScope::Block);
             syn::visit::visit_expr_while(s, node);
+            s.sites.paths.restore(scope);
         });
     }
 
@@ -157,7 +178,12 @@ impl<'ast> Visit<'ast> for IrExtractor {
         // at the current depth so structural fingerprints still see the closure,
         // but don't increment — control flow *inside* the body counts from here.
         self.push_control_flow(ControlFlowKind::Closure, span, self.depth, None);
+        let scope = self.sites.paths.enter(LexicalScope::Block);
+        for input in &node.inputs {
+            self.sites.paths.pattern(input);
+        }
         syn::visit::visit_expr_closure(self, node);
+        self.sites.paths.restore(scope);
     }
 
     fn visit_expr_unsafe(&mut self, node: &'ast syn::ExprUnsafe) {
@@ -302,6 +328,7 @@ impl<'ast> Visit<'ast> for IrExtractor {
         self.with_cfg_gates(&node.attrs, |this| {
             record_binding(this, node);
             syn::visit::visit_local(this, node);
+            this.sites.paths.pattern(&node.pat);
         });
     }
 
@@ -424,7 +451,9 @@ impl<'ast> Visit<'ast> for IrExtractor {
         });
         self.with_cfg_gates(&node.attrs, |this| {
             let saved = enter_module(this, node, node.extent());
+            let lexical = this.sites.paths.enter(LexicalScope::Module);
             syn::visit::visit_item_mod(this, node);
+            this.sites.paths.restore(lexical);
             this.sites.restore(saved);
         });
     }

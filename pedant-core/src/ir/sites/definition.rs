@@ -32,6 +32,7 @@ pub struct DefinitionSite {
     /// `impl` block names the same owner, so the name is held once rather than
     /// copied per item and again per table entry.
     pub associated_with: Option<Arc<str>>,
+    pub(crate) may_expand: bool,
     pub(crate) condition: RustCfgCondition,
 }
 

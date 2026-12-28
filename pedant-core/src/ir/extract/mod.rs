@@ -25,6 +25,7 @@
 //! the one route into the traversal, so every production parse is observed
 //! wherever it was requested from.
 
+mod attributes;
 mod call_forms;
 #[cfg(feature = "semantic")]
 mod enrich;
@@ -38,6 +39,7 @@ mod mismatch;
 mod module_paths;
 mod nesting;
 mod parse;
+mod path_bindings;
 mod paths;
 mod receivers;
 mod site_visitor;

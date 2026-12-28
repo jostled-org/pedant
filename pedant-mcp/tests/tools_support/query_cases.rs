@@ -38,6 +38,14 @@ fn test_query_capabilities_returns_findings() {
     let findings: Vec<serde_json::Value> =
         serde_json::from_str(&text).expect("the payload is a flat finding array");
     assert!(!findings.is_empty(), "expected findings: {text}");
+    assert!(
+        findings
+            .iter()
+            .any(|f| f["origin"] == "import" && f["column"] == 1)
+    );
+    assert!(findings.iter().any(|f| f["origin"] == "code_site"
+        && f["evidence"] == "TcpStream::connect"
+        && f["column"] == 5));
     assert_no_symbol_evidence(&text, "capability");
 }
 

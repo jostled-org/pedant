@@ -88,7 +88,7 @@ fn physical(store: &RepositorySourceStore) -> (Box<[FileRecord]>, StatedStructur
         let first = narrowed(structures.len());
         for record in source.structures() {
             let id = StructureId::at(narrowed(structures.len()));
-            structures.push(CodeStructure::sealed(
+            let structure = CodeStructure::sealed(
                 id,
                 source.language(),
                 record.kind(),
@@ -98,7 +98,13 @@ fn physical(store: &RepositorySourceStore) -> (Box<[FileRecord]>, StatedStructur
                     .map(|owner| StructureId::at(first.saturating_add(owner))),
                 Arc::clone(path),
                 record.span(),
-            ));
+            );
+            #[cfg(feature = "graph-rust")]
+            let structure =
+                structure.with_incoming_gap(source.rust_inventory().and_then(|inventory| {
+                    inventory.incoming_gap(structures.len() - first as usize)
+                }));
+            structures.push(structure);
         }
         #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
         definitions.extend((0..source.structures().len()).map(|at| source.definition_span(at)));

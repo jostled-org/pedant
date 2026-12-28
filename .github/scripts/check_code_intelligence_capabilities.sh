@@ -12,13 +12,8 @@
 # The admitted closure beneath it is a watcher, an ignore-aware walker, and a
 # digest. Together they may read source bytes, observe a directory, and hash
 # what they read. The profile below is what holds the code that calls them to
-# the same terms: reads, hashing, the exit status the command line contracts,
-# and the elapsed span the watcher bounds its settle window with — and no write,
-# no spawn, no network, and no language toolchain invocation. Those last two are
-# named because the Rust detector resolves both by module prefix: it reports
-# `std::process::ExitCode` as `process_exec` and `std::time::Instant` as
-# `system_time`. The predicate admits those exact spellings and no others, so a
-# spawn or a wall-clock reading in this tree still fails.
+# the same terms. Permit reads, hashing and the monotonic clock used to
+# bound watcher delays. Refuse writes, process launches and wall clocks.
 #
 # Pedant reports findings and nothing else, so a tree it never opened and a tree
 # with nothing to report print the same empty list. The forbid half is an `all`
@@ -80,7 +75,7 @@ assert_capability_detectors_live "the code-intelligence surface" "${PRODUCT_TREE
 
 profile="$(pedant_capabilities "${PRODUCT_TREE}")"
 
-assert_only_read_digest_exit_status_and_elapsed_under \
+assert_only_read_digest_and_elapsed_under \
     "${profile}" "${PRODUCT_TREE}" "code-intelligence" \
     "The admitted closure is a reader, a directory watcher, and a digest, so" \
     "this tree may open a source path, hash what it read, state the exit status" \

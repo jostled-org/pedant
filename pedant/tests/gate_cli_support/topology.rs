@@ -54,6 +54,13 @@ const RELATION_ROWS: &[RelationRow] = &[
         rules: &["misplaced-symbol", "low-module-cohesion"],
     },
     RelationRow {
+        label: "possible attribute macro call",
+        left: "pub fn item() { crate::right::kernel::Generated::new(); }\n",
+        right: "#[launch] pub fn kernel() {}\n",
+        selected_edges: 2,
+        rules: &[],
+    },
+    RelationRow {
         label: "possible only",
         left: "pub fn item() { unknown_a(); unknown_b(); unknown_c(); unknown_d(); }\n",
         right: "pub fn a() {}\n",

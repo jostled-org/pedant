@@ -218,3 +218,21 @@ fn no_args_after_diff_flag() {
     let output = subcommand::run_subcommand("diff", &[], None);
     assert!(!output.success());
 }
+
+#[test]
+fn endpoint_only_diff_exits_one_for_evidence_without_a_new_kind() {
+    let mut literal = net_finding();
+    literal.origin = Some(pedant_types::FindingOrigin::StringLiteral);
+    literal.evidence = Arc::from("https://example.org");
+    let old = write_json_file(&CapabilityProfile::default());
+    let new = write_json_file(&make_profile(vec![literal.clone()]));
+    let output = subcommand::run_subcommand(
+        "diff",
+        &[old.path().to_str().unwrap(), new.path().to_str().unwrap()],
+        None,
+    );
+    assert_eq!(output.code(), Some(1));
+    let diff: CapabilityDiff = serde_json::from_str(&output.stdout).unwrap();
+    assert_eq!(&*diff.added, &[literal]);
+    assert!(diff.new_capabilities.is_empty());
+}

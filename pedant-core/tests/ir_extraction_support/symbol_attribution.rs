@@ -109,6 +109,7 @@ fn assert_symbols_are_exact(analysis: &pedant_types::CapabilityAnalysis) {
         [
             vec![
                 (Capability::Network, "std::net::TcpStream"),
+                (Capability::Network, "TcpStream::connect"),
                 (Capability::Network, "10.0.0.1:80"),
             ],
             vec![(Capability::FileWrite, "std::fs::write")],
@@ -122,6 +123,7 @@ fn assert_symbols_are_exact(analysis: &pedant_types::CapabilityAnalysis) {
         [
             (Capability::ProcessExec, "std::process::Command"),
             (Capability::Network, "std::net::TcpStream"),
+            (Capability::Network, "TcpStream::connect"),
             (Capability::FileWrite, "std::fs::write"),
             (Capability::Network, "10.0.0.1:80"),
         ],
@@ -190,4 +192,40 @@ fn rendered(findings: &[pedant_types::CapabilityFinding]) -> Vec<(Capability, &s
         .iter()
         .map(|finding| (finding.capability, &*finding.evidence))
         .collect()
+}
+
+#[test]
+fn attribute_macro_uncertainty_is_local_to_the_declaration() {
+    let source = r#"
+#[vendor::module] mod inner {
+    #[cfg_attr(test, cfg_attr(debug_assertions, inline))]
+    #[allow(dead_code)] #[track_caller] #[doc = "example"]
+    #[rustfmt::skip] #[unsafe(no_mangle)] pub fn known() { unknown!(); }
+    #[cfg_attr(test, cfg_attr(debug_assertions, vendor::inline))] fn conditional() {}
+    #[cfg_attr(???)] fn malformed() {}
+    fn outer(#[arg] n: u32) { #[rewrite] fn local() {} }
+    struct S;
+    impl S {
+        #[rewrite] fn associated() {}
+        #[rewrite] fn method(&self) {}
+    }
+}
+"#;
+    let inventory =
+        pedant_core::resolution::rust::RustFileInventory::of_source("attrs.rs", source, 128)
+            .expect("inventory");
+    let warned: Vec<_> = inventory
+        .structures()
+        .iter()
+        .enumerate()
+        .filter_map(|(position, structure)| {
+            let gap = inventory.incoming_gap(position)?;
+            assert_eq!(gap, pedant_types::ResolutionGap::MacroExpansion);
+            structure.name()
+        })
+        .collect();
+    assert_eq!(
+        warned,
+        ["conditional", "malformed", "local", "associated", "method"]
+    );
 }

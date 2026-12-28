@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 use pedant_types::{ReferenceKind, StructureKind, SymbolKind};
 
+use super::path_bindings::PathScopes;
 use crate::ir::cfg::RustCfgCondition;
 use crate::ir::sites::{
     DeclaredModulePath, DefinitionSite, DefinitionSiteId, IrRange, ModuleDeclarationSite,
@@ -40,6 +41,7 @@ pub(super) struct SavedPosition {
 /// and a second settable spelling of one fact is a second chance for the two
 /// tables this entry fills to disagree about what was declared.
 pub(super) struct DeclarationEntry {
+    pub(super) may_expand: bool,
     pub(super) kind: SymbolKind,
     pub(super) name: Box<str>,
     /// Where the declared name sits, which a resolution report points at.
@@ -62,6 +64,7 @@ pub(super) struct ModuleEntry {
 
 /// One reference site under collection.
 pub(super) struct ReferenceEntry {
+    pub(super) absolute: bool,
     pub(super) kind: ReferenceKind,
     pub(super) origin: ReferenceOrigin,
     pub(super) text: Box<str>,
@@ -88,6 +91,7 @@ impl ReferenceEntry {
             range,
             segments,
             alias: None,
+            absolute: false,
             glob: false,
             receiver: None,
         }
@@ -96,6 +100,7 @@ impl ReferenceEntry {
 
 /// Accumulates the site inventory for one source.
 pub(super) struct SiteCollector {
+    pub(super) paths: PathScopes,
     scopes: Vec<ModuleScope>,
     declarations: Vec<ModuleDeclarationSite>,
     definitions: Vec<DefinitionSite>,
@@ -110,6 +115,7 @@ pub(super) struct SiteCollector {
 impl SiteCollector {
     pub(super) fn new() -> Self {
         Self {
+            paths: PathScopes::new(),
             scopes: vec![ModuleScope {
                 name: Box::from(""),
                 parent: None,
@@ -142,27 +148,6 @@ impl SiteCollector {
         self.condition = restored;
     }
 
-    /// Record one definition, stamping it with the current position.
-    fn push_definition(
-        &mut self,
-        kind: SymbolKind,
-        name: Box<str>,
-        range: IrRange,
-        associated_with: Option<Arc<str>>,
-    ) -> DefinitionSiteId {
-        let index = self.definitions.len();
-        self.definitions.push(DefinitionSite {
-            kind,
-            name,
-            range,
-            scope: self.scope,
-            parent: self.owner.map(DefinitionSiteId::index),
-            associated_with,
-            condition: self.condition.clone(),
-        });
-        DefinitionSiteId::new(index)
-    }
-
     /// Record one named declaration: the definition it states, and the
     /// physical extent that states it.
     ///
@@ -185,12 +170,20 @@ impl SiteCollector {
         entry: DeclarationEntry,
     ) -> (DefinitionSiteId, StructureSiteId) {
         let structure_kind = StructureKind::from(entry.kind);
-        let definition = self.push_definition(
-            entry.kind,
-            entry.name,
-            entry.name_range,
-            entry.associated_with,
-        );
+        let definition = DefinitionSiteId::new(self.definitions.len());
+        if entry.associated_with.is_none() {
+            self.paths.declare(&entry.name, entry.kind);
+        }
+        self.definitions.push(DefinitionSite {
+            may_expand: entry.may_expand,
+            kind: entry.kind,
+            name: entry.name,
+            range: entry.name_range,
+            scope: self.scope,
+            parent: self.owner.map(DefinitionSiteId::index),
+            associated_with: entry.associated_with,
+            condition: self.condition.clone(),
+        });
         let structure =
             self.push_structure(structure_kind, entry.declaration_range, Some(definition));
         (definition, structure)
@@ -252,7 +245,8 @@ impl SiteCollector {
         condition: RustCfgCondition,
         containing_fn: Option<usize>,
     ) {
-        self.references.push(ReferenceSite {
+        let site = ReferenceSite {
+            binding: crate::ir::sites::PathBinding::Written,
             kind: entry.kind,
             text: entry.text,
             range: entry.range,
@@ -265,7 +259,9 @@ impl SiteCollector {
             receiver: entry.receiver,
             condition,
             containing_fn,
-        });
+        };
+        self.paths.record(&site, entry.absolute);
+        self.references.push(site);
     }
 
     /// Record one `mod` item and enter the body it owns.
@@ -299,7 +295,8 @@ impl SiteCollector {
         self.structure = saved.structure;
     }
 
-    pub(super) fn finish(self) -> FileSites {
+    pub(super) fn finish(mut self) -> FileSites {
+        self.paths.bind(&mut self.references);
         FileSites {
             scopes: self.scopes.into_boxed_slice(),
             declarations: self.declarations.into_boxed_slice(),

@@ -108,3 +108,38 @@ fn diff_round_trip() {
     let back: CapabilityDiff = serde_json::from_str(&json).unwrap();
     assert_eq!(diff, back);
 }
+
+#[test]
+fn network_literals_change_evidence_without_masking_api_transitions() {
+    use pedant_types::FindingOrigin;
+    let empty = CapabilityProfile::default();
+    let mut literal = single_profile(Capability::Network, "a.rs", 1);
+    literal.findings[0].origin = Some(FindingOrigin::StringLiteral);
+    let mut api = sample_finding(Capability::Network, "b.py", 1);
+    api.language = Some(pedant_types::Language::Python);
+    api.origin = Some(FindingOrigin::CodeSite);
+    let both = CapabilityProfile {
+        findings: Box::new([literal.findings[0].clone(), api]),
+    };
+    let change = CapabilityDiff::compute(&empty, &literal);
+    assert_eq!(change.added, literal.findings);
+    assert!(change.new_capabilities.is_empty());
+    assert!(
+        CapabilityDiff::compute(&literal, &empty)
+            .dropped_capabilities
+            .is_empty()
+    );
+    assert_eq!(
+        &*CapabilityDiff::compute(&literal, &both).new_capabilities,
+        &[Capability::Network]
+    );
+    assert_eq!(
+        &*CapabilityDiff::compute(&both, &literal).dropped_capabilities,
+        &[Capability::Network]
+    );
+    literal.findings[0].capability = Capability::Crypto;
+    assert_eq!(
+        &*CapabilityDiff::compute(&empty, &literal).new_capabilities,
+        &[Capability::Crypto]
+    );
+}

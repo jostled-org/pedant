@@ -23,6 +23,8 @@ use crate::index::{
 use super::super::page::Window;
 use super::super::page_request::PageRequest;
 use super::super::response::NavigationResponse;
+use super::direction::RelationDirection;
+use super::edge_kind::EdgeKind;
 use super::entity::Projector;
 use super::neighborhood::{RelationNeighbor, RelationNeighborhood};
 use super::refusal::{joined, opened, refusing};
@@ -82,12 +84,21 @@ fn walked(
     };
     let slice = joined(index, first.project())?;
     let analysis = opened(slice, selection, index.limits().graph_analysis)?;
+    let incoming_gap = match query.direction {
+        RelationDirection::Incoming | RelationDirection::Both
+            if query.edges.kinds.contains(&EdgeKind::Call) =>
+        {
+            index.structure(query.structure)?.incoming_gap
+        }
+        _ => None,
+    };
     for instance in run {
         answered.push(neighborhood(
             (&analysis, slice),
             projector,
             *instance,
             query,
+            incoming_gap,
         )?);
     }
     Ok(answered)
@@ -104,6 +115,7 @@ fn neighborhood(
     projector: &mut Projector<'_>,
     instance: StructureInstance,
     query: &RelationQuery,
+    incoming_gap: Option<pedant_types::ResolutionGap>,
 ) -> Result<RelationNeighborhood, CodeIntelligenceError> {
     let (analysis, slice) = held;
     let authority = slice.key().authority();
@@ -129,6 +141,7 @@ fn neighborhood(
             Box::from(induced.containment()),
             unresolved(analysis, induced.nodes()),
         ),
+        incoming_gap,
     ))
 }
 

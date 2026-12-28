@@ -20,10 +20,10 @@ echo 'use std::net::TcpStream;' | pedant capabilities --stdin
 | Capability | What triggers it |
 |---|---|
 | `network` | `std::net`, `tokio::net`, `reqwest`, `hyper`, `ureq`, `curl`, `tungstenite` imports; URL and IP string literals |
-| `file_read` | `std::fs`, `tokio::fs`, `walkdir`, `glob` imports |
-| `file_write` | `std::fs::write`, `std::fs::remove_file`, `tempfile`, and other write-side fs functions |
-| `process_exec` | `std::process`, `tokio::process`, `duct` imports |
-| `env_access` | `std::env::var`, `std::env::vars`, `dotenvy`, `envy` imports |
+| `file_read` | `std::fs::read`, `tokio::fs::File::open`, `walkdir`, `glob` |
+| `file_write` | `std::fs::write`, `std::fs::File::create`, `File::create_new`, `std::fs::remove_file`, `tempfile`, and other write-side fs functions |
+| `process_exec` | `std::process::Command`, `tokio::process::Command`, `duct` |
+| `env_access` | `std::env::var`, `var_os`, `vars`, `vars_os`, `dotenvy`, `envy` imports |
 | `unsafe_code` | `unsafe` blocks, `unsafe fn`, `unsafe impl` |
 | `ffi` | `extern` blocks, `#[link]` attributes, `libc`, `nix`, `winapi`, `windows_sys` imports |
 | `crypto` | `ring`, `rustls`, `openssl`, `aes`, `sha2`, `hmac`, `ed25519_dalek`, `x25519_dalek` imports; PEM blocks, hex-encoded keys, base58 private keys, key prefixes, credential prefixes in string literals |
@@ -84,6 +84,10 @@ pedant gate --cross-language src/**/*.rs scripts/*.py
 | Go | `.go` | Tree-sitter AST + regex fallback |
 | Bash | `.sh`, `.bash`, `.zsh` | Tree-sitter AST + regex fallback |
 | Kotlin | `.kt`, `.kts` | Tree-sitter AST + line-scan fallback |
+
+Rust findings preserve the spelling and one-based location of each import (`import`) and expression (`code_site`). For example, `use std::fs::write as save` and `save(...)` produce separate findings for one capability. The call belongs to its enclosing function. A qualified reference to a function can also be evidence without a call. MCP findings include the column and the origin when known.
+
+Explicit grouped and renamed imports follow lexical scope. Bare filesystem modules and the `File` type imply no operation. `ExitCode`, `exit` and `abort` imply no child process. Glob imports, conditional conflicts, cross-file re-exports and macro expansion can hide operations.
 
 Each language detects capabilities appropriate to its ecosystem — Python `import subprocess` produces `process_exec`, Go `import "net/http"` produces `network`, Bash `curl` produces `network`. Findings carry a `language` field in JSON output.
 
@@ -369,21 +373,25 @@ Output:
   "added": [
     {
       "capability": "file_read",
-      "location": { "file": "src/lib.rs", "line": 1, "column": 0 },
-      "evidence": "use std::fs::read"
+      "location": { "file": "src/lib.rs", "line": 1, "column": 1 },
+      "origin": "import",
+      "evidence": "std::fs::read"
     }
   ],
   "removed": [
     {
       "capability": "network",
-      "location": { "file": "src/lib.rs", "line": 1, "column": 0 },
-      "evidence": "use std::net::TcpStream"
+      "location": { "file": "src/lib.rs", "line": 1, "column": 1 },
+      "origin": "import",
+      "evidence": "std::net::TcpStream"
     }
   ],
   "new_capabilities": ["file_read"],
   "dropped_capabilities": ["network"]
 }
 ```
+
+Across all languages, `added` and `removed` include changed endpoint literals. A literal alone neither establishes nor retains the `network` kind in `new_capabilities` or `dropped_capabilities`. A first network API import or call still triggers an upgrade alert when a URL was already present. Legacy findings without an origin still count. Profiles and gates retain the literal evidence. A literal-only change still exits 1. Compare both revisions with the same analyzer and review baseline changes.
 
 Exit codes: `0` no changes, `1` differences found, `2` error.
 

@@ -287,7 +287,7 @@ impl RevisionClaimInput<'_> {
 /// It enters every claim as its own input, so a change to the framing or to the
 /// input registry can be stated rather than inferred from identities that
 /// silently stopped matching.
-pub(crate) const CLAIM_SCHEMA_VERSION: u32 = 1;
+pub(crate) const CLAIM_SCHEMA_VERSION: u32 = 2;
 
 /// One revision claim, accumulated in the order its inputs are written.
 pub struct RevisionClaim {

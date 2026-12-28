@@ -149,7 +149,7 @@ fn supply_chain_verify_fail_on_new_capability_fails_on_a_gained_capability() {
 }
 
 /// Verify at the threshold that fails on capability drift and nothing weaker.
-fn verify_failing_on_new_capability(fixture: &VendorFixture) -> Completed {
+pub(crate) fn verify_failing_on_new_capability(fixture: &VendorFixture) -> Completed {
     fixture.run(&[
         "supply-chain",
         "verify",

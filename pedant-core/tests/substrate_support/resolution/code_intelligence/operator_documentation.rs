@@ -1,20 +1,7 @@
 //! 11.T3: what an operator is told to install, and what they are shown to run.
 //!
-//! Three products ship from this workspace, and the README is the one place a
-//! reader learns which is which. It is also the one artifact no compiler reads:
-//! a command renamed, a tool withdrawn, or a whole product retired leaves the
-//! README describing something that no longer answers, and every test in the
-//! repository still passes.
-//!
-//! So every example is compared with the source that serves it. The command
-//! spellings come out of the product's own `clap` enums, the tool names out of
-//! its own registry table, and the README is required to state exactly those and
-//! nothing retired. What the spawned journeys prove is that those names work;
-//! what this proves is that the README names them.
-//!
-//! It reads tracked files only — the README and three manifests, plus the two
-//! product sources [`super::served_inventory`] reads — so it holds in every
-//! configuration, including the one a release is cut from.
+//! The README introduces the three tools. The navigation guide pairs each
+//! command with its MCP tool. Both documents must use current commands.
 
 use std::collections::BTreeSet;
 
@@ -27,16 +14,16 @@ use crate::resolution::code_intelligence::served_inventory::{
 };
 use crate::resolution::manifest_reader::manifest_table;
 
-/// The operator-facing document every claim below is about.
 const README: &str = "README.md";
+const NAVIGATION: &str = "docs/navigation.md";
 
-/// The heading of the README table that pairs a command with its tool.
+/// The heading of the navigation guide's command table.
 const NAVIGATION_TABLE_HEADING: &str = "| Command | Tool | Answers |";
 
 /// The command the product serves that answers no navigation question.
 ///
 /// It is the transport for the other eight, so it has no tool beside it in the
-/// README's table and is excluded from the pairing below rather than left to
+/// guide's table and is excluded from the pairing below rather than left to
 /// fail it.
 const TRANSPORT_COMMAND: &str = "mcp";
 
@@ -52,20 +39,23 @@ const RETIRED_ROUTES: [&str; 4] = [
     "SnippetError",
 ];
 
-/// 11.T3: the README installs three products, shows only served commands and
-/// tools, documents the fully-featured surface, and shows no retired route.
+/// Compare the installation instructions and navigation guide with the shipped tools.
 #[test]
 fn code_intelligence_readme_examples_use_one_navigation_product() {
     let readme = read_text(README);
+    assert!(readme.contains(&format!("]({NAVIGATION})")));
+    let guide = read_text(NAVIGATION);
     let commands = served_commands();
     let tools = served_tools();
 
     assert_three_products_are_installed(&readme);
     assert_every_product_states_its_own_role();
     assert_the_graph_gate_withholds_exactly_the_documented_extras(&commands, &tools);
-    assert_the_command_and_tool_table_is_the_served_inventory(&readme, &commands, &tools);
-    assert_every_example_names_a_served_command(&readme, &commands);
-    assert_no_retired_route_is_shown(&readme);
+    assert_the_command_and_tool_table_is_the_served_inventory(&guide, &commands, &tools);
+    for (path, document) in [(README, &readme), (NAVIGATION, &guide)] {
+        assert_every_example_names_a_served_command(path, document, &commands);
+        assert_no_retired_route_is_shown(path, document);
+    }
 }
 
 /// The README tells an operator to install each product exactly once, and no
@@ -108,25 +98,13 @@ fn assert_every_product_states_its_own_role() {
     }
 }
 
-/// The README's table is the served inventory, pair for pair and in order.
-///
-/// Both halves matter. A table row naming a command the binary does not serve is
-/// an instruction that fails; a served command with no row is a question an
-/// operator never learns to ask.
-///
-/// The two inventories are counted against each other before they are paired. A
-/// `zip` stops at the shorter side and reports the truncation as a match, so a
-/// ninth tool with no command beside it left eight matching pairs and a README
-/// documenting fewer tools than the server serves. The set comparisons beneath
-/// answer that in one direction only: a set drops duplicates, so a registry
-/// serving one tool name twice against a three-row table satisfied all three
-/// claims at once.
+/// Check counts before pairing. A zip alone would hide a missing command or tool.
 fn assert_the_command_and_tool_table_is_the_served_inventory(
-    readme: &str,
+    guide: &str,
     commands: &[Served],
     tools: &[Served],
 ) {
-    let rows = table_rows(readme);
+    let rows = table_rows(guide);
     let command_names = names(commands);
     let tool_names = names(tools);
     let navigable: Box<[&str]> = command_names
@@ -149,7 +127,7 @@ fn assert_the_command_and_tool_table_is_the_served_inventory(
         .collect();
     assert_eq!(
         rows, paired,
-        "{README} must pair every served command with the tool that answers it"
+        "{NAVIGATION} must pair every served command with the tool that answers it"
     );
 
     let documented: BTreeSet<&str> = rows
@@ -160,14 +138,14 @@ fn assert_the_command_and_tool_table_is_the_served_inventory(
     let served: BTreeSet<&str> = command_names.iter().copied().collect();
     assert_eq!(
         documented, served,
-        "{README} documents exactly the commands {CLI_SOURCE} serves"
+        "{NAVIGATION} documents exactly the commands {CLI_SOURCE} serves"
     );
 
     let documented: BTreeSet<&str> = rows.iter().map(|(_, tool)| &**tool).collect();
     let served: BTreeSet<&str> = tool_names.iter().copied().collect();
     assert_eq!(
         documented, served,
-        "{README} documents exactly the tools {REGISTRY_SOURCE} serves"
+        "{NAVIGATION} documents exactly the tools {REGISTRY_SOURCE} serves"
     );
 }
 
@@ -176,10 +154,10 @@ fn assert_the_command_and_tool_table_is_the_served_inventory(
 /// An option rather than a command — `pedant-snippet --version` — states no
 /// question and is skipped; a bare mention with nothing after it is the install
 /// line, which the product claim above already owns.
-fn assert_every_example_names_a_served_command(readme: &str, commands: &[Served]) {
+fn assert_every_example_names_a_served_command(path: &str, document: &str, commands: &[Served]) {
     let served: BTreeSet<&str> = names(commands).iter().copied().collect();
     let mut examined = 0;
-    for line in fenced_lines(readme) {
+    for line in fenced_lines(document) {
         let mut words = line.split_whitespace().peekable();
         while let Some(word) = words.next() {
             if word != "pedant-snippet" {
@@ -192,39 +170,29 @@ fn assert_every_example_names_a_served_command(readme: &str, commands: &[Served]
             examined += 1;
             assert!(
                 served.contains(*next),
-                "{README} shows `pedant-snippet {next}`, which {CLI_SOURCE} does not serve"
+                "{path} shows `pedant-snippet {next}`, which {CLI_SOURCE} does not serve"
             );
         }
     }
     assert!(
         examined > 0,
-        "{README} shows no `pedant-snippet` invocation, so this claim read nothing"
+        "{path} shows no `pedant-snippet` invocation, so this claim read nothing"
     );
 }
 
 /// No retired route survives anywhere in the document.
-fn assert_no_retired_route_is_shown(readme: &str) {
+fn assert_no_retired_route_is_shown(path: &str, document: &str) {
     for route in RETIRED_ROUTES {
         assert!(
-            !readme.contains(route),
-            "{README} still shows the withdrawn route {route}"
+            !document.contains(route),
+            "{path} still shows the withdrawn route {route}"
         );
     }
 }
 
-/// Every `| command | tool | …` row of the README's navigation table.
-///
-/// The table is found by its own heading rather than by row shape. This document
-/// holds a gate-rule table whose first two cells are backticked names too, and a
-/// scan by shape read its four rows as navigation commands — which is the
-/// failure this claim is about, one document up.
-///
-/// A row beneath the heading that this reader cannot turn into a pair stops
-/// here. Dropping it left a row naming a route the binary does not serve
-/// invisible whenever it was written in a shape the reader could not name, which
-/// is the one document the pairing below can say nothing about.
-fn table_rows(readme: &str) -> Box<[(Box<str>, Box<str>)]> {
-    let rows: Box<[(Box<str>, Box<str>)]> = readme
+/// Read only the command table. Reject malformed rows so the count stays exact.
+fn table_rows(guide: &str) -> Box<[(Box<str>, Box<str>)]> {
+    let rows: Box<[(Box<str>, Box<str>)]> = guide
         .lines()
         .skip_while(|line| line.trim() != NAVIGATION_TABLE_HEADING)
         .skip(2)
@@ -234,7 +202,7 @@ fn table_rows(readme: &str) -> Box<[(Box<str>, Box<str>)]> {
             match &*cells {
                 [_, command, tool, _, _] => (backticked(command, line), backticked(tool, line)),
                 _ => panic!(
-                    "{README} states the navigation row [{line}], which this reader cannot turn \
+                    "{NAVIGATION} states the navigation row [{line}], which this reader cannot turn \
                      into a command and tool pair"
                 ),
             }
@@ -242,7 +210,7 @@ fn table_rows(readme: &str) -> Box<[(Box<str>, Box<str>)]> {
         .collect();
     assert!(
         !rows.is_empty(),
-        "{README} must state the navigation table under `{NAVIGATION_TABLE_HEADING}`"
+        "{NAVIGATION} must state the navigation table under `{NAVIGATION_TABLE_HEADING}`"
     );
     rows
 }
@@ -253,14 +221,16 @@ fn backticked(cell: &str, row: &str) -> Box<str> {
         .and_then(|rest| rest.strip_suffix('`'))
         .map(Box::from)
         .unwrap_or_else(|| {
-            panic!("{README} states the navigation row [{row}], whose cell [{cell}] names nothing")
+            panic!(
+                "{NAVIGATION} states the navigation row [{row}], whose cell [{cell}] names nothing"
+            )
         })
 }
 
 /// Every line inside a fenced block, which is where an example lives.
-fn fenced_lines(readme: &str) -> Box<[&str]> {
+fn fenced_lines(document: &str) -> Box<[&str]> {
     let mut fenced = false;
-    readme
+    document
         .lines()
         .filter(|line| match line.starts_with("```") {
             true => {

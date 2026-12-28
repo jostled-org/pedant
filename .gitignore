@@ -7,6 +7,10 @@ project_docs/
 logs/
 .manifest.toml
 docs/**
+!docs/ci.md
+!docs/configuration.md
 !docs/migrating-from-flat-cli.md
+!docs/navigation.md
+!docs/style-checks.md
 .mcp.json
 CLAUDE.md

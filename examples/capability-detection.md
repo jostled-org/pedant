@@ -1,19 +1,21 @@
 # Capability Detection
 
-Pedant detects what code *can do* — network access, filesystem operations, unsafe code, cryptography — by scanning imports, function signatures, attributes, and string literals across Rust, Python, JavaScript/TypeScript, Svelte, Go, Bash, and Kotlin. Capability findings enumerate behavior without judging it.
+Use [Pedant](../README.md) to see which operations a program might perform. `pedant capabilities` reports evidence from the source. `pedant gate` applies rules to that evidence.
 
 ## Usage
 
 ```bash
-# Scan Rust files for capabilities
-pedant capabilities src/**/*.rs
+# Scan a source directory
+pedant capabilities src
 
-# Scan any supported language
-pedant capabilities src/**/*.rs scripts/*.py *.sh
+# Include scripts in the scan
+pedant capabilities src scripts
 
 # Pipe source and get JSON output
 echo 'use std::net::TcpStream;' | pedant capabilities --stdin
 ```
+
+Pedant searches directories recursively. It skips dot directories, `node_modules`, and directories with a `CACHEDIR.TAG` file, such as Cargo's `target/`. Pass a file directly to include it.
 
 ## Capabilities
 
@@ -30,6 +32,8 @@ echo 'use std::net::TcpStream;' | pedant capabilities --stdin
 | `system_time` | `std::time::SystemTime`, `std::time::Instant`, `chrono`, `time` imports |
 | `proc_macro` | `#[proc_macro]`, `#[proc_macro_derive]`, `#[proc_macro_attribute]` attributes |
 | `dynamic_code` | JavaScript and TypeScript: `eval(…)`, `new Function(…)`, `Function(…)`, an import of `vm`, a `setTimeout` or `setInterval` given a string, and `import(…)` or `require(…)` of a computed name. Kotlin: `Class.forName(…)`, `MethodHandles.lookup()`, a class loader such as `URLClassLoader(…)`, an import of `javax.script`, and `@file:DependsOn` in a script |
+
+Pedant also detects `dynamic_code` in other languages. Examples include Go's `plugin.Open`, Python's `eval` and computed imports, and Bash's `source <(…)` or `bash -c "$cmd"`.
 
 ## Output
 
@@ -66,13 +70,13 @@ Beyond Rust, pedant detects capabilities in Python, JavaScript/TypeScript, Svelt
 
 ```bash
 # Scan a mixed project
-pedant capabilities src/**/*.rs scripts/*.py *.sh
+pedant capabilities src scripts
 
 # Gate rules evaluate per language and execution context by default
-pedant gate src/**/*.rs scripts/*.py
+pedant gate src scripts
 
 # Merge languages for combined gate evaluation (contexts stay apart)
-pedant gate --cross-language src/**/*.rs scripts/*.py
+pedant gate --cross-language src scripts
 ```
 
 | Language | Extensions | Detection method |
@@ -89,15 +93,31 @@ Rust findings preserve the spelling and one-based location of each import (`impo
 
 Explicit grouped and renamed imports follow lexical scope. Bare filesystem modules and the `File` type imply no operation. `ExitCode`, `exit` and `abort` imply no child process. Glob imports, conditional conflicts, cross-file re-exports and macro expansion can hide operations.
 
-Each language detects capabilities appropriate to its ecosystem — Python `import subprocess` produces `process_exec`, Go `import "net/http"` produces `network`, Bash `curl` produces `network`. Findings carry a `language` field in JSON output.
+In Python, `import subprocess` gives `process_exec`. A call to `Y()` after `from X import Y` uses the rule for `X.Y`. Go's `import "net/http"` and Bash's `curl` both give `network`.
 
-In JavaScript and TypeScript, a `node:` module is the module without the scheme: `node:fs` gives the same finding as `fs`. With the grammar, call sites come from the syntax tree, so `fetch` in a comment or a string and a call to `prefetch(…)` give nothing. A write function reached from an `fs`, `fs/promises`, or `fs-extra` binding gives `file_write`. Runtime APIs name their capability: `new WebSocket(…)` and `navigator.sendBeacon(…)` give `network`, `Bun.spawn(…)` and `Deno.Command` give `process_exec`, `Deno.env` gives `env_access`, and `Date.now()`, `performance.now()`, and a bare `new Date()` give `system_time`.
+### JavaScript, TypeScript, and Svelte
 
-A Svelte component is read region by region. Its `<script>` blocks and each markup expression take the JavaScript or TypeScript analysis that their `lang` selects, and markup follows the instance script. Literal attribute values, such as an `<img src>` URL, are read as string literals are. Each finding names the component file and the line and column you wrote, and its `language` is the region's. A component the Svelte grammar cannot parse falls back to the regex tier over the whole file, as a script without its grammar does.
+Pedant treats `node:fs` and `fs` alike. The syntax tree distinguishes a `fetch` call from a comment, a string, or a call to `prefetch`.
 
-Kotlin needs no import for `java.lang` and `kotlin`, so `ProcessBuilder(…)`, `Runtime.getRuntime().exec(…)`, `System.getenv(…)`, and `Class.forName(…)` are read at the call. Kotlin is read without types: `readText()` gives `file_read` on any receiver but a visible `URL(…)`, where it gives `network`. A `java.io.File` or `Path` alone gives nothing, because it is a path value. A file the grammar cannot parse whole falls back to the line scan.
+| Operation | Capability |
+| --- | --- |
+| Write through an `fs`, `fs/promises`, or `fs-extra` binding | `file_write` |
+| `new WebSocket(…)` or `navigator.sendBeacon(…)` | `network` |
+| `Bun.spawn(…)` or `Deno.Command` | `process_exec` |
+| `Deno.env` | `env_access` |
+| `Date.now()`, `performance.now()`, or a bare `new Date()` | `system_time` |
 
-Gradle runs some Kotlin files at build time, and their findings carry the context `build_hook`:
+In Svelte, each script's `lang` selects JavaScript or TypeScript. Markup expressions follow the instance script. Pedant treats literal attributes such as an image URL as strings. Findings name the region's language and the location in the original component. If parsing fails, Pedant scans the whole component with regular expressions.
+
+### Python build scripts
+
+Pedant treats `setup.py` as a build hook if it imports `setuptools` or `distutils`, or passes `cmdclass` to `setup()`. In that case, Pedant treats a URL literal as package metadata. A network call still gives a `network` finding. Other files named `setup.py` use the runtime rules.
+
+### Kotlin and Gradle
+
+Pedant recognizes `ProcessBuilder(…)`, `Runtime.getRuntime().exec(…)`, `System.getenv(…)`, and `Class.forName(…)` without explicit imports. It reports `file_read` for `readText()` unless it sees a `URL(…)` receiver, which gives `network`. A `java.io.File` or `Path` alone only names a path. If the grammar cannot parse the file, Pedant scans it line by line.
+
+Gradle runs some Kotlin files at build time. Pedant assigns their findings to the `build_hook` context.
 
 | File | Context |
 |------|---------|
@@ -148,7 +168,7 @@ Evidence for key material longer than 40 characters is truncated (first 16 chara
 Gate rules evaluate capability profiles for suspicious combinations. Run with `pedant gate`:
 
 ```bash
-pedant gate src/**/*.rs
+pedant gate src
 ```
 
 `pedant gate` takes exactly one input mode: a file list, `--stdin`, or one Cargo project through `--project <ROOT>`. The 25 capability and data-flow rules below run in file and stdin mode. Project mode runs the four module-boundary rules instead; see [Module Boundary Rules](#module-boundary-rules).
@@ -220,15 +240,17 @@ build-script-exec = false
 # Override severity
 env-access-network = "warn"
 
-# Disable all gate rules
-enabled = false
+# To disable all gate rules, uncomment the next line.
+# enabled = false
 ```
 
 Exit codes: `0` clean or warn-only, `1` deny-level verdict, `2` error.
 
 ## Module Boundary Rules
 
-`pedant gate --project <ROOT>` judges one Cargo project against the module boundaries it declares. It selects every library, binary, and build-script target of every workspace member, judges each separately, and labels the result `<package-dir-or-dot>#<kind>:<target-name>`.
+`pedant gate --project <ROOT>` checks one Cargo project against its declared module boundaries. Pedant checks each workspace member's library, binary, and build script targets separately. Each result uses the label `<package-dir-or-dot>#<kind>:<target-name>`.
+
+Examples, integration tests, benchmarks, and non-member path dependencies do not get separate results. Project mode excludes file arguments, `--stdin`, and `--cross-language`.
 
 ```bash
 pedant gate --project .
@@ -321,7 +343,7 @@ Exit codes: `0` clean or advisory-only, `1` deny-level verdict, `2` any project,
 Attestation wraps a capability profile with crate identity and a SHA-256 source hash for reproducibility:
 
 ```bash
-pedant attestation --crate-name my-crate --crate-version 0.1.0 src/**/*.rs
+pedant attestation --crate-name my-crate --crate-version 0.1.0 src
 
 # From stdin
 echo 'use std::net::TcpStream;' | pedant attestation --stdin --crate-name test --crate-version 0.1.0
@@ -406,26 +428,22 @@ With the `semantic` feature enabled (`cargo install pedant --features semantic`)
 - `use reqwest as http` — capability detection resolves the alias to its canonical path
 
 ```bash
-pedant capabilities --semantic src/**/*.rs
+pedant capabilities --semantic src
 ```
 
-Requires a Cargo workspace. Falls back to syntactic analysis if the workspace can't be loaded.
+Semantic analysis requires a Cargo workspace. For file scans, Pedant can fall back to syntax if it cannot load the workspace. In project mode, `pedant gate --semantic --project .` must resolve every target in one semantic context. If any target fails, Pedant exits with code 2 and emits no verdict.
 
 ## MCP Server
 
-`pedant-mcp` exposes pedant's analysis as MCP tools for AI agents. Install and configure:
+Configure your MCP client to launch `pedant-mcp` in the Cargo workspace. For Claude Code, run these commands.
 
 ```bash
 cargo install pedant-mcp
 
-# User-scope (all projects):
 claude mcp add --transport stdio --scope user pedant -- pedant-mcp
-
-# Or project-scope (.mcp.json in project root):
-echo '{"mcpServers":{"pedant":{"command":"pedant-mcp","args":[]}}}' > .mcp.json
 ```
 
-Restart Claude Code after configuring. The server auto-discovers the Cargo workspace from CWD, indexes all crates, and watches for file changes.
+For one project, replace `--scope user` with `--scope project`. Restart Claude Code after setup. The server finds the Cargo workspace from the working directory, indexes its crates, and watches for file changes.
 
 Tools: `query_capabilities`, `query_gate_verdicts`, `query_violations`, `search_by_capability`, `explain_finding`, `audit_crate`, `find_structural_duplicates`.
 

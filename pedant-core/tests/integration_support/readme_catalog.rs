@@ -1,15 +1,27 @@
-//! What the README says of the check catalog and of Kotlin.
-//!
-//! The README is tracked, so it is read through the crate's own directory.
+//! Keep the README and the public guides consistent with the check registry.
 
 use std::collections::BTreeSet;
 use std::path::Path;
 
 use pedant_core::checks::ALL_CHECKS;
 
-fn readme() -> String {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../README.md");
+const STYLE: &str = "docs/style-checks.md";
+const CAPABILITIES: &str = "examples/capability-detection.md";
+
+fn document(relative: &str) -> String {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join(relative);
     std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+}
+
+fn guide(relative: &str) -> String {
+    let readme = document("README.md");
+    assert!(
+        readme.contains(&format!("]({relative})")),
+        "missing README link to {relative}"
+    );
+    document(relative)
 }
 
 /// The one line of `text` that starts with `start`.
@@ -28,8 +40,8 @@ fn code_spans(line: &str) -> Vec<&str> {
 }
 
 pub(crate) fn kotlin_check_row_lists_exactly_the_kotlin_codes() {
-    let readme = readme();
-    let listed = code_spans(line(&readme, "| Kotlin | `"));
+    let catalog = guide(STYLE);
+    let listed = code_spans(line(&catalog, "| Kotlin | `"));
     let codes: BTreeSet<&str> = ALL_CHECKS
         .iter()
         .filter(|check| check.category == "kotlin")
@@ -42,8 +54,8 @@ pub(crate) fn kotlin_check_row_lists_exactly_the_kotlin_codes() {
 /// The table of check categories lists every check, and the line above it
 /// counts them.
 pub(crate) fn check_table_lists_every_check_once() {
-    let readme = readme();
-    let table = readme
+    let catalog = guide(STYLE);
+    let table = catalog
         .split_once("| Category | Checks |\n")
         .and_then(|(_, rest)| rest.split_once("\n\n"))
         .map(|(table, _)| table)
@@ -55,25 +67,32 @@ pub(crate) fn check_table_lists_every_check_once() {
     assert_eq!(listed, codes);
 
     let count = format!("{} checks across ", ALL_CHECKS.len());
-    line(&readme, &count);
+    line(&catalog, &count);
 }
 
 pub(crate) fn readme_language_lists_name_kotlin() {
-    let readme = readme();
-    for start in [
-        "**pedant** maps what code can do",
-        "# Rust, Python, JS/TS, ",
-        "## Style Checks (",
-        "`pedant-snippet` indexes one repository",
-    ] {
-        let line = line(&readme, start);
-        assert!(line.contains("Kotlin"), "{line}");
+    let readme = document("README.md");
+    let row = readme
+        .lines()
+        .find(|row| row.starts_with('|') && row.contains("Kotlin"))
+        .expect("the README language table covers Kotlin");
+    assert!(row.ends_with("| Yes | Yes |"), "{row}");
+    for path in [STYLE, CAPABILITIES, "docs/navigation.md"] {
+        let text = guide(path);
+        assert!(
+            text.lines().any(|row| row.starts_with("| Kotlin |")),
+            "Kotlin missing from {path}"
+        );
     }
 }
 
 pub(crate) fn readme_build_hook_note_names_the_context_table() {
-    let readme = readme();
-    let note = line(&readme, "Gradle runs some Kotlin files at build time");
+    let capabilities = guide(CAPABILITIES);
+    let note = capabilities
+        .split_once("### Kotlin and Gradle")
+        .and_then(|(_, section)| section.split_once("\n### "))
+        .expect("Gradle context table")
+        .0;
     for named in [
         "`.gradle.kts`",
         "`buildSrc`",

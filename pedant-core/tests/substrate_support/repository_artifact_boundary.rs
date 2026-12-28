@@ -12,6 +12,7 @@ use syn::visit::{self, Visit};
 use syn::{Expr, ExprCall, ItemConst, ItemStatic};
 
 use crate::repository_artifact_literals::string_literals;
+use crate::resolution::authority_scan::read_text;
 use crate::resolution::test_identity::workspace_test_sources;
 
 /// Every call this scan reads as a file read.
@@ -38,6 +39,12 @@ const FILE_READERS: &[&str] = &[
 
 #[test]
 fn cargo_tests_do_not_depend_on_local_lifecycle_artifacts() {
+    assert!(!is_local_lifecycle_artifact(
+        "docs/migrating-from-flat-cli.md"
+    ));
+    assert!(is_local_lifecycle_artifact("docs/plans/private.md"));
+    assert!(is_local_lifecycle_artifact("docs/audit-ledger.md"));
+    assert!(is_local_lifecycle_artifact("logs/build.log"));
     let reading = artifact_reading();
     assert!(
         reading.violations.is_empty(),
@@ -204,6 +211,18 @@ fn local_manifest() -> &'static str {
 }
 
 fn is_local_lifecycle_artifact(value: &str) -> bool {
-    let first = value.split('/').next();
-    value == local_manifest() || matches!(first, Some("docs" | "logs"))
+    match value.split_once('/') {
+        Some(("docs", name)) => name.contains('/') || !public_guide(value),
+        Some(("logs", _)) => true,
+        _ => value == local_manifest() || matches!(value, "docs" | "logs"),
+    }
+}
+
+/// Only an explicit exception in the root ignore file makes a guide public.
+fn public_guide(path: &str) -> bool {
+    static IGNORE: OnceLock<String> = OnceLock::new();
+    IGNORE
+        .get_or_init(|| read_text(".gitignore"))
+        .lines()
+        .any(|line| line.strip_prefix('!') == Some(path))
 }

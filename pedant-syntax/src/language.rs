@@ -35,6 +35,16 @@ pub enum SyntaxLanguage {
     Bash,
     /// Kotlin (`.kt`, `.kts`), including Gradle Kotlin scripts.
     Kotlin,
+    /// C++ source and headers.
+    Cpp,
+    /// CUDA source and headers.
+    Cuda,
+    /// HIP source.
+    Hip,
+    /// Java source.
+    Java,
+    /// C# source.
+    CSharp,
 }
 
 impl From<Language> for SyntaxLanguage {
@@ -49,6 +59,11 @@ impl From<Language> for SyntaxLanguage {
             Language::Go => Self::Go,
             Language::Bash => Self::Bash,
             Language::Kotlin => Self::Kotlin,
+            Language::Cpp => Self::Cpp,
+            Language::Cuda => Self::Cuda,
+            Language::Hip => Self::Hip,
+            Language::Java => Self::Java,
+            Language::CSharp => Self::CSharp,
         }
     }
 }
@@ -67,6 +82,9 @@ impl From<Language> for SyntaxLanguage {
 /// a sixth variant fails to compile here rather than falling into the shebang
 /// rule unexamined.
 pub fn syntax_language(path: &Path, source: &str) -> Option<SyntaxLanguage> {
+    if let Some(language) = navigation_only(path) {
+        return Some(language.into());
+    }
     if path.extension().is_some_and(|extension| extension == "tsx") {
         return Some(SyntaxLanguage::Tsx);
     }
@@ -83,5 +101,17 @@ pub fn syntax_language(path: &Path, source: &str) -> Option<SyntaxLanguage> {
         | FileClassification::Component) => {
             language_or_shebang(classification, source).map(SyntaxLanguage::from)
         }
+    }
+}
+
+/// Source extensions with navigation support and no capability scanner.
+pub fn navigation_only(path: &Path) -> Option<Language> {
+    match path.extension()?.to_str()? {
+        "cc" | "cpp" | "cxx" | "C" | "hh" | "hpp" | "hxx" | "ipp" | "inl" => Some(Language::Cpp),
+        "cu" | "cuh" => Some(Language::Cuda),
+        "hip" => Some(Language::Hip),
+        "cs" => Some(Language::CSharp),
+        "java" => Some(Language::Java),
+        _ => None,
     }
 }

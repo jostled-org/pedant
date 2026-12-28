@@ -127,6 +127,10 @@ fn neighborhood(
         .subgraph(seed, query.max_depth, query.direction.admitted())
         .map_err(refusing(slice, analysis.limits()))?;
     let entities = projector.entities(slice, induced.nodes())?;
+    let selected = edges(analysis.graph(), induced.edges(), authority)?;
+    let missing = unresolved(slice, induced.nodes());
+    let mut warnings = warnings(slice, query, seed, &selected, &missing);
+    warnings.incoming.extend(incoming_gap);
     Ok(RelationNeighborhood::stated(
         (projector.handle(slice), seed, slice.coverage()),
         (
@@ -136,12 +140,8 @@ fn neighborhood(
                 .collect(),
             entities,
         ),
-        (
-            edges(analysis.graph(), induced.edges(), authority)?,
-            Box::from(induced.containment()),
-            unresolved(analysis, induced.nodes()),
-        ),
-        incoming_gap,
+        (selected, Box::from(induced.containment()), missing),
+        warnings,
     ))
 }
 
@@ -183,13 +183,61 @@ pub(super) fn edges(
 /// Kept whole, with its gaps: a reference with no target edge is the evidence
 /// that the repository states a name this tier could not resolve, and dropping
 /// it would render an unresolved call as a function that calls nothing.
-fn unresolved(analysis: &SliceAnalysis<'_>, selected: &[GraphNodeId]) -> Box<[GraphReference]> {
-    analysis
-        .graph()
-        .references()
+fn unresolved(slice: &ProjectSlice, selected: &[GraphNodeId]) -> Box<[GraphReference]> {
+    let mut ids: Vec<_> = selected
         .iter()
-        .filter(|reference| reference.edges().is_empty())
-        .filter(|reference| selected.binary_search(&reference.source()).is_ok())
-        .cloned()
+        .filter_map(|n| slice.evidence.unresolved.get(n))
+        .flatten()
+        .copied()
+        .collect();
+    ids.sort_unstable();
+    ids.into_iter()
+        .filter_map(|id| slice.graph().reference(id).cloned())
         .collect()
+}
+
+fn warnings(
+    slice: &ProjectSlice,
+    query: &RelationQuery,
+    seed: GraphNodeId,
+    edges: &[GraphEdge],
+    missing: &[GraphReference],
+) -> super::neighborhood::Warnings {
+    let mut warnings = super::neighborhood::Warnings::default();
+    let evidence = &slice.evidence;
+    if !evidence.local || !query.edges.kinds.contains(&EdgeKind::Call) {
+        return warnings;
+    }
+    if query.direction != RelationDirection::Outgoing {
+        warnings
+            .incoming
+            .extend(evidence.incoming.get(&seed).into_iter().flatten());
+        warnings.unassigned.clone_from(&evidence.unassigned);
+    }
+    if query.direction != RelationDirection::Incoming {
+        warnings.unresolved_call = missing
+            .iter()
+            .any(|site| site.kind() == pedant_graph::GraphReferenceKind::Call);
+    }
+    let ids: std::collections::BTreeSet<_> = edges
+        .iter()
+        .filter_map(|edge| match edge.origin() {
+            pedant_graph::GraphEdgeOrigin::Reference { reference }
+                if edge.kind() == pedant_graph::GraphEdgeKind::Call =>
+            {
+                Some(*reference)
+            }
+            _ => None,
+        })
+        .collect();
+    warnings.calls = ids
+        .into_iter()
+        .filter_map(|id| slice.graph().reference(id))
+        .filter(|site| !site.gaps().is_empty())
+        .map(|site| super::neighborhood::CallGap {
+            reference: site.id(),
+            gaps: site.gaps().into(),
+        })
+        .collect();
+    warnings
 }

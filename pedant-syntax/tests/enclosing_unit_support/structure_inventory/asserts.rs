@@ -5,7 +5,7 @@ use pedant_syntax::{
     structure_inventory,
 };
 
-/// The two languages no structure table here states a source for.
+/// Dialects covered in separate syntax and recovery tables.
 ///
 /// TSX shares TypeScript's row and its recognizer, and the dispatch case proves
 /// that pairing, so a fixture of its own would restate a table already stated.
@@ -13,7 +13,15 @@ use pedant_syntax::{
 /// grammar alone rather than every grammar this module needs. Named rather than
 /// left to a smaller count: an exempt language that gains a fixture fails below
 /// too, so the list cannot go stale.
-const FIXTURE_EXEMPT: [SyntaxLanguage; 2] = [SyntaxLanguage::Tsx, SyntaxLanguage::Kotlin];
+const FIXTURE_EXEMPT: [SyntaxLanguage; 7] = [
+    SyntaxLanguage::Tsx,
+    SyntaxLanguage::Kotlin,
+    SyntaxLanguage::Cpp,
+    SyntaxLanguage::Cuda,
+    SyntaxLanguage::Hip,
+    SyntaxLanguage::Java,
+    SyntaxLanguage::CSharp,
+];
 
 /// A depth ceiling above every fixture's own nesting.
 ///

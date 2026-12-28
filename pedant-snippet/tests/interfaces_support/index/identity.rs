@@ -107,7 +107,7 @@ fn admitted_bytes_and_paths_participate() {
     );
 }
 
-/// One source in each of the seven languages, recognized as that language, and
+/// One source in each supported language, recognized as that language, and
 /// its digest reaching the identity.
 ///
 /// Every language separately, because a recognizer that stopped seeing one of
@@ -115,7 +115,7 @@ fn admitted_bytes_and_paths_participate() {
 /// row here stayed green — and a digest that reached the claim for Python
 /// proves nothing about the one this build takes for Bash.
 fn every_language_states_its_own_sources_and_digests() {
-    let rows: [(&str, &str, &str, Language); 7] = [
+    let rows = [
         (
             "a.rs",
             "pub fn a() {}\n",
@@ -158,37 +158,52 @@ fn every_language_states_its_own_sources_and_digests() {
             "fun a(): Int {\n    return 1\n}\n",
             Language::Kotlin,
         ),
+        ("a.cpp", "void a() {}", "void a(int) {}", Language::Cpp),
+        (
+            "a.cu",
+            "__global__ void a() {}",
+            "__global__ void a(int) {}",
+            Language::Cuda,
+        ),
+        (
+            "a.hip",
+            "__global__ void a() {}",
+            "__global__ void a(int) {}",
+            Language::Hip,
+        ),
+        ("A.java", "class A {}", "class A { int a; }", Language::Java),
+        ("A.cs", "class A {}", "class A { int a; }", Language::CSharp),
     ];
 
-    // Mapped over the table rather than pushed into a growing list, so the
-    // arity stays in the type: seven rows in, seven labelled digests out, and a
-    // row that returned nothing cannot shrink the set the guard below compares.
-    let identities: [(String, String); 7] = rows.map(|(path, source, edited, language)| {
-        let repository = Repository::of(&[(path, source)]);
-        let state = indexed(&repository);
-        let record = state
-            .index()
-            .file(path)
-            .unwrap_or_else(|error| panic!("{path} is admitted: {error}"));
-        assert_eq!(
-            record.language(),
-            language,
-            "{path} carries the language its own owner recognized"
-        );
-
-        let changed = Repository::of(&[(path, edited)]);
-        assert_ne!(
-            indexed(&changed).index().revision(),
-            state.index().revision(),
-            "{path}: this language's exact digest is part of what the index holds"
-        );
-        (
-            format!("{language:?}"),
-            state.index().revision().to_string(),
-        )
-    });
-
+    let identities: [_; 12] = rows.map(language_revision);
     assert_distinct_language_revisions(&identities);
+}
+
+fn language_revision(
+    (path, source, edited, language): (&str, &str, &str, Language),
+) -> (String, String) {
+    let repository = Repository::of(&[(path, source)]);
+    let state = indexed(&repository);
+    let record = state
+        .index()
+        .file(path)
+        .unwrap_or_else(|error| panic!("{path} is admitted: {error}"));
+    assert_eq!(
+        record.language(),
+        language,
+        "{path} carries the language its own owner recognized"
+    );
+
+    let changed = Repository::of(&[(path, edited)]);
+    assert_ne!(
+        indexed(&changed).index().revision(),
+        state.index().revision(),
+        "{path}: this language's exact digest is part of what the index holds"
+    );
+    (
+        format!("{language:?}"),
+        state.index().revision().to_string(),
+    )
 }
 
 /// Every language corpus above claims a distinct revision.

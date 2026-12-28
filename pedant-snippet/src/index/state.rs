@@ -102,7 +102,7 @@ pub struct CodeIntelligenceIndex {
     /// Every graph node this index joined to a structure, in key order. The
     /// reverse of the instances each structure carries, so a relation answer
     /// says what a node it reached is without scanning every structure.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     nodes: Box<[super::membership::NodeMembership]>,
     #[cfg(feature = "test-support")]
     work: Arc<SourceWork>,
@@ -150,7 +150,7 @@ impl CodeIntelligenceIndex {
             files,
             structures: joined.structures,
             projects,
-            #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+            #[cfg(feature = "_producer")]
             nodes: joined.nodes,
             #[cfg(feature = "test-support")]
             work,
@@ -164,7 +164,7 @@ impl CodeIntelligenceIndex {
     /// declaration whose source this index retained no structure for. Every one
     /// of those stays a typed graph entity in an answer rather than vanishing
     /// from it.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     pub(crate) fn structure_of(
         &self,
         project: super::project::ProjectId,
@@ -412,8 +412,8 @@ impl CodeIntelligenceState {
     /// query did not mint, a handle from another revision, a declaration this
     /// build resolved no graph for, and every graph-analysis ceiling the walk
     /// would pass.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
-    #[cfg_attr(docsrs, doc(cfg(any(feature = "graph-rust", feature = "graph-go"))))]
+    #[cfg(feature = "_producer")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "_producer")))]
     pub fn query_relations(
         &self,
         query: &crate::navigation::RelationQuery,
@@ -436,8 +436,8 @@ impl CodeIntelligenceState {
     /// An empty edge selection, a handle from another revision, a pair of
     /// declarations that share no project graph, and every graph-analysis
     /// ceiling the search would pass.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
-    #[cfg_attr(docsrs, doc(cfg(any(feature = "graph-rust", feature = "graph-go"))))]
+    #[cfg(feature = "_producer")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "_producer")))]
     pub fn find_path(
         &self,
         query: &crate::navigation::PathQuery,
@@ -455,8 +455,8 @@ impl CodeIntelligenceState {
     /// An empty edge selection, a stated ceiling above the host's, a project
     /// handle from another revision, and every graph-analysis ceiling the
     /// answer would pass.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
-    #[cfg_attr(docsrs, doc(cfg(any(feature = "graph-rust", feature = "graph-go"))))]
+    #[cfg(feature = "_producer")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "_producer")))]
     pub fn analyze_graph(
         &self,
         query: &crate::navigation::AnalysisQuery,

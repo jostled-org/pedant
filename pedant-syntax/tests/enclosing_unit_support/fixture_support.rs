@@ -99,6 +99,11 @@ pub fn extraction_enabled(language: SyntaxLanguage) -> bool {
         SyntaxLanguage::Go => cfg!(feature = "ts-go"),
         SyntaxLanguage::Bash => cfg!(feature = "ts-bash"),
         SyntaxLanguage::Kotlin => cfg!(feature = "ts-kotlin"),
+        SyntaxLanguage::Cpp => cfg!(feature = "ts-cpp"),
+        SyntaxLanguage::Cuda => cfg!(feature = "ts-cuda"),
+        SyntaxLanguage::Hip => cfg!(feature = "ts-hip"),
+        SyntaxLanguage::Java => cfg!(feature = "ts-java"),
+        SyntaxLanguage::CSharp => cfg!(feature = "ts-csharp"),
     }
 }
 
@@ -135,6 +140,26 @@ pub fn minimal_declaration(language: SyntaxLanguage) -> Minimal {
         SyntaxLanguage::Go => MINIMAL_GO,
         SyntaxLanguage::Bash => MINIMAL_BASH,
         SyntaxLanguage::Kotlin => MINIMAL_KOTLIN,
+        SyntaxLanguage::Cpp | SyntaxLanguage::Cuda | SyntaxLanguage::Hip => Minimal {
+            source: "\nint build(){ return 1; }\n",
+            target: Row {
+                needle: "return 1;",
+                kind: SourceUnitKind::Function,
+                name: Some("build"),
+                span: LineSpan { start: 2, end: 2 },
+                text: "int build(){ return 1; }",
+            },
+        },
+        SyntaxLanguage::Java | SyntaxLanguage::CSharp => Minimal {
+            source: "class A {\nint build(){ return 1; }\n}\n",
+            target: Row {
+                needle: "return 1;",
+                kind: SourceUnitKind::Method,
+                name: Some("build"),
+                span: LineSpan { start: 2, end: 2 },
+                text: "int build(){ return 1; }",
+            },
+        },
     }
 }
 

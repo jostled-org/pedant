@@ -1,11 +1,6 @@
 //! The project authorities a caller may state explicitly.
 //!
-//! Automatic discovery recognizes `Cargo.toml` and `go.mod` and nothing else. An
-//! explicit authority is how a repository that spells its manifest differently
-//! is still indexed, so the variants below permit an alternate file name while
-//! keeping the language, the root confinement, and the loader fixed. A caller
-//! cannot invent a third kind of project this way; it can only point the two
-//! that exist at a different file.
+//! Explicit paths use the same bounded readers as discovered project files.
 
 use pedant_types::Language;
 
@@ -17,6 +12,21 @@ use pedant_types::Language;
 /// would answer a question nobody asked.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProjectAuthority {
+    /// TypeScript or JavaScript configuration.
+    ScriptConfig {
+        /// The normalized repository path.
+        path: Box<str>,
+    },
+    /// A Python project boundary.
+    PythonProject {
+        /// The normalized repository path.
+        path: Box<str>,
+    },
+    /// A C# project boundary.
+    CSharpProject {
+        /// The normalized repository path.
+        path: Box<str>,
+    },
     /// A Cargo manifest, at a normalized repository path.
     RustManifest {
         /// The normalized repository path of the manifest.
@@ -35,13 +45,20 @@ impl ProjectAuthority {
         match self {
             Self::RustManifest { .. } => Language::Rust,
             Self::GoModule { .. } => Language::Go,
+            Self::ScriptConfig { .. } => Language::TypeScript,
+            Self::PythonProject { .. } => Language::Python,
+            Self::CSharpProject { .. } => Language::CSharp,
         }
     }
 
     /// The normalized repository path of the manifest.
     pub fn path(&self) -> &str {
         match self {
-            Self::RustManifest { path } | Self::GoModule { path } => path,
+            Self::RustManifest { path }
+            | Self::GoModule { path }
+            | Self::ScriptConfig { path }
+            | Self::PythonProject { path }
+            | Self::CSharpProject { path } => path,
         }
     }
 

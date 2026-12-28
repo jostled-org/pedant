@@ -59,6 +59,10 @@ pub struct RelationNeighborhood {
     coverage: StructureCoverage,
     #[serde(skip_serializing_if = "<[ResolutionGap]>::is_empty")]
     incoming_gaps: Box<[ResolutionGap]>,
+    #[serde(skip_serializing_if = "<[CallGap]>::is_empty")]
+    call_gaps: Box<[CallGap]>,
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    unassigned_calls: std::collections::BTreeMap<ResolutionGap, u32>,
     neighbors: Box<[RelationNeighbor]>,
     nodes: Box<[NavigationEntity]>,
     edges: Box<[GraphEdge]>,
@@ -72,12 +76,14 @@ impl RelationNeighborhood {
         selected: (ProjectHandle, GraphNodeId, StructureCoverage),
         reached: (Box<[RelationNeighbor]>, Box<[NavigationEntity]>),
         induced: InducedSelection,
-        incoming_gap: Option<ResolutionGap>,
+        warnings: Warnings,
     ) -> Self {
         let (project, seed, coverage) = selected;
         let (neighbors, nodes) = reached;
         let (edges, containment, unresolved) = induced;
-        let uncertain = incoming_gap.is_some()
+        let uncertain = !warnings.incoming.is_empty()
+            || !warnings.unassigned.is_empty()
+            || warnings.unresolved_call
             || edges
                 .iter()
                 .any(|edge| edge.certainty() == pedant_graph::GraphCertainty::Possible);
@@ -89,7 +95,9 @@ impl RelationNeighborhood {
             project,
             seed,
             coverage,
-            incoming_gaps: incoming_gap.into_iter().collect(),
+            incoming_gaps: warnings.incoming.into_iter().collect(),
+            unassigned_calls: warnings.unassigned,
+            call_gaps: warnings.calls,
             neighbors,
             nodes,
             edges,
@@ -111,6 +119,15 @@ impl RelationNeighborhood {
     /// What evidence stands behind it.
     pub fn coverage(&self) -> StructureCoverage {
         self.coverage
+    }
+
+    /// Selected possible calls in reference order.
+    pub fn call_gaps(&self) -> &[CallGap] {
+        &self.call_gaps
+    }
+    /// Unlinked calls that may still target this project, counted by reason.
+    pub fn unassigned_calls(&self) -> &std::collections::BTreeMap<ResolutionGap, u32> {
+        &self.unassigned_calls
     }
 
     /// Reasons callers of the seed may be missing even with no selected edges.
@@ -144,4 +161,21 @@ impl RelationNeighborhood {
     pub fn unresolved(&self) -> &[GraphReference] {
         &self.unresolved
     }
+}
+
+/// A possible call that contributed one or more selected edges.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct CallGap {
+    /// The graph reference that produced these edges.
+    pub reference: pedant_graph::GraphReferenceId,
+    /// Reasons the resolver could only state possible targets.
+    pub gaps: Box<[ResolutionGap]>,
+}
+
+#[derive(Default)]
+pub(super) struct Warnings {
+    pub incoming: std::collections::BTreeSet<ResolutionGap>,
+    pub unassigned: std::collections::BTreeMap<ResolutionGap, u32>,
+    pub calls: Box<[CallGap]>,
+    pub unresolved_call: bool,
 }

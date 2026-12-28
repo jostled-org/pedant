@@ -19,6 +19,8 @@
 
 #[cfg(any(feature = "rust", feature = "_ts"))]
 mod builder;
+#[cfg(feature = "_ts_generic")]
+mod compiled;
 mod dispatch;
 mod error;
 mod fact;
@@ -52,7 +54,7 @@ pub(crate) mod recognize;
 #[cfg(feature = "rust")]
 mod rust;
 #[cfg(feature = "_ts_generic")]
-mod ts;
+pub(crate) mod ts;
 
 pub use dispatch::structure_inventory;
 pub use error::StructureError;

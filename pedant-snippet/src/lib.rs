@@ -13,7 +13,7 @@
 //! each refusal is one [`QueryFailure`] naming the state it refused from.
 //!
 //! The last three are named without a link because they are conditional: a
-//! build that selects neither graph producer resolves no project and has no
+//! build that selects no graph producer resolves no project and has no
 //! graph to answer about, so it declares none of them. Linking them would make
 //! this page's own documentation depend on a feature it also documents building
 //! without.
@@ -82,7 +82,7 @@ mod index;
 mod live;
 mod navigation;
 
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub use index::StructureInstance;
 #[cfg(feature = "test-support")]
 pub use index::{
@@ -112,21 +112,21 @@ pub use live::{
 /// identities out of it, and a library that returned another crate's types
 /// without publishing them would leave every caller to add a dependency this
 /// one already has.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
-#[cfg_attr(docsrs, doc(cfg(any(feature = "graph-rust", feature = "graph-go"))))]
+#[cfg(feature = "_producer")]
+#[cfg_attr(docsrs, doc(cfg(feature = "_producer")))]
 pub use navigation::{
     AnalysisAnswer, AnalysisLimitRequest, AnalysisMode, AnalysisQuery, BetweennessRecord,
-    BoundaryRecord, CohesionRecord, ComponentRecord, CondensationAnswer, CondensationEdgeRecord,
-    DegreeRecord, DivergenceAnswer, EdgeCertainty, EdgeKind, EdgeSelection, GraphEntity,
-    MisplacementRecord, NavigationEntity, PathAnswer, PathQuery, RelationDirection,
+    BoundaryRecord, CallGap, CohesionRecord, ComponentRecord, CondensationAnswer,
+    CondensationEdgeRecord, DegreeRecord, DivergenceAnswer, EdgeCertainty, EdgeKind, EdgeSelection,
+    GraphEntity, MisplacementRecord, NavigationEntity, PathAnswer, PathQuery, RelationDirection,
     RelationNeighbor, RelationNeighborhood, RelationQuery, RoutedPath, StructureEntity,
 };
 pub use navigation::{
     DEFAULT_PAGE_SIZE, FileOutline, MatchMode, NavigationResponse, PageCursor, PageRequest,
     ProjectRecord, QueryFailure, StructureDescriptor, StructureSource, SymbolQuery,
 };
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
-#[cfg_attr(docsrs, doc(cfg(any(feature = "graph-rust", feature = "graph-go"))))]
+#[cfg(feature = "_graph")]
+#[cfg_attr(docsrs, doc(cfg(feature = "_graph")))]
 pub use pedant_graph::{
     CodeGraph, ContainmentEdge, DependencyEvidence, GraphAnalysis, GraphAnalysisError,
     GraphAnalysisLimits, GraphCacheLimits, GraphCacheStats, GraphCertainty, GraphComponentId,

@@ -198,3 +198,8 @@ pub use limits::{GraphCollection, GraphLimits};
 pub use node::{GraphNode, GraphNodeKind, GraphNodeLocation};
 pub use reference::{GraphReference, GraphReferenceKind};
 pub use rust::{GraphCache, build_rust_graph, build_rust_graph_with_limits};
+
+#[cfg(feature = "local")]
+mod local;
+#[cfg(feature = "local")]
+pub use local::build_local_graph;

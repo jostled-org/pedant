@@ -67,6 +67,7 @@ declare_variants!(
     Go => "go",
     Bash => "bash",
     Kotlin => "kotlin",
+    Cpp => "cpp", Cuda=>"cuda", Hip=>"hip", Java=>"java", CSharp=>"c_sharp",
 );
 
 declare_variants!(

@@ -174,6 +174,9 @@ const AUTHORITY_MANIFESTS: [(&str, Language); 2] =
 /// `Box<str>` name for every one of them and dropped it again.
 pub(crate) fn authority_language(name: &str) -> Option<Language> {
     let name = Path::new(name).file_name()?.to_str()?;
+    if let Some(language) = local_authority(name).filter(|language| profile::resolves(*language)) {
+        return Some(language);
+    }
     AUTHORITY_MANIFESTS
         .iter()
         .find_map(|(manifest, language)| (*manifest == name).then_some(*language))
@@ -196,11 +199,16 @@ fn authority_at(relative: &str, path: &Path) -> Option<ProjectAuthority> {
         }),
         // A Gradle file is not a manifest pedant resolves, so Kotlin has no
         // project authority.
-        Language::Python
-        | Language::JavaScript
-        | Language::TypeScript
-        | Language::Bash
-        | Language::Kotlin => None,
+        Language::Python => Some(ProjectAuthority::PythonProject {
+            path: relative.into(),
+        }),
+        Language::TypeScript => Some(ProjectAuthority::ScriptConfig {
+            path: relative.into(),
+        }),
+        Language::CSharp => Some(ProjectAuthority::CSharpProject {
+            path: relative.into(),
+        }),
+        _ => None,
     }
 }
 
@@ -211,6 +219,13 @@ fn authority_at(relative: &str, path: &Path) -> Option<ProjectAuthority> {
 /// repository to ask would make the corpus cost proportional to what the
 /// repository is not.
 pub(crate) fn recognized(path: &Path) -> Option<Language> {
+    #[cfg(feature = "graph-cpp")]
+    if path.extension().is_some_and(|ext| ext == "h") {
+        return Some(Language::Cpp);
+    }
+    if let Some(language) = pedant_syntax::navigation_only(path) {
+        return profile::reads(language).then_some(language);
+    }
     let language = match classify_path(path) {
         FileClassification::Rust => Language::Rust,
         FileClassification::Source(language) | FileClassification::SourceAndManifest(language) => {
@@ -254,7 +269,9 @@ fn is_project_file(entry: &DirEntry) -> bool {
         && (name
             .to_str()
             .is_some_and(|name| authority_language(name).is_some())
-            || recognized(Path::new(name)).is_some_and(profile::resolves))
+            || recognized(Path::new(name)).is_some_and(|lang| {
+                matches!(lang, Language::Rust | Language::Go) && profile::resolves(lang)
+            }))
 }
 
 /// Whether one entry is named as a directory that no walk enters.
@@ -382,5 +399,14 @@ fn located(error: &ignore::Error) -> (Option<&Path>, &ignore::Error) {
             located(err)
         }
         _ => (None, error),
+    }
+}
+
+fn local_authority(name: &str) -> Option<Language> {
+    match name {
+        "tsconfig.json" | "jsconfig.json" => Some(Language::TypeScript),
+        "pyproject.toml" => Some(Language::Python),
+        _ if name.ends_with(".csproj") => Some(Language::CSharp),
+        _ => None,
     }
 }

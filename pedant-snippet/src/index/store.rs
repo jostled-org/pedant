@@ -14,7 +14,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use pedant_types::{Language, StructureRecord};
+use pedant_types::Language;
 
 use super::error::{CapacityCollection, CapacityOwner, CodeIntelligenceError, capacity};
 #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
@@ -247,7 +247,7 @@ impl RepositorySourceStore {
         path: &Arc<str>,
         language: Language,
         text: &str,
-    ) -> Result<Box<[StructureRecord]>, CodeIntelligenceError> {
+    ) -> Result<syntax::Inventory, CodeIntelligenceError> {
         let remaining =
             u64::from(self.limits.repository.max_structures).saturating_sub(self.structures);
         #[cfg(feature = "test-support")]
@@ -290,7 +290,7 @@ impl RepositorySourceStore {
     }
 
     /// The limits this store admits beneath.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     pub(crate) fn limits(&self) -> &CodeIntelligenceLimits {
         &self.limits
     }

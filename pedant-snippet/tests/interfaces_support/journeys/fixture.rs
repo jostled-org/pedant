@@ -55,6 +55,7 @@ impl Fixture {
     /// Write the mixed six-language repository and hold it.
     pub fn new() -> Self {
         let repository = Repository::of(MIXED_REPOSITORY);
+        repository.write("standalone.rs", "fn isolated() {}");
         let root = repository
             .root()
             .to_str()
@@ -163,7 +164,7 @@ pub const RUST_MAIN: &str = "crate-a/src/main.rs::main";
 pub const GO_NEW: &str = "main.go::New";
 
 /// A Python function, which no resolver in this build covers.
-pub const PYTHON_BUILD: &str = "scripts/tool.py::build";
+pub const ISOLATED_RUST: &str = "standalone.rs::isolated";
 
 /// The Cargo library target every graph journey selects.
 pub const RUST_LIBRARY_UNIT: &str = "crate-a::lib::crate_a";

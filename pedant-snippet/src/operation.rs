@@ -47,13 +47,13 @@ pub(crate) enum Operation {
         column: Option<u32>,
     },
     /// One neighborhood per selected instance of one declaration.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     QueryRelations(pedant_snippet::RelationQuery, PageRequest),
     /// The shortest route between two declarations, inside one project graph.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     FindPath(pedant_snippet::PathQuery),
     /// One derived answer about one project graph.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     AnalyzeGraph(pedant_snippet::AnalysisQuery),
 }
 
@@ -73,13 +73,13 @@ pub(crate) enum Answered {
     /// One structure and its source.
     Source(NavigationResponse<StructureSource>),
     /// Every selected neighborhood, paged.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     Relations(NavigationResponse<Box<[pedant_snippet::RelationNeighborhood]>>),
     /// One selected route, whole.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     Path(NavigationResponse<pedant_snippet::PathAnswer>),
     /// One derived answer, whole.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     Analysis(NavigationResponse<pedant_snippet::AnalysisAnswer>),
 }
 
@@ -98,7 +98,7 @@ pub(crate) fn page(size: Option<u32>, cursor: Option<PageCursor>) -> PageRequest
 /// Shared by both transports because both receive the two lists as tokens and
 /// neither may normalize them: a selection widened on one transport and not the
 /// other would answer two different questions under one name.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 fn selection(
     kinds: &[pedant_snippet::EdgeKind],
     certainties: &[pedant_snippet::EdgeCertainty],
@@ -116,7 +116,7 @@ fn selection(
 /// selected under a different one names a slice this index never issued. Both
 /// transports receive the project as a bare position, so this is the one place
 /// that rule is spelled and neither of them can spell it differently.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 fn graph_project(
     seed: pedant_snippet::IndexRevision,
     project_id: Option<u32>,
@@ -125,7 +125,7 @@ fn graph_project(
 }
 
 /// One declaration's graph neighborhood.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub(crate) fn relation_query(
     structure: StructureHandle,
     project_id: Option<u32>,
@@ -148,7 +148,7 @@ pub(crate) fn relation_query(
 /// The project is bound to the starting endpoint's revision. A route whose two
 /// ends were issued by different indexes is refused when it is answered, so
 /// there is no second revision here to choose between.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub(crate) fn path_query(
     from: StructureHandle,
     to: StructureHandle,
@@ -165,7 +165,7 @@ pub(crate) fn path_query(
 }
 
 /// One derived answer about one project graph.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub(crate) fn analysis_query(
     project: pedant_snippet::ProjectHandle,
     mode: pedant_snippet::AnalysisMode,
@@ -201,13 +201,13 @@ impl Operation {
             Self::StructureAt { path, line, column } => state
                 .structure_at(path, *line, *column)
                 .map(Answered::Source),
-            #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+            #[cfg(feature = "_producer")]
             Self::QueryRelations(query, page) => {
                 state.query_relations(query, page).map(Answered::Relations)
             }
-            #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+            #[cfg(feature = "_producer")]
             Self::FindPath(query) => state.find_path(query).map(Answered::Path),
-            #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+            #[cfg(feature = "_producer")]
             Self::AnalyzeGraph(query) => state.analyze_graph(query).map(Answered::Analysis),
         }
     }
@@ -226,11 +226,11 @@ impl Answered {
             Self::Symbols(response) => serde_json::to_string(response),
             Self::Outline(response) => serde_json::to_string(response),
             Self::Source(response) => serde_json::to_string(response),
-            #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+            #[cfg(feature = "_producer")]
             Self::Relations(response) => serde_json::to_string(response),
-            #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+            #[cfg(feature = "_producer")]
             Self::Path(response) => serde_json::to_string(response),
-            #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+            #[cfg(feature = "_producer")]
             Self::Analysis(response) => serde_json::to_string(response),
         }
     }

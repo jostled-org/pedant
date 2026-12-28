@@ -28,7 +28,7 @@
 //! validates against, and once as the sentence a reader gets.
 
 use pedant_snippet::DEFAULT_PAGE_SIZE;
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 use pedant_snippet::{EdgeCertainty, EdgeKind};
 use rmcp::model::JsonObject;
 use serde_json::{Value, json};
@@ -51,16 +51,16 @@ pub(crate) const STRUCTURE_AT: &str =
     "Return the narrowest structure containing one point, and its source";
 
 /// What `relations` and `query_relations` answer.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
-pub(crate) const QUERY_RELATIONS: &str = "Walk a declaration’s graph neighborhood and report incoming_gaps for potentially hidden callers";
+#[cfg(feature = "_producer")]
+pub(crate) const QUERY_RELATIONS: &str = "Walk a declaration’s graph neighborhood and report incoming_gaps, call_gaps and unassigned_calls for uncertain calls";
 
 /// What `path` and `find_path` answer.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub(crate) const FIND_PATH: &str =
     "Find the shortest route between two declarations, inside one project graph";
 
 /// What `graph` and `analyze_graph` answer.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub(crate) const ANALYZE_GRAPH: &str = "State one derived answer about one project graph";
 
 /// The text a search compares with each declared name.
@@ -96,15 +96,15 @@ pub(crate) const IDENTITY_POSITION: &str = "The dense position that identity nam
 pub(crate) const STRUCTURE_SUBJECT: &str = "structure";
 
 /// Whose identity a route's opening endpoint names.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub(crate) const ROUTE_START_SUBJECT: &str = "starting";
 
 /// Whose identity a route's closing endpoint names.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub(crate) const ROUTE_END_SUBJECT: &str = "ending";
 
 /// Whose identity a project handle names.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub(crate) const PROJECT_SUBJECT: &str = "project";
 
 /// The file a point lookup reads.
@@ -120,50 +120,50 @@ pub(crate) const POINT_COLUMN: &str = "The one-based UTF-8 byte offset within th
 pub(crate) const PAGE_CURSOR: &str = "The cursor a previous page returned";
 
 /// The one graph a neighborhood walk may be confined to.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub(crate) const RELATIONS_PROJECT: &str =
     "The one project graph to walk; omitted, every graph the seed appears in";
 
 /// Which way a neighborhood walk follows a selected edge.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub(crate) const RELATION_DIRECTION: &str = "Which way to follow a selected edge";
 
 /// How far a neighborhood walk may reach.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub(crate) const RELATION_DEPTH: &str = "How many selected steps the walk may take";
 
 /// The one graph a route search may be confined to.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub(crate) const PATH_PROJECT: &str =
     "The one project graph to search; omitted, every graph holding both ends";
 
 /// Which derived answer an analysis states.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub(crate) const ANALYSIS_MODE: &str = "Which derived answer to state";
 
 /// The node ceiling an analysis may lower.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub(crate) const ANALYSIS_MAX_NODES: &str = "Lower the host's admitted node ceiling";
 
 /// The selected-edge ceiling an analysis may lower.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub(crate) const ANALYSIS_MAX_SELECTED_EDGES: &str =
     "Lower the host's admitted selected-edge ceiling";
 
 /// The depth ceiling an analysis may lower.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub(crate) const ANALYSIS_MAX_DEPTH: &str = "Lower the host's depth ceiling";
 
 /// The betweenness work bound an analysis may lower.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub(crate) const ANALYSIS_MAX_BETWEENNESS_WORK: &str = "Lower the host's betweenness work bound";
 
 /// Which relations a graph question follows.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub(crate) const EDGE_KINDS: &str = "Relations to follow";
 
 /// Which certainties a graph question admits.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub(crate) const EDGE_CERTAINTIES: &str = "Certainties to admit";
 
 /// What a page size means, and the two numbers a caller needs to state one.
@@ -203,7 +203,7 @@ pub(super) fn choice(description: &str, vocabulary: &[&str]) -> Value {
 ///
 /// Only an edge selection states one, so a build with no graph producer has no
 /// repeated property to describe.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub(super) fn tokens(description: &str, vocabulary: &[&str]) -> Value {
     json!({
         "type": "array",
@@ -285,7 +285,7 @@ pub(super) fn structure_properties() -> [(&'static str, Value); 2] {
 }
 
 /// The two properties every edge selection names.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub(super) fn edge_properties() -> [(&'static str, Value); 2] {
     [
         (

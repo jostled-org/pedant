@@ -221,3 +221,40 @@ pub(crate) fn assert_disabled_grammars_bind_nothing() {
         );
     }
 }
+#[cfg(any(
+    feature = "ts-cpp",
+    feature = "ts-cuda",
+    feature = "ts-hip",
+    feature = "ts-java",
+    feature = "ts-csharp"
+))]
+pub(crate) fn compiled_case(language: SyntaxLanguage) -> SessionCase {
+    let fixture = crate::fixtures::compiled_fixture(language);
+    SessionCase {
+        language,
+        source: fixture.source,
+        code_point_owner: Anchored {
+            kind: SourceUnitKind::Method,
+            name: "run",
+            line: 3,
+            column: 1,
+        },
+        probes: &[
+            Probe {
+                needle: "outside",
+                owner: None,
+            },
+            Probe {
+                needle: "class A",
+                owner: Some(Anchored {
+                    kind: SourceUnitKind::Class,
+                    name: "A",
+                    line: 2,
+                    column: 1,
+                }),
+            },
+        ],
+        broken: "class A { void broken( {",
+        broken_needle: "broken",
+    }
+}

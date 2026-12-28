@@ -300,7 +300,7 @@ impl LimitField {
             |limits| u64::from(limits.go.max_interface_comparisons),
             |limits, value| limits.go.max_interface_comparisons = narrowed(value),
         ),
-        #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+        #[cfg(feature = "_producer")]
         field!(
             "graph_build.max_nodes",
             |limits| u64::from(limits.graph_build.max_nodes()),
@@ -312,7 +312,7 @@ impl LimitField {
                 );
             },
         ),
-        #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+        #[cfg(feature = "_producer")]
         field!(
             "graph_build.max_references",
             |limits| u64::from(limits.graph_build.max_references()),
@@ -324,7 +324,7 @@ impl LimitField {
                 );
             },
         ),
-        #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+        #[cfg(feature = "_producer")]
         field!(
             "graph_build.max_edges",
             |limits| u64::from(limits.graph_build.max_edges()),
@@ -336,7 +336,7 @@ impl LimitField {
                 );
             },
         ),
-        #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+        #[cfg(feature = "_producer")]
         field!(
             "graph_analysis.max_nodes",
             |limits| u64::from(limits.graph_analysis.max_nodes()),
@@ -349,7 +349,7 @@ impl LimitField {
                 );
             },
         ),
-        #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+        #[cfg(feature = "_producer")]
         field!(
             "graph_analysis.max_selected_edges",
             |limits| u64::from(limits.graph_analysis.max_selected_edges()),
@@ -362,7 +362,7 @@ impl LimitField {
                 );
             },
         ),
-        #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+        #[cfg(feature = "_producer")]
         field!(
             "graph_analysis.max_depth",
             |limits| u64::from(limits.graph_analysis.max_depth()),
@@ -375,7 +375,7 @@ impl LimitField {
                 );
             },
         ),
-        #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+        #[cfg(feature = "_producer")]
         field!(
             "graph_analysis.max_betweenness_work",
             |limits| limits.graph_analysis.max_betweenness_work(),

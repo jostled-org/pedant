@@ -81,7 +81,7 @@ const MANIFEST_DEPENDENCIES: &[&str] = &["pedant-core", "pedant-types", "serde",
 
 /// The exact feature table this crate states, and no `default` entry beside
 /// them: a Go graph is opted into, never inherited.
-const MANIFEST_FEATURES: &[&str] = &["go"];
+const MANIFEST_FEATURES: &[&str] = &["go", "local"];
 
 /// The exact dependency edges its harness adds.
 const MANIFEST_DEV_DEPENDENCIES: &[&str] =

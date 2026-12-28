@@ -14,15 +14,15 @@
 //! a command and the tool answering the identical question cannot describe it
 //! two ways.
 
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 mod analyze_graph;
 mod entries;
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 mod find_path;
 mod list_projects;
 mod outline_file;
 mod params;
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 mod query_relations;
 mod read_structure;
 pub(crate) mod schema;

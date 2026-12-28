@@ -76,7 +76,7 @@ pub struct ProjectKey {
 
 impl ProjectKey {
     /// The key naming one graph inside one authority.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     pub(crate) fn new(language: Language, authority: Arc<str>, unit: Arc<str>) -> Self {
         Self {
             language,
@@ -104,17 +104,19 @@ impl ProjectKey {
 /// One resolved project graph and the physical sources it reached.
 #[derive(Debug)]
 pub struct ProjectSlice {
+    #[cfg(feature = "_producer")]
+    pub(crate) evidence: super::evidence::Evidence,
     id: ProjectId,
     key: ProjectKey,
     coverage: StructureCoverage,
     sources: Box<[Arc<str>]>,
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     graph: super::retained::RetainedGraph,
 }
 
 impl ProjectSlice {
     /// Seal one resolved slice into its revision.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     pub(super) fn sealed(
         id: ProjectId,
         key: ProjectKey,
@@ -123,6 +125,7 @@ impl ProjectSlice {
         graph: super::retained::RetainedGraph,
     ) -> Self {
         Self {
+            evidence: super::evidence::Evidence::of(key.language(), graph.graph()),
             id,
             key,
             coverage,
@@ -152,8 +155,8 @@ impl ProjectSlice {
     }
 
     /// The graph this slice resolved.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
-    #[cfg_attr(docsrs, doc(cfg(any(feature = "graph-rust", feature = "graph-go"))))]
+    #[cfg(feature = "_producer")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "_producer")))]
     pub fn graph(&self) -> &pedant_graph::CodeGraph {
         self.graph.graph()
     }
@@ -168,7 +171,7 @@ impl ProjectSlice {
     ///
     /// Every refusal the graph crate's own analysis constructor states, in the
     /// same order.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     pub(crate) fn analyzed(
         &self,
         selection: pedant_graph::GraphEdgeSelection,

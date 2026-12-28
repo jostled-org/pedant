@@ -257,7 +257,8 @@ fn is_rust_definition_kind(kind: SymbolKind) -> bool {
         | SymbolKind::TypeAlias
         | SymbolKind::Constant
         | SymbolKind::Static => true,
-        SymbolKind::Package
+        SymbolKind::Class
+        | SymbolKind::Package
         | SymbolKind::Interface
         | SymbolKind::DefinedType
         | SymbolKind::Variable

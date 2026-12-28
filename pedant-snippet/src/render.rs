@@ -26,7 +26,7 @@ const INDENT: &str = "  ";
 /// What a text row prints where the record states no value.
 ///
 /// Used by graph rows for a missing declaration or an empty incoming gap list.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 const ABSENT: &str = "-";
 
 /// One answer, projected for a reader.
@@ -52,11 +52,11 @@ pub(crate) fn text(answer: &Answered) -> String {
         // The one projection that is not a table: a structure's source is the
         // file's own bytes, so it is printed exactly and alone.
         Answered::Source(response) => rendered.push_str(response.result().text()),
-        #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+        #[cfg(feature = "_producer")]
         Answered::Relations(response) => rows(&mut rendered, response.result(), neighborhood_row),
-        #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+        #[cfg(feature = "_producer")]
         Answered::Path(response) => path(&mut rendered, response.result()),
-        #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+        #[cfg(feature = "_producer")]
         Answered::Analysis(response) => analysis(&mut rendered, response.result()),
     }
     rendered
@@ -151,7 +151,7 @@ fn owner_depths(structures: &[StructureDescriptor]) -> Box<[usize]> {
 }
 
 /// One neighborhood: which graph it was walked in, and what it retained.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 fn neighborhood_row(out: &mut String, held: &pedant_snippet::RelationNeighborhood) {
     write!(
         out,
@@ -164,19 +164,25 @@ fn neighborhood_row(out: &mut String, held: &pedant_snippet::RelationNeighborhoo
         held.edges().len(),
         held.containment().len(),
         held.unresolved().len(),
-        match held
-            .incoming_gaps()
-            .contains(&pedant_types::ResolutionGap::MacroExpansion)
-        {
-            false => ABSENT,
-            true => "macro_expansion",
-        },
+        reasons(held.incoming_gaps()),
     )
     .ok();
+    for call in held.call_gaps() {
+        write!(
+            out,
+            "\tcall[{}]={}",
+            call.reference.index(),
+            reasons(&call.gaps)
+        )
+        .ok();
+    }
+    for (reason, count) in held.unassigned_calls() {
+        write!(out, "\tunassigned[{}]={count}", reasons(&[*reason])).ok();
+    }
 }
 
 /// The selected route's stops, or nothing where no eligible pair is connected.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 fn path(out: &mut String, answer: &pedant_snippet::PathAnswer) {
     let Some(route) = answer.selected() else {
         return;
@@ -198,7 +204,7 @@ fn path(out: &mut String, answer: &pedant_snippet::PathAnswer) {
 /// Five arms, five row shapes, one loop. Each arm states only what its own
 /// record measures; the iteration and the terminator belong to [`rows`], which
 /// is why the arms take a closure rather than restating the walk five times.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 fn analysis(out: &mut String, answer: &pedant_snippet::AnalysisAnswer) {
     use pedant_snippet::AnalysisAnswer;
 
@@ -270,7 +276,7 @@ fn analysis(out: &mut String, answer: &pedant_snippet::AnalysisAnswer) {
 /// count times the component count for a table that states each edge once. A
 /// component no edge leaves states no entry, and the row reads that absence as
 /// the zero it is.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 fn outgoing(
     held: &pedant_snippet::CondensationAnswer,
 ) -> BTreeMap<pedant_snippet::GraphComponentId, usize> {
@@ -283,7 +289,7 @@ fn outgoing(
 }
 
 /// How one graph member is named in a text row.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 fn entity(member: &pedant_snippet::NavigationEntity) -> &str {
     member
         .structure()
@@ -302,4 +308,24 @@ fn entity(member: &pedant_snippet::NavigationEntity) -> &str {
 /// failure twice.
 pub(crate) fn refusal(report: &impl serde::Serialize, refused: &CodeIntelligenceError) -> String {
     serde_json::to_string(report).unwrap_or_else(|_| refused.to_string())
+}
+
+#[cfg(feature = "_producer")]
+fn reasons(gaps: &[pedant_types::ResolutionGap]) -> String {
+    use pedant_types::ResolutionGap as Gap;
+    if gaps.is_empty() {
+        return ABSENT.to_owned();
+    }
+    gaps.iter()
+        .map(|gap| match gap {
+            Gap::DynamicDispatch => "dynamic_dispatch",
+            Gap::MacroExpansion => "macro_expansion",
+            Gap::ConditionalCompilation => "conditional_compilation",
+            Gap::Ambiguous => "ambiguous",
+            Gap::MissingDefinition => "missing_definition",
+            Gap::ExternalDefinition => "external_definition",
+            Gap::UnsupportedSyntax => "unsupported_syntax",
+        })
+        .collect::<Vec<_>>()
+        .join(",")
 }

@@ -245,6 +245,7 @@ fn declared_packages(report: &ResolutionReport) -> Result<Box<[Option<u32>]>, Gr
         match definition.kind() {
             SymbolKind::Package => declare_package(&mut declared, reported, position(index))?,
             SymbolKind::Module
+            | SymbolKind::Class
             | SymbolKind::Function
             | SymbolKind::Method
             | SymbolKind::Struct

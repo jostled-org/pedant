@@ -13,6 +13,8 @@ use crate::profile_gate::complete_profile_modules;
 
 complete_profile_modules!(
     attribute_macros,
+    languages,
+    csharp,
     cache,
     coverage,
     fixture,

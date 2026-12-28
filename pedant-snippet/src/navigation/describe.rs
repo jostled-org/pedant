@@ -108,7 +108,7 @@ impl<'index> Describer<'index> {
 /// call grows one `Vec<ProjectHandle>` per reaching slice and copies it into an
 /// `Arc<[ProjectHandle]>`, and a caller asking only what the evidence is
 /// allocated both to drop both.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub(super) fn file_coverage(index: &CodeIntelligenceIndex, path: &str) -> StructureCoverage {
     strongest(reached(index, path).map(ProjectSlice::coverage))
 }

@@ -68,14 +68,21 @@ require_fixture() {
     fi
 }
 
-# The three project slices a two-authority repository resolves.
+# Cargo targets, the Go module and each directory project.
 projects_result() {
     printf '[{"handle":{"revision":"%s","id":0},"language":"rust",' "${REVISION}"
     printf '"unit":"crate-a::bin::crate-a"},'
     printf '{"handle":{"revision":"%s","id":1},"language":"rust",' "${REVISION}"
     printf '"unit":"crate-a::lib::crate_a"},'
     printf '{"handle":{"revision":"%s","id":2},"language":"go",' "${REVISION}"
-    printf '"unit":"example.com/main"}]'
+    printf '"unit":"example.com/main"}'
+    id=3
+    for language in bash c_sharp cpp java kotlin python type_script; do
+        printf ',{"handle":{"revision":"%s","id":%s},"language":"%s","unit":"directory"}' \
+            "${REVISION}" "${id}" "${language}"
+        id=$((id + 1))
+    done
+    printf ']'
 }
 
 # One named structure, as a search states it.
@@ -136,7 +143,7 @@ case "${1:-}" in
         require_fixture "$@"
         log search
         case "${2:-}" in
-            "") envelope '[{"language":"bash"},{"language":"go"},{"language":"java_script"},{"language":"kotlin"},{"language":"python"},{"language":"rust"},{"language":"type_script"}]' ;;
+            "") envelope '[{"language":"bash"},{"language":"c_sharp"},{"language":"cpp"},{"language":"cuda"},{"language":"go"},{"language":"hip"},{"language":"java"},{"language":"java_script"},{"language":"kotlin"},{"language":"python"},{"language":"rust"},{"language":"type_script"}]' ;;
             make) envelope "$(structure_result 0 'crate-a/src/lib.rs::make')" ;;
             main) envelope "$(structure_result 1 'crate-a/src/main.rs::main')" ;;
             *) refuse "does not implement the search [${2:-}]" ;;

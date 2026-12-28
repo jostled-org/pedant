@@ -158,6 +158,11 @@ fn grammar_enabled(syntax: SyntaxLanguage) -> bool {
         | SyntaxLanguage::Python
         | SyntaxLanguage::Go
         | SyntaxLanguage::Bash
+        | SyntaxLanguage::Cpp
+        | SyntaxLanguage::Cuda
+        | SyntaxLanguage::Hip
+        | SyntaxLanguage::Java
+        | SyntaxLanguage::CSharp
         | SyntaxLanguage::Kotlin => false,
     }
 }

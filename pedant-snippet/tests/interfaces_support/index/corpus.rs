@@ -61,8 +61,12 @@ fn code_intelligence_build_discovers_projects_and_loose_sources_deterministicall
         [
             "Rust|Cargo.toml|crate-a::bin::crate-a",
             "Rust|Cargo.toml|crate-a::lib::crate_a",
+            "Python|<directory:python>|directory",
+            "TypeScript|web/jsconfig.json|project",
+            "TypeScript|web/tsconfig.json|project",
             "Go|go.mod|example.com/main",
             "Go|nested/go.mod|example.com/nested",
+            "Bash|<directory:bash>|directory",
         ],
         "one selected workspace emits its target slices, and an independent nested module is its own"
     );
@@ -280,7 +284,7 @@ fn a_claimed_member_selects_once_whatever_its_place_in_the_list(
 /// The repository is this case's own. The mixed one states six languages, and
 /// every query and journey row is written against exactly those.
 #[test]
-fn a_kotlin_source_is_searched_and_selects_no_project() {
+fn kotlin_sources_are_searched_and_graph_backed() {
     let repository = Repository::of(&[
         ("build.gradle.kts", "plugins { id(\"x\") }\n"),
         (
@@ -294,8 +298,13 @@ fn a_kotlin_source_is_searched_and_selects_no_project() {
         &*paths(&state),
         ["build.gradle.kts", "src/main/kotlin/Store.kt"]
     );
-    assert!(index.projects().is_empty(), "no authority names Kotlin");
-    assert!(!index.graph_coverage().contains(&Language::Kotlin));
+    assert!(
+        index
+            .projects()
+            .iter()
+            .any(|p| p.key().language() == Language::Kotlin)
+    );
+    assert!(index.graph_coverage().contains(&Language::Kotlin));
 
     let query = SymbolQuery {
         text: Box::from(""),

@@ -172,9 +172,10 @@ fn degraded_project() {
         ["script.py", "src/lib.rs"],
         "a failed project leaves every readable file eligible for syntax-only navigation"
     );
-    assert!(
-        state.index().projects().is_empty(),
-        "a failed project states no partial slice"
+    assert_eq!(state.index().projects().len(), 1);
+    assert_eq!(
+        state.index().projects()[0].key().language(),
+        pedant_types::Language::Python
     );
     let rows = issue_rows(&state);
     assert!(

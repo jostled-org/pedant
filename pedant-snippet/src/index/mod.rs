@@ -1,7 +1,7 @@
 //! The repository code-intelligence index: what this crate holds about one
 //! repository, and the identities every answer about it carries.
 
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 mod analysis;
 mod authority;
 #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
@@ -17,25 +17,25 @@ mod error;
 mod file_inventory;
 #[cfg(feature = "graph-go")]
 mod go_slices;
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 mod graph_budget;
 mod health;
 mod hex;
 mod ignore_rules;
 mod indexer;
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 mod instance;
 mod issue;
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 mod join;
 mod joined;
 mod limit_field;
 #[cfg(feature = "test-support")]
 mod limit_inventory;
 mod limits;
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 mod lines;
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 mod membership;
 mod observe;
 mod path;
@@ -45,7 +45,7 @@ mod project;
 mod provider;
 mod read;
 mod report;
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 mod retained;
 mod reuse;
 mod revision;
@@ -53,7 +53,7 @@ mod revision;
 mod rust_slices;
 mod seal;
 mod serialize;
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 mod slice;
 mod source;
 mod state;
@@ -68,7 +68,7 @@ pub use coverage::StructureCoverage;
 pub use error::{CapacityCollection, CapacityOwner, CodeIntelligenceError};
 pub use health::{HealthStatus, IndexHealth};
 pub use indexer::CodeIntelligenceIndexer;
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub use instance::StructureInstance;
 pub use issue::{IndexIssue, IssueCode, IssueScope, IssueStage};
 #[cfg(feature = "test-support")]
@@ -86,7 +86,7 @@ pub use revision::{IndexRevision, StateRevision};
 pub use state::{CodeIntelligenceIndex, CodeIntelligenceState, FileRecord};
 pub use structure::{CodeStructure, StructureHandle, StructureId};
 
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub(crate) use analysis::SliceAnalysis;
 pub(crate) use claim::CursorBinding;
 #[cfg(not(feature = "test-support"))]
@@ -100,3 +100,12 @@ pub(crate) use ignore_rules::{IgnoreRules, RuleSource, rule_source};
 pub(crate) use path::{CanonicalRoot, normalize};
 pub(crate) use profile::resolves;
 pub(crate) use state::stalled;
+
+#[cfg(all(feature = "_local", feature = "_producer"))]
+mod local;
+
+#[cfg(feature = "_producer")]
+mod evidence;
+
+#[cfg(all(feature = "_local", feature = "_producer"))]
+mod config;

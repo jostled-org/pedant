@@ -15,7 +15,7 @@
 mod cursor;
 mod describe;
 mod failure;
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 mod graph;
 mod outline;
 mod page;
@@ -31,12 +31,12 @@ mod search;
 
 pub use cursor::PageCursor;
 pub use failure::QueryFailure;
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub use graph::{
     AnalysisAnswer, AnalysisLimitRequest, AnalysisMode, AnalysisQuery, BetweennessRecord,
-    BoundaryRecord, CohesionRecord, ComponentRecord, CondensationAnswer, CondensationEdgeRecord,
-    DegreeRecord, DivergenceAnswer, EdgeCertainty, EdgeKind, EdgeSelection, GraphEntity,
-    MisplacementRecord, NavigationEntity, PathAnswer, PathQuery, RelationDirection,
+    BoundaryRecord, CallGap, CohesionRecord, ComponentRecord, CondensationAnswer,
+    CondensationEdgeRecord, DegreeRecord, DivergenceAnswer, EdgeCertainty, EdgeKind, EdgeSelection,
+    GraphEntity, MisplacementRecord, NavigationEntity, PathAnswer, PathQuery, RelationDirection,
     RelationNeighbor, RelationNeighborhood, RelationQuery, RoutedPath, StructureEntity,
 };
 pub use page::DEFAULT_PAGE_SIZE;
@@ -46,7 +46,7 @@ pub use record::{FileOutline, StructureDescriptor, StructureSource};
 pub use request::{MatchMode, SymbolQuery};
 pub use response::NavigationResponse;
 
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub(crate) use graph::{graph_analyzed, path_selected, relations_selected};
 pub(crate) use outline::outlined;
 pub(crate) use point::{structure_at_point, structure_by_handle};

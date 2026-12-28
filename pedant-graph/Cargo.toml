@@ -15,6 +15,7 @@ keywords = ["graph", "static-analysis", "code-structure", "rust", "topology"]
 # surface, no semantic tier, and no rust-analyzer package, and it adds nothing
 # to the Rust-only graph cache.
 go = ["pedant-core/go-resolution"]
+local = ["pedant-core/local-resolution"]
 
 [dependencies]
 # The graph consumes already validated resolution facts. `default-features =

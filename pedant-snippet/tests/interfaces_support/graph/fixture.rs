@@ -208,17 +208,17 @@ pub fn stranded() -> u32 {
 
 /// Every source this repository states that no project slice reaches, and the
 /// declaration each one is refused through.
-pub const SYNTAX_ONLY_SOURCES: &[(&str, &str)] = &[
+pub const LOCAL_SOURCES: &[(&str, &str)] = &[
     ("tool.py", "build"),
     ("web/bundle.js", "bundle"),
     ("web/compile.ts", "compile"),
     ("scripts/publish.sh", "publish"),
     ("android/Assemble.kt", "assemble"),
-    ("broken/src/lib.rs", "stranded"),
 ];
+pub const SYNTAX_ONLY_SOURCES: &[(&str, &str)] = &[("broken/src/lib.rs", "stranded")];
 
-/// The two configuration files that name no project this build can resolve.
-pub const INERT_CONFIGURATIONS: &[&str] = &["web/jsconfig.json", "web/tsconfig.json"];
+/// The two configuration files that select separate script projects.
+pub const SCRIPT_CONFIGURATIONS: &[&str] = &["web/jsconfig.json", "web/tsconfig.json"];
 
 /// The repository every graph case is indexed over.
 pub fn repository() -> Repository {

@@ -29,6 +29,16 @@ pub(crate) const ENABLED_LANGUAGES: &[Language] = &[
     Language::Bash,
     #[cfg(feature = "lang-kotlin")]
     Language::Kotlin,
+    #[cfg(feature = "lang-cpp")]
+    Language::Cpp,
+    #[cfg(feature = "lang-cuda")]
+    Language::Cuda,
+    #[cfg(feature = "lang-hip")]
+    Language::Hip,
+    #[cfg(feature = "lang-java")]
+    Language::Java,
+    #[cfg(feature = "lang-csharp")]
+    Language::CSharp,
 ];
 
 /// Every language this build links a project resolver and graph producer for.
@@ -39,8 +49,28 @@ pub(crate) const ENABLED_LANGUAGES: &[Language] = &[
 pub(crate) const GRAPH_COVERAGE: &[Language] = &[
     #[cfg(feature = "graph-rust")]
     Language::Rust,
+    #[cfg(feature = "graph-python")]
+    Language::Python,
+    #[cfg(feature = "graph-ecmascript")]
+    Language::JavaScript,
+    #[cfg(feature = "graph-ecmascript")]
+    Language::TypeScript,
     #[cfg(feature = "graph-go")]
     Language::Go,
+    #[cfg(feature = "graph-bash")]
+    Language::Bash,
+    #[cfg(feature = "graph-kotlin")]
+    Language::Kotlin,
+    #[cfg(feature = "graph-cpp")]
+    Language::Cpp,
+    #[cfg(feature = "graph-cuda")]
+    Language::Cuda,
+    #[cfg(feature = "graph-hip")]
+    Language::Hip,
+    #[cfg(feature = "graph-java")]
+    Language::Java,
+    #[cfg(feature = "graph-csharp")]
+    Language::CSharp,
 ];
 
 /// Whether this build links a structure inventory for `language`.

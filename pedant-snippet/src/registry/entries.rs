@@ -86,21 +86,21 @@ static ENTRIES: &[ToolEntry] = &[
         schema: SchemaBuilder::Fixed(structure_at::definition),
         requested: structure_at::requested,
     },
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     ToolEntry {
         name: "query_relations",
         description: super::schema::QUERY_RELATIONS,
         schema: SchemaBuilder::Paged(super::query_relations::definition),
         requested: super::query_relations::requested,
     },
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     ToolEntry {
         name: "find_path",
         description: super::schema::FIND_PATH,
         schema: SchemaBuilder::Fixed(super::find_path::definition),
         requested: super::find_path::requested,
     },
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     ToolEntry {
         name: "analyze_graph",
         description: super::schema::ANALYZE_GRAPH,

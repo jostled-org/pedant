@@ -125,6 +125,11 @@ impl<'tree> Recognizer<'tree> {
             // Rust has no grammar here; its structures come from
             // `structure::rust`.
             SyntaxLanguage::Rust => None,
+            SyntaxLanguage::Cpp
+            | SyntaxLanguage::Cuda
+            | SyntaxLanguage::Hip
+            | SyntaxLanguage::Java
+            | SyntaxLanguage::CSharp => super::compiled::declaration(node, self.language),
             // Go declarations belong to `GoFileFacts`, which `structure::go`
             // projects, so no Go node is recognized here in any configuration.
             SyntaxLanguage::Go => None,
@@ -232,6 +237,11 @@ pub(super) fn source_is_a_module(language: SyntaxLanguage) -> bool {
         SyntaxLanguage::Rust
         | SyntaxLanguage::Go
         | SyntaxLanguage::Bash
+        | SyntaxLanguage::Cpp
+        | SyntaxLanguage::Cuda
+        | SyntaxLanguage::Hip
+        | SyntaxLanguage::Java
+        | SyntaxLanguage::CSharp
         | SyntaxLanguage::Kotlin => false,
     }
 }
@@ -286,7 +296,7 @@ fn python_kind(inner: &str, owned_by_class: bool) -> Option<StructureKind> {
 #[cfg(feature = "ts-javascript")]
 fn javascript<'tree>(node: Node<'tree>, openings: &Openings<'tree>) -> Option<Recognized<'tree>> {
     // Every declaration the base grammar states here writes its body.
-    js_structure(node, javascript_kind(node.kind())?, true, openings)
+    js_structure(node, script_kind(node)?, true, openings)
 }
 
 /// One ECMAScript-family structure: the widened range, the kind its grammar
@@ -302,6 +312,17 @@ fn js_structure<'tree>(
     openings: &Openings<'tree>,
 ) -> Option<Recognized<'tree>> {
     let (from, to) = openings.declared_bounds()?;
+    let (from, to) = match node.kind() {
+        "variable_declarator" if node.parent()?.named_child_count() == 1 => {
+            let declaration = node.parent()?;
+            let outer = declaration
+                .parent()
+                .filter(|n| n.kind() == "export_statement")
+                .unwrap_or(declaration);
+            (outer, outer)
+        }
+        _ => (from, to),
+    };
     let (bytes, lines) = extent(from, to);
     // A class field is named by its `property`; every other form by its `name`.
     // One lookup with a fallback rather than a second kind table, because the
@@ -334,7 +355,8 @@ fn javascript_kind(kind: &str) -> Option<StructureKind> {
 /// classes, declared fields, and members declared without bodies.
 #[cfg(feature = "ts-typescript")]
 fn typescript<'tree>(node: Node<'tree>, openings: &Openings<'tree>) -> Option<Recognized<'tree>> {
-    let (kind, body) = typescript_kind(node.kind())?;
+    let (kind, body) =
+        typescript_kind(node.kind()).or_else(|| script_kind(node).map(|kind| (kind, true)))?;
     js_structure(node, kind, body, openings)
 }
 
@@ -369,5 +391,21 @@ fn bash(node: Node<'_>) -> Option<Recognized<'_>> {
     match node.kind() {
         "function_definition" => Some(named(node, StructureKind::Function, node)),
         _ => None,
+    }
+}
+
+#[cfg(any(feature = "ts-javascript", feature = "ts-typescript"))]
+fn script_kind(node: Node<'_>) -> Option<StructureKind> {
+    match node.kind() {
+        "variable_declarator"
+            if matches!(
+                node.child_by_field_name("value")?.kind(),
+                "arrow_function" | "function_expression" | "generator_function"
+            ) =>
+        {
+            Some(StructureKind::Function)
+        }
+        "function_signature" => Some(StructureKind::Function),
+        other => javascript_kind(other),
     }
 }

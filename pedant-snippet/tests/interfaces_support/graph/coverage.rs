@@ -24,7 +24,7 @@ use pedant_snippet::{
 };
 
 use super::fixture::{
-    GO_UNIT, INERT_CONFIGURATIONS, LIBRARY_SOURCE, SYNTAX_ONLY_SOURCES, declaration, handle,
+    GO_UNIT, LIBRARY_SOURCE, SCRIPT_CONFIGURATIONS, SYNTAX_ONLY_SOURCES, declaration, handle,
     indexed_graph, other_revision, project, whole_page,
 };
 use super::selection::everything;
@@ -37,7 +37,7 @@ fn syntax_only_coverage_refuses_graph_queries_honestly() {
     the_table_names_every_language_without_a_graph_producer(&state);
     every_unresolved_language_states_syntax_only(&state);
     a_failed_project_slice_strands_its_source_without_fabricating_one(&state);
-    the_javascript_configurations_state_no_project_and_no_coverage(&state);
+    script_configs_select_graphs(&state);
     a_path_from_a_syntax_only_declaration_refuses(&state);
     an_unrepresented_rust_declaration_states_unavailable(&state);
     a_project_that_states_no_node_for_the_seed_refuses(&state);
@@ -95,8 +95,8 @@ fn the_table_names_every_language_without_a_graph_producer(state: &CodeIntellige
         .filter(|language| !index.graph_coverage().contains(language))
         .collect();
     assert!(
-        uncovered.len() > 1,
-        "the fixture admits sources in several languages no graph producer covers: {uncovered:?}"
+        uncovered.is_empty(),
+        "the full profile covers every language: {uncovered:?}"
     );
     let named: BTreeSet<pedant_types::Language> = SYNTAX_ONLY_SOURCES
         .iter()
@@ -213,61 +213,31 @@ fn a_failed_project_slice_strands_its_source_without_fabricating_one(
     );
 }
 
-/// The two configuration files are present, admitted as nothing, and select no
-/// project — so no graph coverage is claimed for the sources beside them.
-///
-/// The languages this build does cover are named first. "No TypeScript
-/// extractor has landed" is a claim about a coverage list, and an empty list
-/// states it as readily as the real one — which is the same absence a build
-/// that produced no graph at all would report.
-fn the_javascript_configurations_state_no_project_and_no_coverage(state: &CodeIntelligenceState) {
-    let index = state.index();
-    assert!(
-        index
-            .graph_coverage()
-            .contains(&pedant_types::Language::Rust)
-            && index.graph_coverage().contains(&pedant_types::Language::Go),
-        "this build covers the two languages it has extractors for: {:?}",
-        index.graph_coverage()
-    );
-    assert!(
-        !index.projects().is_empty() && !index.files().is_empty(),
-        "and it resolved the projects and admitted the sources these rows are about"
-    );
-    for path in INERT_CONFIGURATIONS {
+fn script_configs_select_graphs(state: &CodeIntelligenceState) {
+    for path in SCRIPT_CONFIGURATIONS {
         assert!(
-            index
+            state
+                .index()
                 .projects()
                 .iter()
-                .all(|slice| slice.key().authority() != *path),
-            "{path} is not a project authority this build recognizes"
+                .any(|p| p.key().authority() == *path)
         );
-        assert!(
-            index.files().iter().all(|file| file.path() != *path),
-            "{path} is not a source this build admits either"
-        );
+        assert!(state.index().files().iter().all(|f| f.path() != *path));
     }
-    assert!(
-        !index
-            .graph_coverage()
-            .contains(&pedant_types::Language::TypeScript),
-        "and no TypeScript extractor has landed for either of them to select: {:?}",
-        index.graph_coverage()
-    );
-    assert!(
-        !index
-            .graph_coverage()
-            .contains(&pedant_types::Language::JavaScript),
-        "nor a JavaScript one: {:?}",
-        index.graph_coverage()
-    );
+    for (path, name) in super::fixture::LOCAL_SOURCES {
+        assert_eq!(
+            declaration(state, path, name).coverage(),
+            StructureCoverage::Resolved
+        );
+        relations_for(state, handle(state, path, name)).unwrap();
+    }
 }
 
 /// The same absence stops a path query, at the same classification.
 fn a_path_from_a_syntax_only_declaration_refuses(state: &CodeIntelligenceState) {
     let outcome = state
         .find_path(&PathQuery {
-            from: handle(state, "tool.py", "build"),
+            from: handle(state, "broken/src/lib.rs", "stranded"),
             to: handle(state, LIBRARY_SOURCE, "make"),
             project: None,
             edges: everything(),
@@ -348,7 +318,7 @@ fn a_stale_handle_refuses_before_any_graph_is_read(state: &CodeIntelligenceState
 fn an_empty_edge_selection_refuses_before_any_lookup(state: &CodeIntelligenceState) {
     let outcome = state.query_relations(
         &RelationQuery {
-            structure: handle(state, "tool.py", "build"),
+            structure: handle(state, "broken/src/lib.rs", "stranded"),
             project: None,
             direction: RelationDirection::Outgoing,
             edges: pedant_snippet::EdgeSelection {

@@ -35,3 +35,7 @@ pub use provider::SourceProviderOf;
 /// Proof-only observation of the production loaders, shared by every language.
 #[cfg(feature = "resolution-test-support")]
 pub use crate::observe::ResolutionProbe;
+
+/// Syntactic lookup within a closed set of admitted sources.
+#[cfg(feature = "local-resolution")]
+pub mod local;

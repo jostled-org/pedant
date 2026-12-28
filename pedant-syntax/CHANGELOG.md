@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- [**breaking**] Add C++, CUDA, HIP, Java and C# syntax languages. Retain local declaration, import and invocation facts in the same parse as the outline.
+
 ## [0.11.0](https://github.com/jostled-org/pedant/compare/pedant-syntax-v0.10.0...pedant-syntax-v0.11.0) - 2026-12-20
 
 ### Added

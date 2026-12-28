@@ -84,7 +84,7 @@ impl StructureHandle {
 /// a complete outline and no graph behind it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CodeStructure {
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     pub(crate) incoming_gap: Option<pedant_types::ResolutionGap>,
     id: StructureId,
     language: Language,
@@ -93,7 +93,7 @@ pub struct CodeStructure {
     owner: Option<StructureId>,
     path: Arc<str>,
     span: StructureSpan,
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     instances: Box<[super::instance::StructureInstance]>,
 }
 
@@ -110,7 +110,7 @@ impl CodeStructure {
     ) -> Self {
         Self {
             id,
-            #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+            #[cfg(feature = "_producer")]
             incoming_gap: None,
             language,
             kind,
@@ -118,12 +118,12 @@ impl CodeStructure {
             owner,
             path,
             span,
-            #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+            #[cfg(feature = "_producer")]
             instances: Box::new([]),
         }
     }
 
-    #[cfg(feature = "graph-rust")]
+    #[cfg(any(feature = "graph-rust", all(feature = "_local", feature = "_producer")))]
     pub(super) fn with_incoming_gap(mut self, gap: Option<pedant_types::ResolutionGap>) -> Self {
         self.incoming_gap = gap;
         self
@@ -134,7 +134,7 @@ impl CodeStructure {
     /// Taken by value rather than written into a published record: the join
     /// runs after every slice has resolved, because a membership is a position
     /// in a graph that was still being built while the sources were read.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     pub(crate) fn instanced(self, instances: Box<[super::instance::StructureInstance]>) -> Self {
         Self { instances, ..self }
     }
@@ -176,8 +176,8 @@ impl CodeStructure {
 
     /// Every project graph this declaration appears as a node of, in project
     /// then node order.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
-    #[cfg_attr(docsrs, doc(cfg(any(feature = "graph-rust", feature = "graph-go"))))]
+    #[cfg(feature = "_producer")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "_producer")))]
     pub fn instances(&self) -> &[super::instance::StructureInstance] {
         &self.instances
     }

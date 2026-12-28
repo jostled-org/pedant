@@ -35,12 +35,12 @@ const ANONYMOUS: [(SyntaxLanguage, &str, usize); 6] = [
     (
         SyntaxLanguage::JavaScript,
         "const run = (value) => value + 1;\nconst Job = class {};\nconst total = run(1);\n",
-        1,
+        2,
     ),
     (
         SyntaxLanguage::TypeScript,
         "const run = (value: number): number => value + 1;\nconst total = run(1);\n",
-        1,
+        2,
     ),
     (SyntaxLanguage::Bash, "value=1\necho \"${value}\"\n", 0),
 ];

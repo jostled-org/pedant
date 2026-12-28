@@ -236,12 +236,11 @@ fn a_typescript_and_javascript_source_are_indexed_and_own_no_project() {
         ["narrow"],
         "as does the JavaScript one beside it"
     );
-    assert_eq!(
-        project_keys(&after),
-        projects,
-        "while the config files beside them select no project: neither language has an \
-         authority in this design, so both sources are loose"
-    );
+    let updated = project_keys(&after);
+    assert_eq!(updated.len(), projects.len() + 2);
+    for (path, _) in WEB_CONFIGS {
+        assert!(updated.contains(&format!("TypeScript|{path}|project")));
+    }
 }
 
 /// Only the three roles reach a batch, and everything else is discarded.
@@ -249,6 +248,8 @@ fn only_authorities_ignore_files_and_sources_reach_a_batch() {
     let live = Live::opened();
 
     let admitted = live.batch(&[
+        ("web/tsconfig.json", ChangeKind::Created),
+        ("web/jsconfig.json", ChangeKind::Modified),
         ("crate-a/Cargo.toml", ChangeKind::Modified),
         (".gitignore", ChangeKind::Created),
         ("web/app.ts", ChangeKind::Created),
@@ -260,6 +261,8 @@ fn only_authorities_ignore_files_and_sources_reach_a_batch() {
         [
             "authority|crate-a/Cargo.toml|modified",
             "authority|go.mod|modified",
+            "authority|web/jsconfig.json|modified",
+            "authority|web/tsconfig.json|created",
             "ignore|.gitignore|created",
             "source|web/app.js|created",
             "source|web/app.ts|created",
@@ -268,8 +271,6 @@ fn only_authorities_ignore_files_and_sources_reach_a_batch() {
     );
 
     let discarded = live.batch(&[
-        ("web/tsconfig.json", ChangeKind::Created),
-        ("web/jsconfig.json", ChangeKind::Modified),
         ("README.md", ChangeKind::Created),
         ("target/debug/generated.rs", ChangeKind::Created),
         ("node_modules/pkg/index.js", ChangeKind::Created),
@@ -277,7 +278,7 @@ fn only_authorities_ignore_files_and_sources_reach_a_batch() {
     ]);
     assert!(
         discarded.is_empty(),
-        "a TypeScript or JavaScript config is not an authority in this design, an unrecognized \
+        "an unrecognized \
          file is not a source, and an excluded directory is entered by nothing: {:?}",
         batch_rows(&discarded)
     );

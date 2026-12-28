@@ -21,6 +21,7 @@ checks = ["dep:serde"]
 # `pedant-syntax` — never `checks`, `semantic`, or rust-analyzer — so a build
 # without it links no Go grammar through this crate.
 go-resolution = ["dep:pedant-syntax", "pedant-syntax/ts-go"]
+local-resolution = ["dep:pedant-syntax", "pedant-syntax/local-facts"]
 # JavaScript, TypeScript, and Svelte facts: `ir::script`, one walk over a
 # tree-sitter tree, and a Svelte component's regions read the same way.
 # Default-off, and it selects only the JavaScript, TypeScript, and Svelte

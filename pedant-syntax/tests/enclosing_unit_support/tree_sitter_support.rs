@@ -60,7 +60,28 @@ struct LanguageCases {
     unsupported: UnsupportedCase,
 }
 
-const CASES: [LanguageCases; 7] = [
+const CASES: [LanguageCases; 12] = [
+    compiled(
+        SyntaxLanguage::CSharp,
+        "compilation_unit",
+        "method_declaration",
+    ),
+    compiled(SyntaxLanguage::Java, "program", "method_declaration"),
+    compiled(
+        SyntaxLanguage::Hip,
+        "translation_unit",
+        "function_definition",
+    ),
+    compiled(
+        SyntaxLanguage::Cuda,
+        "translation_unit",
+        "function_definition",
+    ),
+    compiled(
+        SyntaxLanguage::Cpp,
+        "translation_unit",
+        "function_definition",
+    ),
     LanguageCases {
         language: SyntaxLanguage::Python,
         grammar: GrammarCase {
@@ -95,7 +116,7 @@ const CASES: [LanguageCases; 7] = [
             probe: "return value;",
         },
         unsupported: UnsupportedCase {
-            source: "const build = function (count) {\n  return count + 1;\n};\n",
+            source: "consume(function (count) {\n  return count + 1;\n});\n",
             probe: "return count + 1;",
         },
     },
@@ -133,7 +154,7 @@ const CASES: [LanguageCases; 7] = [
             probe: "return <b>",
         },
         unsupported: UnsupportedCase {
-            source: "const view = (label: string) => <b>{label}</b>;\n",
+            source: "consume((label: string) => <b>{label}</b>);\n",
             probe: "<b>",
         },
     },
@@ -441,4 +462,30 @@ fn unsupported_nodes_return_none() {
         proved += 1;
     }
     assert_covered(proved, tree_sitter_languages(), SUBJECT);
+}
+
+const fn compiled(
+    language: SyntaxLanguage,
+    root_kind: &'static str,
+    marker_kind: &'static str,
+) -> LanguageCases {
+    LanguageCases {
+        language,
+        grammar: GrammarCase {
+            source: "class A { int run(){return 1;} };",
+            root_kind,
+            marker_kind,
+            marker_text: "int run(){return 1;}",
+        },
+        malformed: MalformedCase {
+            source: "class A { int run(){return 1;} }; class Broken {",
+            declaration_kind: marker_kind,
+            declaration_text: "int run(){return 1;}",
+            probe: "return 1;",
+        },
+        unsupported: UnsupportedCase {
+            source: "// standalone comment\n",
+            probe: "standalone",
+        },
+    }
 }

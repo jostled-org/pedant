@@ -153,6 +153,8 @@ pub fn relations() -> Value {
         "seed": "number",
         "coverage": "string",
         "incoming_gaps?": "array",
+        "call_gaps?": "array",
+        "unassigned_calls?": "object",
         "neighbors": "array",
         "nodes": "array",
         "edges": "array",

@@ -41,7 +41,7 @@ pub use direction::RelationDirection;
 pub use divergence::{BoundaryRecord, CohesionRecord, DivergenceAnswer, MisplacementRecord};
 pub use edge_kind::EdgeKind;
 pub use entity::{GraphEntity, NavigationEntity, StructureEntity};
-pub use neighborhood::{RelationNeighbor, RelationNeighborhood};
+pub use neighborhood::{CallGap, RelationNeighbor, RelationNeighborhood};
 pub use path_record::{PathAnswer, RoutedPath};
 pub use relation_request::RelationQuery;
 pub use route::PathQuery;

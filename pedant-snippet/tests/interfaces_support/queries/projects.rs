@@ -9,7 +9,7 @@ use super::support::{
 };
 use crate::index::fixture::Repository;
 use crate::index::harness::indexed;
-use crate::index::sources::{GO_MAIN_MODULE, GO_MODULES, KEPT, RUST_PACKAGE};
+use crate::index::sources::{GO_MAIN_MODULE, GO_MODULES, RUST_PACKAGE};
 use pedant_snippet::{
     CodeIntelligenceState, HealthStatus, MatchMode, NavigationResponse, PageRequest, ProjectRecord,
     StructureCoverage,
@@ -61,7 +61,7 @@ const MODULES_PAST_A_DEFAULT_PAGE: u32 = 51;
 ///
 /// Go modules, because a Go authority is a file this fixture writes rather than
 /// a package a resolver has to build. Every row of the shared contract above is
-/// taken over the mixed repository, which resolves four projects — so that
+/// taken over the mixed repository, which resolves eight projects — so that
 /// fixture can never leave the listing a continuation, and the one row about
 /// continuing under the default size is owed here or nowhere.
 fn crowded() -> Repository {
@@ -110,7 +110,7 @@ fn every_resolved_project_states_its_own_record(state: &CodeIntelligenceState) {
     assert_eq!(response.health(), state.health());
     assert!(
         response.next_page().is_none(),
-        "four projects fit in one default page"
+        "eight projects fit in one default page"
     );
 
     let stated: Box<[StatedProject<'_>]> = response
@@ -126,8 +126,14 @@ fn every_resolved_project_states_its_own_record(state: &CodeIntelligenceState) {
             )
         })
         .collect();
+    assert_project_keys(&stated);
+    every_record_selects_the_slice_it_describes(state, &response);
+    the_envelope_round_trips(&response);
+}
+
+fn assert_project_keys(stated: &[StatedProject<'_>]) {
     assert_eq!(
-        &*stated,
+        stated,
         [
             (
                 "Rust".to_owned(),
@@ -140,6 +146,27 @@ fn every_resolved_project_states_its_own_record(state: &CodeIntelligenceState) {
                 "Rust".to_owned(),
                 "Cargo.toml",
                 "crate-a::lib::crate_a",
+                "Resolved".to_owned(),
+                HealthStatus::Complete
+            ),
+            (
+                "Python".to_owned(),
+                "<directory:python>",
+                "directory",
+                "Resolved".to_owned(),
+                HealthStatus::Complete
+            ),
+            (
+                "TypeScript".to_owned(),
+                "web/jsconfig.json",
+                "project",
+                "Resolved".to_owned(),
+                HealthStatus::Complete
+            ),
+            (
+                "TypeScript".to_owned(),
+                "web/tsconfig.json",
+                "project",
                 "Resolved".to_owned(),
                 HealthStatus::Complete
             ),
@@ -157,12 +184,16 @@ fn every_resolved_project_states_its_own_record(state: &CodeIntelligenceState) {
                 "Resolved".to_owned(),
                 HealthStatus::Complete
             ),
+            (
+                "Bash".to_owned(),
+                "<directory:bash>",
+                "directory",
+                "Resolved".to_owned(),
+                HealthStatus::Complete
+            ),
         ],
         "each project states its language, authority, unit, graph tier, and health, in key order"
     );
-
-    every_record_selects_the_slice_it_describes(state, &response);
-    the_envelope_round_trips(&response);
 }
 
 /// The handle each record carries selects the slice that record describes.
@@ -199,7 +230,7 @@ fn every_record_selects_the_slice_it_describes(
 
 /// A repository with no project authority states no project and succeeds.
 fn an_index_with_no_project_states_an_empty_success() {
-    let loose = indexed(&Repository::of(&[KEPT]));
+    let loose = indexed(&Repository::of(&[("loose.rs", "fn kept() {}")]));
     let response = loose
         .list_projects(&first_page())
         .expect("a repository with no project still answers");

@@ -161,25 +161,25 @@ pub const OUTLINES: &[FileRows] = &[
     FileRows {
         path: "scripts/tool.py",
         rows: PYTHON_ROWS,
-        projects: &[],
-        coverage: StructureCoverage::SyntaxOnly,
+        projects: &["directory"],
+        coverage: StructureCoverage::Resolved,
     },
     FileRows {
         path: "scripts/tool.sh",
         rows: BASH_ROWS,
-        projects: &[],
-        coverage: StructureCoverage::SyntaxOnly,
+        projects: &["directory"],
+        coverage: StructureCoverage::Resolved,
     },
     FileRows {
         path: "web/app.js",
         rows: JAVASCRIPT_ROWS,
-        projects: &[],
-        coverage: StructureCoverage::SyntaxOnly,
+        projects: &["project"],
+        coverage: StructureCoverage::Resolved,
     },
     FileRows {
         path: "web/app.ts",
         rows: TYPESCRIPT_ROWS,
-        projects: &[],
-        coverage: StructureCoverage::SyntaxOnly,
+        projects: &["project", "project"],
+        coverage: StructureCoverage::Resolved,
     },
 ];

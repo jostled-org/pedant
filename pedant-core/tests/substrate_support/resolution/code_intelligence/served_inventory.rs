@@ -49,7 +49,7 @@ const FLATTENED_VARIANT: &str = "#[command(flatten)]";
 ///
 /// Written as the source writes it and compared with the spaces removed, so the
 /// renderer's line breaks decide nothing.
-const GRAPH_GATE: &str = "#[cfg(any(feature = \"graph-rust\", feature = \"graph-go\"))]";
+const GRAPH_GATE: &str = "#[cfg(feature = \"_producer\")]";
 
 /// The commands a build without a graph feature does not serve.
 const GATED_COMMANDS: [&str; 3] = ["relations", "path", "graph"];

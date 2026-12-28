@@ -82,7 +82,7 @@ fn physical(store: &RepositorySourceStore) -> (Box<[FileRecord]>, StatedStructur
     let retained = store.structure_count();
     let mut files = Vec::with_capacity(store.file_count());
     let mut structures: Vec<CodeStructure> = Vec::with_capacity(retained);
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     let mut definitions: Vec<Option<pedant_types::StructureSpan>> = Vec::with_capacity(retained);
     for (path, source) in store.records() {
         let first = narrowed(structures.len());
@@ -104,9 +104,11 @@ fn physical(store: &RepositorySourceStore) -> (Box<[FileRecord]>, StatedStructur
                 structure.with_incoming_gap(source.rust_inventory().and_then(|inventory| {
                     inventory.incoming_gap(structures.len() - first as usize)
                 }));
+            #[cfg(all(feature = "_local", feature = "_producer"))]
+            let structure = local_warning(structure, source, narrowed(structures.len()) - first);
             structures.push(structure);
         }
-        #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+        #[cfg(feature = "_producer")]
         definitions.extend((0..source.structures().len()).map(|at| source.definition_span(at)));
         files.push(FileRecord::sealed(
             Arc::clone(path),
@@ -119,7 +121,7 @@ fn physical(store: &RepositorySourceStore) -> (Box<[FileRecord]>, StatedStructur
     }
     let stated = StatedStructures {
         structures: structures.into_boxed_slice(),
-        #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+        #[cfg(feature = "_producer")]
         definitions: definitions.into_boxed_slice(),
     };
     (files.into_boxed_slice(), stated)
@@ -191,4 +193,23 @@ pub(super) fn state_claim(
         claim.write(RevisionClaimInput::IssueStale(issue.stale()));
     }
     claim.seal_state()
+}
+
+#[cfg(all(feature = "_local", feature = "_producer"))]
+fn local_warning(
+    structure: CodeStructure,
+    source: &super::source::StoredSource,
+    ordinal: u32,
+) -> CodeStructure {
+    match source.local.as_deref() {
+        Some(facts) => {
+            let gap = facts
+                .declarations
+                .binary_search_by_key(&ordinal, |d| d.ordinal)
+                .ok()
+                .and_then(|n| facts.declarations[n].uncertainty);
+            structure.with_incoming_gap(gap)
+        }
+        None => structure,
+    }
 }

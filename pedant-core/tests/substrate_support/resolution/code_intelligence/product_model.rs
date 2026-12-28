@@ -40,11 +40,13 @@ const INDEX_MODULES: &[&str] = &[
     "authority_record.rs",
     "build.rs",
     "claim.rs",
+    "config.rs",
     "count.rs",
     "coverage.rs",
     "digits.rs",
     "discovery.rs",
     "error.rs",
+    "evidence.rs",
     "file_inventory.rs",
     "go_slices.rs",
     "graph_budget.rs",
@@ -62,6 +64,7 @@ const INDEX_MODULES: &[&str] = &[
     "limit_inventory.rs",
     "limits.rs",
     "lines.rs",
+    "local.rs",
     "membership.rs",
     "mod.rs",
     "observe.rs",
@@ -228,4 +231,4 @@ pub(crate) const MODULE_ROOTS: &[&str] = &[
 /// moved both sides by one and the count stayed green over a smaller product.
 /// Written down, a tree that lost a family — and with it every claim over that
 /// family — fails here.
-pub(crate) const PRODUCT_MODULE_COUNT: usize = 117;
+pub(crate) const PRODUCT_MODULE_COUNT: usize = 120;

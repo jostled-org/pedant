@@ -38,7 +38,12 @@ pub fn analyze_file(path: &Path, source: &str, language: Language) -> Capability
         // scanner would report findings from the wrong grammar, so the honest
         // answer at this boundary is an empty profile — and no callable claim,
         // because the callables are `pedant-core`'s to state.
-        Language::Rust => attribution::envelope::not_applicable(Box::new([])),
+        Language::Cpp
+        | Language::Cuda
+        | Language::Hip
+        | Language::Java
+        | Language::CSharp
+        | Language::Rust => attribution::envelope::not_applicable(Box::new([])),
         Language::Python => python::analyze(&file, source),
         Language::JavaScript | Language::TypeScript => {
             // A path `syntax_language` does not recognize keeps the plain

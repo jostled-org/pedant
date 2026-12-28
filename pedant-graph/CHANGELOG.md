@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Project validated local reports with the optional `local` adapter.
+
 ## [0.9.0](https://github.com/jostled-org/pedant/compare/pedant-graph-v0.8.0...pedant-graph-v0.9.0) - 2026-12-20
 
 ### Added

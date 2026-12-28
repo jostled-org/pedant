@@ -21,7 +21,7 @@ pub(super) enum RetainedGraph {
     #[cfg(feature = "graph-rust")]
     Reused(pedant_graph::CachedCodeGraph),
     /// A Go graph the direct builder produced.
-    #[cfg(feature = "graph-go")]
+    #[cfg(feature = "_direct")]
     Direct(std::sync::Arc<CodeGraph>),
 }
 
@@ -31,7 +31,7 @@ impl RetainedGraph {
         match self {
             #[cfg(feature = "graph-rust")]
             Self::Reused(held) => held.graph(),
-            #[cfg(feature = "graph-go")]
+            #[cfg(feature = "_direct")]
             Self::Direct(held) => held,
         }
     }

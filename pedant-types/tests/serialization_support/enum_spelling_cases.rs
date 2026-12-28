@@ -68,6 +68,11 @@ stated_vocabulary!(
     Go => "go",
     Bash => "bash",
     Kotlin => "kotlin",
+    Cpp => "cpp",
+    Cuda => "cuda",
+    Hip => "hip",
+    Java => "java",
+    CSharp => "c_sharp",
 );
 
 /// The published structure vocabulary is the whole model, in order, and every

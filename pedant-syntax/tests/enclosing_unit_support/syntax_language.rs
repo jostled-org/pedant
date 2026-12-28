@@ -74,7 +74,12 @@ fn tsx_precedes_typescript_classification() {
 /// existed too. `.jsx` names the plain JavaScript grammar rather than a JSX
 /// dialect of its own, which the JavaScript backend's own case extracts
 /// through.
-const DETECTION_CASES: [(&str, &str, Option<SyntaxLanguage>); 18] = [
+const DETECTION_CASES: [(&str, &str, Option<SyntaxLanguage>); 23] = [
+    ("a.cpp", "", Some(SyntaxLanguage::Cpp)),
+    ("a.cu", "", Some(SyntaxLanguage::Cuda)),
+    ("a.hip", "", Some(SyntaxLanguage::Hip)),
+    ("A.java", "", Some(SyntaxLanguage::Java)),
+    ("a.cs", "", Some(SyntaxLanguage::CSharp)),
     ("pkg/package.json", "", None),
     ("pkg/pyproject.toml", "", None),
     ("pkg/Makefile", "", None),
@@ -206,6 +211,10 @@ fn manifest_shebang_and_unsupported_paths_follow_existing_rules() {
             "{} with source {source:?}",
             path.display()
         );
+        if pedant_syntax::navigation_only(path).is_some() {
+            assert_eq!(detect_language(path, source), None);
+            continue;
+        }
         assert_eq!(
             pedant_syntax::syntax_language(path, source),
             detect_language(path, source).map(SyntaxLanguage::from),

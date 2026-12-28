@@ -231,8 +231,12 @@ fn an_owner_ceiling_is_charged_apart_from_the_repository(
         &*project_keys(&refused),
         [
             "Rust|Cargo.toml|crate-a::lib::crate_a",
+            "Python|<directory:python>|directory",
+            "TypeScript|web/jsconfig.json|project",
+            "TypeScript|web/tsconfig.json|project",
             "Go|go.mod|example.com/main",
             "Go|nested/go.mod|example.com/nested",
+            "Bash|<directory:bash>|directory",
         ],
         "while the one snapshot that selected two sources refuses and its owner's other slice stands"
     );

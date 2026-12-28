@@ -33,6 +33,11 @@ impl ScriptDialect {
             | SyntaxLanguage::Python
             | SyntaxLanguage::Go
             | SyntaxLanguage::Bash
+            | SyntaxLanguage::Cpp
+            | SyntaxLanguage::Cuda
+            | SyntaxLanguage::Hip
+            | SyntaxLanguage::Java
+            | SyntaxLanguage::CSharp
             | SyntaxLanguage::Kotlin => None,
         }
     }

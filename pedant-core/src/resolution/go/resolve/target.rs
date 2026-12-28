@@ -207,7 +207,8 @@ fn is_go_definition_kind(kind: SymbolKind) -> bool {
         | SymbolKind::Constant
         | SymbolKind::Variable
         | SymbolKind::Field => true,
-        SymbolKind::Module
+        SymbolKind::Class
+        | SymbolKind::Module
         | SymbolKind::Enum
         | SymbolKind::Union
         | SymbolKind::Trait

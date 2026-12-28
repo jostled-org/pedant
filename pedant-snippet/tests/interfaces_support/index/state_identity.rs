@@ -230,9 +230,9 @@ pub fn stale_handles_refuse_before_lookup() {
     assert!(
         matches!(
             held.index()
-                .project(ProjectHandle::new(held.index().revision(), 0)),
+                .project(ProjectHandle::new(held.index().revision(), 4096)),
             Err(CodeIntelligenceError::UnknownProject)
         ),
-        "and a repository with no project states none at position zero"
+        "an out-of-range project position is unknown"
     );
 }

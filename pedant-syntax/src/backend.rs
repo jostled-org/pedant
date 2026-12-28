@@ -135,6 +135,11 @@ pub(crate) fn backend(language: SyntaxLanguage) -> Option<Backend> {
         | SyntaxLanguage::Tsx
         | SyntaxLanguage::Go
         | SyntaxLanguage::Bash
+        | SyntaxLanguage::Cpp
+        | SyntaxLanguage::Cuda
+        | SyntaxLanguage::Hip
+        | SyntaxLanguage::Java
+        | SyntaxLanguage::CSharp
         | SyntaxLanguage::Kotlin => Some(Backend::TreeSitter(language)),
         // Present only while a backend is absent: a language whose feature
         // this build disables selects nothing.

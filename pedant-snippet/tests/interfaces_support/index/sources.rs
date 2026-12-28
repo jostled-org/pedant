@@ -271,10 +271,8 @@ pub const UNDECODABLE: &[u8] = &[0xff, 0xfe, 0x00, b'x'];
 /// It states, deliberately: a Cargo workspace whose member is reached through
 /// the root manifest; a library both that member's targets reach, so one
 /// physical source belongs to two slices; a Go main module and an independent
-/// nested module; one source in each of the four syntax-only languages; a
-/// `tsconfig.json` and a `jsconfig.json`, which are not project authorities in
-/// this design; an ignore file and the file it excludes; and two hard-excluded
-/// directories.
+/// nested module. Local projects include a `tsconfig.json` and a `jsconfig.json`.
+/// An ignore file excludes one source and two directories are hard-excluded.
 ///
 /// Each of the six language sources states the whole of its row of the closed
 /// structure table, because the navigation cases read this repository and an

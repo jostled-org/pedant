@@ -29,7 +29,7 @@ use pedant_snippet::{
     StructureKind,
 };
 
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 use crate::registry::schema::{
     ANALYSIS_MAX_BETWEENNESS_WORK, ANALYSIS_MAX_DEPTH, ANALYSIS_MAX_NODES,
     ANALYSIS_MAX_SELECTED_EDGES, ANALYSIS_MODE, ANALYZE_GRAPH, EDGE_CERTAINTIES, EDGE_KINDS,
@@ -87,13 +87,13 @@ pub(crate) enum Question {
     Read(ReadArgs),
     #[command(about = STRUCTURE_AT)]
     At(AtArgs),
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     #[command(about = QUERY_RELATIONS)]
     Relations(RelationsArgs),
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     #[command(about = FIND_PATH)]
     Path(PathArgs),
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     #[command(about = ANALYZE_GRAPH)]
     Graph(GraphArgs),
 }
@@ -109,8 +109,8 @@ pub(crate) struct HostArgs {
     /// The repository root, absolute or relative to the working directory.
     #[arg(long, default_value = ".")]
     pub(crate) root: PathBuf,
-    /// A project authority to select explicitly, as `rust:<PATH>` or
-    /// `go:<PATH>`. Repeatable.
+    /// A project authority to select explicitly using a prefix of rust, go,
+    /// script, python or csharp followed by a colon and a path. Repeatable.
     #[arg(long = "project", value_parser = authority)]
     pub(crate) projects: Vec<ProjectAuthority>,
     /// Directory entries the corpus walk may visit.
@@ -226,7 +226,7 @@ fn page_size_help() -> String {
 /// A tool call sends one array; a command line repeats one flag, and the schema
 /// has no way to say so. So the shared clause is read from its owner and the
 /// spelling rule is appended here.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 fn repeatable(description: &str) -> String {
     format!("{description}. Repeatable, and at least one is required")
 }
@@ -318,7 +318,7 @@ pub(crate) struct AtArgs {
 /// Neither list has a default. `pedant-graph` publishes none because which
 /// relations answer a question is policy rather than topology, and a command
 /// line that picked one would make that policy invisible.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 #[derive(Args, Debug)]
 pub(crate) struct EdgeArgs {
     #[arg(
@@ -338,7 +338,7 @@ pub(crate) struct EdgeArgs {
 }
 
 /// Everything `relations` needs.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 #[derive(Args, Debug)]
 pub(crate) struct RelationsArgs {
     #[arg(value_parser = token::<IndexRevision>, help = identity_revision(STRUCTURE_SUBJECT))]
@@ -369,7 +369,7 @@ pub(crate) struct RelationsArgs {
 ///
 /// No depth: a route is as long as the topology makes it, so the search is
 /// bounded by the host's admitted node and selected-edge ceilings alone.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 #[derive(Args, Debug)]
 pub(crate) struct PathArgs {
     #[arg(
@@ -397,7 +397,7 @@ pub(crate) struct PathArgs {
 }
 
 /// Everything `graph` needs.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 #[derive(Args, Debug)]
 pub(crate) struct GraphArgs {
     #[arg(
@@ -431,7 +431,7 @@ pub(crate) struct GraphArgs {
 /// Where one explicit authority's kind ends and its path begins.
 const AUTHORITY_SEPARATOR: char = ':';
 
-/// Read one `rust:<PATH>` or `go:<PATH>` authority.
+/// Read one explicit `<KIND>:<PATH>` authority.
 ///
 /// The kind is required rather than guessed from the file name, because an
 /// explicit authority exists precisely so a repository that spells its manifest
@@ -440,8 +440,11 @@ fn authority(stated: &str) -> Result<ProjectAuthority, String> {
     match stated.split_once(AUTHORITY_SEPARATOR) {
         Some(("rust", path)) => Ok(ProjectAuthority::RustManifest { path: path.into() }),
         Some(("go", path)) => Ok(ProjectAuthority::GoModule { path: path.into() }),
+        Some(("script", path)) => Ok(ProjectAuthority::ScriptConfig { path: path.into() }),
+        Some(("python", path)) => Ok(ProjectAuthority::PythonProject { path: path.into() }),
+        Some(("csharp", path)) => Ok(ProjectAuthority::CSharpProject { path: path.into() }),
         _ => Err(format!(
-            "a project authority is `rust:<PATH>` or `go:<PATH>`, and {stated:?} is neither"
+            "unsupported project authority {stated:?}, expected rust, go, script, python or csharp with a path"
         )),
     }
 }

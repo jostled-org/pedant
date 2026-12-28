@@ -30,9 +30,16 @@ use super::limits::CodeIntelligenceLimits;
 use super::observe::WorkPhase;
 use super::path::{CanonicalRoot, normalize};
 use super::profile;
+#[cfg(not(feature = "_producer"))]
 use super::project::ProjectSlice;
 use super::reuse::GraphReuse;
-use super::seal::{self, AdmittedAuthority};
+use super::seal;
+#[cfg(any(
+    feature = "graph-rust",
+    feature = "graph-go",
+    not(feature = "_producer")
+))]
+use super::seal::AdmittedAuthority;
 use super::state::CodeIntelligenceState;
 use super::store::RepositorySourceStore;
 
@@ -52,9 +59,22 @@ pub(crate) fn build(
     #[cfg(feature = "test-support")]
     let work = Arc::clone(store.work());
     let mut issues = discovered.issues;
+    #[cfg(all(
+        feature = "_producer",
+        not(any(feature = "graph-rust", feature = "graph-go"))
+    ))]
+    let slices = {
+        let GraphReuse { .. } = reuse;
+        Vec::new()
+    };
     let mut admitted = Vec::new();
     #[cfg(feature = "test-support")]
     work.entered(WorkPhase::Resolution);
+    #[cfg(any(
+        feature = "graph-rust",
+        feature = "graph-go",
+        not(feature = "_producer")
+    ))]
     let slices = selected_projects(
         &mut store,
         &root,
@@ -67,6 +87,18 @@ pub(crate) fn build(
     #[cfg(feature = "test-support")]
     work.entered(WorkPhase::LooseCorpus);
     loose(&mut store, &discovered.sources, &mut issues);
+    #[cfg(feature = "graph-cpp")]
+    super::local::headers(&mut store, &discovered.sources, &mut issues);
+    #[cfg(all(feature = "_local", feature = "_producer"))]
+    let slices = super::local::extend(
+        &store,
+        slices,
+        (&root, &selected, &explicit),
+        &mut admitted,
+        &mut issues,
+    )?;
+    #[cfg(feature = "_producer")]
+    let slices = super::slice::sealed(slices, limits)?;
 
     admitted.sort_by(|left, right| left.path.cmp(&right.path));
     Ok(seal::seal(limits, &store, &admitted, slices, issues))
@@ -150,14 +182,17 @@ fn selected_projects(
     explicit: &[ProjectAuthority],
     issues: &mut Vec<IndexIssue>,
     admitted: &mut Vec<AdmittedAuthority>,
-) -> Result<Box<[ProjectSlice]>, CodeIntelligenceError> {
+) -> Result<Vec<super::slice::PendingSlice>, CodeIntelligenceError> {
     let mut records = BuildRecords { issues, admitted };
     let limits = *store.limits();
     let mut budget = super::graph_budget::GraphBudget::new(limits.repository);
     let mut claimed: BTreeSet<Arc<str>> = BTreeSet::new();
     let mut slices = Vec::new();
 
-    for authority in selected {
+    for authority in selected
+        .iter()
+        .filter(|a| matches!(a.language(), Language::Rust | Language::Go))
+    {
         // Asked of the borrowed path, not of an `Arc` built to ask it: the set
         // borrows as `str`, and a claimed authority is the ordinary case in a
         // workspace whose members each name the manifest that already claimed
@@ -190,7 +225,7 @@ fn selected_projects(
         record_authorities(root, &selection, &path, limits, &mut claimed, &mut records)?;
         slices.extend(selection.slices);
     }
-    super::slice::sealed(slices, limits)
+    Ok(slices)
 }
 
 /// The refusal of a build that a manifest edit landed in.
@@ -258,7 +293,7 @@ fn fatal_capacity(
 /// `Cargo.toml` this build cannot load holds Rust sources it can still outline,
 /// and `graph_coverage` is where that absence is stated rather than in an issue
 /// on every manifest.
-#[cfg(not(any(feature = "graph-rust", feature = "graph-go")))]
+#[cfg(not(feature = "_producer"))]
 fn selected_projects(
     _: &mut RepositorySourceStore,
     _: &CanonicalRoot,
@@ -359,6 +394,10 @@ fn loose(
     issues: &mut Vec<IndexIssue>,
 ) {
     for (path, language) in candidates {
+        #[cfg(feature = "graph-cpp")]
+        if path.ends_with(".h") {
+            continue;
+        }
         if store.retained(path).is_some() {
             continue;
         }

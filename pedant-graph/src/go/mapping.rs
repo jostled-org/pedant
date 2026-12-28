@@ -87,7 +87,8 @@ impl Vocabulary {
             SymbolKind::Constant => Some(self.value(&self.constant)),
             SymbolKind::Variable => Some(self.value(&self.variable)),
             SymbolKind::Field => Some(self.value(&self.field)),
-            SymbolKind::Module
+            SymbolKind::Class
+            | SymbolKind::Module
             | SymbolKind::Enum
             | SymbolKind::Union
             | SymbolKind::Trait
@@ -121,7 +122,8 @@ impl Vocabulary {
                 Some(&self.method)
             }
             Some(
-                SymbolKind::Package
+                SymbolKind::Class
+                | SymbolKind::Package
                 | SymbolKind::Module
                 | SymbolKind::Function
                 | SymbolKind::Method

@@ -136,6 +136,7 @@ impl From<SymbolKind> for StructureKind {
             SymbolKind::DefinedType => Self::DefinedType,
             SymbolKind::Variable => Self::Variable,
             SymbolKind::Field => Self::Field,
+            SymbolKind::Class => Self::Class,
         }
     }
 }

@@ -1,43 +1,12 @@
 #!/usr/bin/env bash
 #
 # Prove the code-intelligence feature graph is closed in every direction.
-#
-# `pedant-snippet` is becoming one navigation application built from the syntax
-# substrate, the resolution substrate, and the graph projector. Three claims
-# follow from that, and none of them implies the others:
-#
-#   * A build that selects no feature links no grammar, no resolver, and no
-#     graph. The `lang-*` and `graph-*` rows are the whole selection surface, so
-#     a `default-features = true` slip on the `pedant-syntax` edge — or a
-#     grammar named on the edge instead of behind a feature — would put a parser
-#     into every library consumer with nothing else turning red.
-#   * A build that selects one language links that grammar and no other. A
-#     consumer indexing Python must not pay for parsers it will never
-#     dispatch to.
-#   * No build, at any selection, reaches the judgment surface, the semantic
-#     tier, rust-analyzer, a process spawner, or a network client. This is the
-#     claim the whole product boundary rests on: the linter and the navigator
-#     share substrates, and only the substrates.
-#
-# `check_tree_closure` in `repository_check_lib.sh` owns the capture, the
-# specification vocabulary, the derived forbid set, and the non-vacuity
-# refusals, because the syntax, graph, Go, and resolution closure checks prove
-# the same shape of claim about their own subjects. This file states the rows.
-#
+# Each profile must load exactly its selected grammars and graph dependencies.
+# Every profile excludes the judgment and semantic tiers, process and network clients.
 # Reads the workspace and writes no file. Exit 0 clean, exit 1 on violation.
 
 set -euo pipefail
 
-# `CDPATH` is cleared inside the substitution: `dirname` yields a bare relative
-# path for a script invoked by a relative path, `cd` then consults `CDPATH`, and
-# a match there both enters the wrong directory and prints it — leaving
-# `script_dir` a two-line value naming a tree this repository does not own.
-#
-# Emptiness alone cannot catch a `dirname` that failed: `cd -- ""` succeeds and
-# stays put, so `script_dir` comes back non-empty and names whatever directory
-# the caller stood in. The library this script is about to source is what says
-# the resolution landed beside the script, and an unreadable library is an
-# unavailable machine rather than the drift this check is named for.
 script_dir="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)" || script_dir=""
 if [ -z "${script_dir}" ] || [ ! -r "${script_dir}/repository_check_lib.sh" ]; then
     echo "error: cannot resolve the directory holding ${BASH_SOURCE[0]}" >&2
@@ -46,27 +15,12 @@ fi
 # shellcheck source-path=SCRIPTDIR
 # shellcheck source=repository_check_lib.sh
 . "${script_dir}/repository_check_lib.sh" || exit 75
-# The one table stating which features each named profile selects. Every row
-# below derives its cargo arguments from it, so this file and the configuration
-# matrix cannot test different profiles under one name.
 # shellcheck source-path=SCRIPTDIR
 # shellcheck source=code_intelligence_profiles.sh
 . "${script_dir}/code_intelligence_profiles.sh" || exit 75
 
 cd_repo_root
-# `rg` is named beside cargo and jq because every cargo command here reaches it:
-# `cargo_capture` classifies its capture with `rg_status_over`, and an absent
-# `rg` returns 127, which the classifier folds to an unavailable machine. A
-# genuine resolve failure or a real closure drift would then be reported as a
-# machine to retry on, and the caller would retry forever without ever being
-# told which tool is missing.
 require_tools cargo jq rg
-
-# The edge kinds every row reads are `CLOSURE_EDGE_KINDS`, which
-# `repository_check_lib.sh` owns beside the capture format for the same readers.
-# A `[build-dependencies]` on a grammar links it just as surely as a normal one,
-# and three closure checks had each stated that constant and a paraphrase of its
-# reasoning.
 
 # The package every row below selects a profile of.
 readonly ROOT=(-p pedant-snippet -e "${CLOSURE_EDGE_KINDS}")
@@ -85,12 +39,6 @@ readonly GRAPH_MEMBERS=(
 )
 
 # The edges the manifest must declare directly rather than inherit.
-#
-# Transitive satisfaction would let the manifest and the documented shape
-# disagree, as it did while `pedant-snippet` claimed a `pedant-types` edge it
-# reached only through `pedant-syntax`. The runtime three are stated on every
-# row because they are unconditional: a feature that made the watcher, the
-# walker, or the digest optional would change the product, not just the build.
 readonly BASE_EDGES=(
     direct:pedant-types
     direct:pedant-syntax
@@ -100,13 +48,6 @@ readonly BASE_EDGES=(
 )
 
 # The completed product's two transports and the runtime they need.
-#
-# Stated on every row for the same reason the runtime three are: the command
-# tree and the stdio server are unconditional, so a profile that stopped
-# resolving one of them would be a build that ships a library where an
-# application was published. They are also what the forbids below are about — a
-# read-only product grows a spawner, a socket, or a writer through one of these
-# edges or not at all.
 readonly PRODUCT_EDGES=(
     direct:clap
     direct:rmcp
@@ -199,10 +140,8 @@ profile_args() {
 "
 }
 
-# ---------------------------------------------------------------------------
 # No feature at all: the transports, the runtime, and neither a parser nor a
 # resolver.
-# ---------------------------------------------------------------------------
 
 profile_args snippet-no-features
 code_intelligence_no_other_grammar absent:
@@ -219,20 +158,8 @@ check_tree_closure "code-intelligence snippet-no-features" \
     ${CODE_INTELLIGENCE_NO_OTHER_GRAMMAR[@]+"${CODE_INTELLIGENCE_NO_OTHER_GRAMMAR[@]}"} \
     "${UNIVERSAL_FORBIDS[@]}"
 
-# ---------------------------------------------------------------------------
 # One language at a time: that grammar, and no other.
-#
-# Rust is the odd row. Its backend is `syn`, not tree-sitter, so a Rust-only
-# build links no grammar at all and the whole tree-sitter set is forbidden.
-#
-# Every row states the grammars it links and the shared complement derives the
-# rest, so "and no other" is a complement rather than a list somebody has to
-# keep. The list had already gone stale: the TypeScript row named Go, Python,
-# and Bash and never named JavaScript. Each row still states for itself whether
-# the shared generic recognizer is compiled — Go is the one grammar whose
-# declarations belong to the `go` fact inventory, so a Go-only build must not
-# carry `_ts_generic`.
-# ---------------------------------------------------------------------------
+# Rust uses syn. Go uses its own declaration inventory. The other parsers use the generic recognizer.
 
 profile_args snippet-lang-rust
 code_intelligence_no_other_grammar absent:
@@ -333,13 +260,11 @@ check_tree_closure "code-intelligence snippet-lang-kotlin" \
     ${CODE_INTELLIGENCE_NO_OTHER_GRAMMAR[@]+"${CODE_INTELLIGENCE_NO_OTHER_GRAMMAR[@]}"} \
     "${UNIVERSAL_FORBIDS[@]}"
 
-# ---------------------------------------------------------------------------
 # Resolved languages: the substrate and the projector, and nothing above them.
 #
 # `graph-rust` is where the judgment surface would arrive if it ever did:
 # `pedant-core` with its default features on is the linter. The row states the
 # resolution packages it must reach and forbids every feature above them.
-# ---------------------------------------------------------------------------
 
 profile_args snippet-graph-rust
 code_intelligence_no_other_grammar absent:
@@ -374,14 +299,105 @@ check_tree_closure "code-intelligence snippet-graph-go" \
     ${CODE_INTELLIGENCE_NO_OTHER_GRAMMAR[@]+"${CODE_INTELLIGENCE_NO_OTHER_GRAMMAR[@]}"} \
     "${UNIVERSAL_FORBIDS[@]}"
 
-# ---------------------------------------------------------------------------
-# Combined: two graph producers and one syntax-only language, resolved
-# together.
-#
-# Cargo unifies features across a build, so the rows above passing separately
-# says nothing about the graph a consumer of all three gets. This is the shape
-# a mixed repository selects when it does not want the whole default.
-# ---------------------------------------------------------------------------
+# Native and managed grammars and local graph producers.
+
+profile_args snippet-lang-cpp
+code_intelligence_no_other_grammar absent: tree-sitter-cpp
+check_tree_closure "code-intelligence snippet-lang-cpp" \
+    "${ROOT[@]}" "${CODE_INTELLIGENCE_ARGS[@]}" -- "${SYNTAX_MEMBERS[@]}" "${BASE_EDGES[@]}" "${PRODUCT_EDGES[@]}" \
+    require:tree-sitter require:tree-sitter-cpp feature:pedant-syntax/ts-cpp feature:pedant-syntax/_ts_generic no-feature:pedant-syntax/rust \
+    "${CODE_INTELLIGENCE_NO_OTHER_GRAMMAR[@]}" "${UNIVERSAL_FORBIDS[@]}"
+
+profile_args snippet-lang-cuda
+code_intelligence_no_other_grammar absent: tree-sitter-cuda
+check_tree_closure "code-intelligence snippet-lang-cuda" \
+    "${ROOT[@]}" "${CODE_INTELLIGENCE_ARGS[@]}" -- "${SYNTAX_MEMBERS[@]}" "${BASE_EDGES[@]}" "${PRODUCT_EDGES[@]}" \
+    require:tree-sitter require:tree-sitter-cuda feature:pedant-syntax/ts-cuda feature:pedant-syntax/_ts_generic no-feature:pedant-syntax/rust \
+    "${CODE_INTELLIGENCE_NO_OTHER_GRAMMAR[@]}" "${UNIVERSAL_FORBIDS[@]}"
+
+profile_args snippet-lang-hip
+code_intelligence_no_other_grammar absent: tree-sitter-cuda
+check_tree_closure "code-intelligence snippet-lang-hip" \
+    "${ROOT[@]}" "${CODE_INTELLIGENCE_ARGS[@]}" -- "${SYNTAX_MEMBERS[@]}" "${BASE_EDGES[@]}" "${PRODUCT_EDGES[@]}" \
+    require:tree-sitter require:tree-sitter-cuda feature:pedant-syntax/ts-hip feature:pedant-syntax/_ts_generic no-feature:pedant-syntax/rust \
+    "${CODE_INTELLIGENCE_NO_OTHER_GRAMMAR[@]}" "${UNIVERSAL_FORBIDS[@]}"
+
+profile_args snippet-lang-java
+code_intelligence_no_other_grammar absent: tree-sitter-java
+check_tree_closure "code-intelligence snippet-lang-java" \
+    "${ROOT[@]}" "${CODE_INTELLIGENCE_ARGS[@]}" -- "${SYNTAX_MEMBERS[@]}" "${BASE_EDGES[@]}" "${PRODUCT_EDGES[@]}" \
+    require:tree-sitter require:tree-sitter-java feature:pedant-syntax/ts-java feature:pedant-syntax/_ts_generic no-feature:pedant-syntax/rust \
+    "${CODE_INTELLIGENCE_NO_OTHER_GRAMMAR[@]}" "${UNIVERSAL_FORBIDS[@]}"
+
+profile_args snippet-lang-csharp
+code_intelligence_no_other_grammar absent: tree-sitter-c-sharp
+check_tree_closure "code-intelligence snippet-lang-csharp" \
+    "${ROOT[@]}" "${CODE_INTELLIGENCE_ARGS[@]}" -- "${SYNTAX_MEMBERS[@]}" "${BASE_EDGES[@]}" "${PRODUCT_EDGES[@]}" \
+    require:tree-sitter require:tree-sitter-c-sharp feature:pedant-syntax/ts-csharp feature:pedant-syntax/_ts_generic no-feature:pedant-syntax/rust \
+    "${CODE_INTELLIGENCE_NO_OTHER_GRAMMAR[@]}" "${UNIVERSAL_FORBIDS[@]}"
+
+profile_args snippet-graph-ecmascript
+code_intelligence_no_other_grammar absent: tree-sitter-javascript tree-sitter-typescript
+check_tree_closure "code-intelligence snippet-graph-ecmascript" \
+    "${ROOT[@]}" "${CODE_INTELLIGENCE_ARGS[@]}" -- "${GRAPH_MEMBERS[@]}" "${BASE_EDGES[@]}" "${PRODUCT_EDGES[@]}" \
+    require:tree-sitter require:tree-sitter-javascript require:tree-sitter-typescript feature:pedant-syntax/ts-javascript feature:pedant-syntax/ts-typescript feature:pedant-core/local-resolution feature:pedant-graph/local direct:pedant-core direct:pedant-graph feature:pedant-syntax/_ts_generic no-feature:pedant-syntax/rust \
+    "${CODE_INTELLIGENCE_NO_OTHER_GRAMMAR[@]}" "${UNIVERSAL_FORBIDS[@]}"
+
+profile_args snippet-graph-python
+code_intelligence_no_other_grammar absent: tree-sitter-python
+check_tree_closure "code-intelligence snippet-graph-python" \
+    "${ROOT[@]}" "${CODE_INTELLIGENCE_ARGS[@]}" -- "${GRAPH_MEMBERS[@]}" "${BASE_EDGES[@]}" "${PRODUCT_EDGES[@]}" \
+    require:tree-sitter require:tree-sitter-python feature:pedant-syntax/ts-python feature:pedant-core/local-resolution feature:pedant-graph/local direct:pedant-core direct:pedant-graph feature:pedant-syntax/_ts_generic no-feature:pedant-syntax/rust \
+    "${CODE_INTELLIGENCE_NO_OTHER_GRAMMAR[@]}" "${UNIVERSAL_FORBIDS[@]}"
+
+profile_args snippet-graph-cpp
+code_intelligence_no_other_grammar absent: tree-sitter-cpp
+check_tree_closure "code-intelligence snippet-graph-cpp" \
+    "${ROOT[@]}" "${CODE_INTELLIGENCE_ARGS[@]}" -- "${GRAPH_MEMBERS[@]}" "${BASE_EDGES[@]}" "${PRODUCT_EDGES[@]}" \
+    require:tree-sitter require:tree-sitter-cpp feature:pedant-syntax/ts-cpp feature:pedant-core/local-resolution feature:pedant-graph/local direct:pedant-core direct:pedant-graph feature:pedant-syntax/_ts_generic no-feature:pedant-syntax/rust \
+    "${CODE_INTELLIGENCE_NO_OTHER_GRAMMAR[@]}" "${UNIVERSAL_FORBIDS[@]}"
+
+profile_args snippet-graph-cuda
+code_intelligence_no_other_grammar absent: tree-sitter-cpp tree-sitter-cuda
+check_tree_closure "code-intelligence snippet-graph-cuda" \
+    "${ROOT[@]}" "${CODE_INTELLIGENCE_ARGS[@]}" -- "${GRAPH_MEMBERS[@]}" "${BASE_EDGES[@]}" "${PRODUCT_EDGES[@]}" \
+    require:tree-sitter require:tree-sitter-cpp require:tree-sitter-cuda feature:pedant-syntax/ts-cuda feature:pedant-core/local-resolution feature:pedant-graph/local direct:pedant-core direct:pedant-graph feature:pedant-syntax/ts-cpp feature:pedant-syntax/_ts_generic no-feature:pedant-syntax/rust \
+    "${CODE_INTELLIGENCE_NO_OTHER_GRAMMAR[@]}" "${UNIVERSAL_FORBIDS[@]}"
+
+profile_args snippet-graph-hip
+code_intelligence_no_other_grammar absent: tree-sitter-cpp tree-sitter-cuda
+check_tree_closure "code-intelligence snippet-graph-hip" \
+    "${ROOT[@]}" "${CODE_INTELLIGENCE_ARGS[@]}" -- "${GRAPH_MEMBERS[@]}" "${BASE_EDGES[@]}" "${PRODUCT_EDGES[@]}" \
+    require:tree-sitter require:tree-sitter-cpp require:tree-sitter-cuda feature:pedant-syntax/ts-hip feature:pedant-core/local-resolution feature:pedant-graph/local direct:pedant-core direct:pedant-graph feature:pedant-syntax/ts-cpp feature:pedant-syntax/_ts_generic no-feature:pedant-syntax/rust \
+    "${CODE_INTELLIGENCE_NO_OTHER_GRAMMAR[@]}" "${UNIVERSAL_FORBIDS[@]}"
+
+profile_args snippet-graph-java
+code_intelligence_no_other_grammar absent: tree-sitter-java
+check_tree_closure "code-intelligence snippet-graph-java" \
+    "${ROOT[@]}" "${CODE_INTELLIGENCE_ARGS[@]}" -- "${GRAPH_MEMBERS[@]}" "${BASE_EDGES[@]}" "${PRODUCT_EDGES[@]}" \
+    require:tree-sitter require:tree-sitter-java feature:pedant-syntax/ts-java feature:pedant-core/local-resolution feature:pedant-graph/local direct:pedant-core direct:pedant-graph feature:pedant-syntax/_ts_generic no-feature:pedant-syntax/rust \
+    "${CODE_INTELLIGENCE_NO_OTHER_GRAMMAR[@]}" "${UNIVERSAL_FORBIDS[@]}"
+
+profile_args snippet-graph-kotlin
+code_intelligence_no_other_grammar absent: tree-sitter-kotlin-codanna
+check_tree_closure "code-intelligence snippet-graph-kotlin" \
+    "${ROOT[@]}" "${CODE_INTELLIGENCE_ARGS[@]}" -- "${GRAPH_MEMBERS[@]}" "${BASE_EDGES[@]}" "${PRODUCT_EDGES[@]}" \
+    require:tree-sitter require:tree-sitter-kotlin-codanna feature:pedant-syntax/ts-kotlin feature:pedant-core/local-resolution feature:pedant-graph/local direct:pedant-core direct:pedant-graph feature:pedant-syntax/_ts_generic no-feature:pedant-syntax/rust \
+    "${CODE_INTELLIGENCE_NO_OTHER_GRAMMAR[@]}" "${UNIVERSAL_FORBIDS[@]}"
+
+profile_args snippet-graph-csharp
+code_intelligence_no_other_grammar absent: tree-sitter-c-sharp
+check_tree_closure "code-intelligence snippet-graph-csharp" \
+    "${ROOT[@]}" "${CODE_INTELLIGENCE_ARGS[@]}" -- "${GRAPH_MEMBERS[@]}" "${BASE_EDGES[@]}" "${PRODUCT_EDGES[@]}" \
+    require:tree-sitter require:tree-sitter-c-sharp feature:pedant-syntax/ts-csharp feature:pedant-core/local-resolution feature:pedant-graph/local direct:pedant-core direct:pedant-graph feature:pedant-syntax/_ts_generic no-feature:pedant-syntax/rust \
+    "${CODE_INTELLIGENCE_NO_OTHER_GRAMMAR[@]}" "${UNIVERSAL_FORBIDS[@]}"
+
+profile_args snippet-graph-bash
+code_intelligence_no_other_grammar absent: tree-sitter-bash
+check_tree_closure "code-intelligence snippet-graph-bash" \
+    "${ROOT[@]}" "${CODE_INTELLIGENCE_ARGS[@]}" -- "${GRAPH_MEMBERS[@]}" "${BASE_EDGES[@]}" "${PRODUCT_EDGES[@]}" \
+    require:tree-sitter require:tree-sitter-bash feature:pedant-syntax/ts-bash feature:pedant-core/local-resolution feature:pedant-graph/local direct:pedant-core direct:pedant-graph feature:pedant-syntax/_ts_generic no-feature:pedant-syntax/rust \
+    "${CODE_INTELLIGENCE_NO_OTHER_GRAMMAR[@]}" "${UNIVERSAL_FORBIDS[@]}"
 
 profile_args snippet-combined
 code_intelligence_no_other_grammar absent: tree-sitter-go tree-sitter-typescript
@@ -399,13 +415,11 @@ check_tree_closure "code-intelligence snippet-combined" \
     ${CODE_INTELLIGENCE_NO_OTHER_GRAMMAR[@]+"${CODE_INTELLIGENCE_NO_OTHER_GRAMMAR[@]}"} \
     "${UNIVERSAL_FORBIDS[@]}"
 
-# ---------------------------------------------------------------------------
 # The installed application, and everything the crate publishes at once.
 #
 # `--all-features` must reach no further than the default. The two rows are
 # stated separately because that is the claim: a feature added without a place
 # in `default` would show up here and nowhere else.
-# ---------------------------------------------------------------------------
 
 readonly INSTALLED=(
     require:syn
@@ -416,6 +430,10 @@ readonly INSTALLED=(
     require:tree-sitter-typescript
     require:tree-sitter-bash
     require:tree-sitter-kotlin-codanna
+    require:tree-sitter-cpp require:tree-sitter-cuda require:tree-sitter-java require:tree-sitter-c-sharp
+    feature:pedant-syntax/ts-cpp feature:pedant-syntax/ts-cuda feature:pedant-syntax/ts-hip
+    feature:pedant-syntax/ts-java feature:pedant-syntax/ts-csharp
+    feature:pedant-core/local-resolution feature:pedant-graph/local
     feature:pedant-syntax/rust
     feature:pedant-syntax/ts-go
     feature:pedant-syntax/ts-python
@@ -453,11 +471,6 @@ check_tree_closure "code-intelligence snippet-all-features" \
     "${UNIVERSAL_FORBIDS[@]}"
 
 # Every profile the shared table states was given a row above.
-#
-# The rows are written out one per label, which is what the row table models and
-# mutates, so nothing here could see a thirteenth profile added to the table:
-# it would be closed by no row and reported by nothing. This is the reading that
-# closes it, and the compile, identity, and liveness matrices make the same one.
 code_intelligence_assert_every_profile_ran \
     "${CHECKED_PROFILES}" "the code-intelligence closure"
 

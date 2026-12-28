@@ -54,6 +54,8 @@ pub enum SymbolKind {
     Variable,
     /// A field: a named member declared inside a type.
     Field,
+    /// Class declaration.
+    Class,
 }
 
 /// One definition site inside one resolution unit.

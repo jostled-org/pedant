@@ -246,9 +246,13 @@ const FALLBACK_CORPUS: &[Fallback] = &[
 )))]
 fn analyzed_here(language: Language) -> bool {
     match language {
-        // Rust capability analysis belongs to `pedant-core`, so this crate
-        // scans no Rust and the corpus states no Rust row.
-        Language::Rust => false,
+        // Rust belongs to pedant-core. The remaining five only support navigation.
+        Language::Rust
+        | Language::Cpp
+        | Language::Cuda
+        | Language::Hip
+        | Language::Java
+        | Language::CSharp => false,
         Language::Python
         | Language::JavaScript
         | Language::TypeScript
@@ -268,18 +272,10 @@ fn analyzed_here(language: Language) -> bool {
     feature = "ts-kotlin"
 )))]
 fn analyzed_languages() -> BTreeSet<Language> {
-    [
-        Language::Rust,
-        Language::Python,
-        Language::JavaScript,
-        Language::TypeScript,
-        Language::Go,
-        Language::Bash,
-        Language::Kotlin,
-    ]
-    .into_iter()
-    .filter(|&language| analyzed_here(language))
-    .collect()
+    Language::ALL
+        .into_iter()
+        .filter(|&language| analyzed_here(language))
+        .collect()
 }
 
 /// 4.T11 (Invariant 16): the no-default build emits the same text-tier findings

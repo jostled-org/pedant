@@ -1,19 +1,6 @@
-//! 9.T4: for every operation, the CLI and the MCP server send the same bytes.
-//!
-//! One case table, read twice. Each row spells one question two ways — as a
-//! command line and as a tool call — and both are asked of the same immutable
-//! fixture under the same revision, so an answer that differed would be a
-//! renderer one transport has and the other does not.
-//!
-//! Parity is asserted on the bytes rather than on parsed values. Two renderings
-//! that agree after parsing can still differ in field order, in a number's
-//! spelling, or in whether an absent cursor is `null` or missing, and a client
-//! reading either transport has to see one shape.
-//!
-//! Every row also states where its answer must hold something. Two renderings
-//! of an empty result are the same bytes under any pair of renderers, and an
-//! array shape requires no row — so a question nothing matches compares nothing
-//! and checks no shape, in the one journey five of those array shapes are read.
+//! Compare CLI and MCP bytes for each request against one immutable index.
+//! Every positive example names a populated field so two empty answers
+//! cannot pass the parity check.
 
 use serde_json::{Value, json};
 
@@ -23,7 +10,7 @@ use crate::failure::Failure;
 use crate::journeys::client;
 use crate::journeys::envelopes;
 use crate::journeys::fixture::{
-    Fixture, GO_NEW, PYTHON_BUILD, RUST_BINARY_UNIT, RUST_LIBRARY_UNIT, RUST_MAIN, RUST_MAKE,
+    Fixture, GO_NEW, ISOLATED_RUST, RUST_BINARY_UNIT, RUST_LIBRARY_UNIT, RUST_MAIN, RUST_MAKE,
     root_arguments,
 };
 use crate::journeys::outcome::{
@@ -91,6 +78,10 @@ async fn code_intelligence_stdio_navigation_and_graph_journey_matches_cli() {
     let library = crate::index::sources::RUST_LIBRARY
         .replace("pub fn make", "#[vendor::rewrite] pub fn make");
     fixture.write("crate-a/src/lib.rs", &library);
+    fixture.write(
+        "Calls.cs",
+        "class Calls { static void Answer(int n){} static void Answer(double d){} void Run(){Answer(1);}}",
+    );
     let cases = cases(&fixture);
     let (compared, termination) = client::session(
         &root_arguments(&fixture),
@@ -133,10 +124,7 @@ fn assert_both_transports_send_one_answer(row: &Compared) {
         row.label
     );
     envelopes::assert_states_shape(printed, &(row.shape)(), row.label);
-    // And the bytes both transports agreed on say something. Equality between
-    // two renderings of an empty result is satisfied by any pair of renderers,
-    // and an array shape holds no rows to the descriptor written down for them,
-    // so without this the row proves that two transports were both silent.
+    // Two empty answers also agree. Require evidence in each reply.
     assert_answer_states_something(&document(printed, row.label), row.states, row.label);
 }
 
@@ -147,12 +135,6 @@ fn document(printed: &str, label: &str) -> Value {
 }
 
 /// The table states a refusal and an answer, so parity covers both outcomes.
-///
-/// Both halves, because one of them says nothing on its own: a table of
-/// refusals proves that a refusal renders alike and nothing about an answer,
-/// and a table of answers proves the reverse. The guard used to make only the
-/// first half, so a table that lost every answered row was a claim about half
-/// this product with nothing red.
 fn assert_the_table_covers_both_outcomes(compared: &[Compared]) {
     assert!(
         compared.iter().any(|row| !row.answered),
@@ -167,11 +149,7 @@ fn assert_the_table_covers_both_outcomes(compared: &[Compared]) {
 
 /// Every tool the registry serves is asked at least one parity question.
 ///
-/// Read from `mcp_registry`'s own list rather than restated here, because a
-/// second copy is what lets the two disagree. Without this, a ninth operation
-/// is forced into the registry's `REQUIRED` inventory by that root's own length
-/// equality and ships with no parity coverage at all — a tool whose CLI and MCP
-/// renderings are never compared, and nothing red to say so.
+/// Compare with the registry so adding a tool requires a new parity case.
 fn assert_the_table_covers_every_served_tool(compared: &[Compared]) {
     let mut asked: Vec<&str> = compared.iter().map(|row| row.tool).collect();
     asked.sort_unstable();
@@ -186,15 +164,6 @@ fn assert_the_table_covers_every_served_tool(compared: &[Compared]) {
 }
 
 /// Every case in the table, spelled for the fixture's own identities.
-///
-/// One group per question family, because a family is what a reader checks for
-/// completeness: every operation this product serves appears in exactly one of
-/// them, and the refusals are their own group so a table that lost them is
-/// visible rather than merely shorter.
-///
-/// Boxed once the groups are gathered, for the reason [`spelled`] boxes a row's
-/// arguments: the table is built here and read through a slice after, and
-/// nothing appends a case to it once the journey starts.
 fn cases(fixture: &Fixture) -> Box<[Case]> {
     let mut cases = discovery_cases();
     cases.extend(structure_cases(fixture));
@@ -342,6 +311,7 @@ fn traversal_cases(fixture: &Fixture) -> Vec<Case> {
             shape: envelopes::relations,
             states: "/result/0/incoming_gaps",
         },
+        overload_case(fixture),
         Case {
             label: "find_path",
             arguments: spelled(&[
@@ -372,6 +342,39 @@ fn traversal_cases(fixture: &Fixture) -> Vec<Case> {
             states: "/result/selected",
         },
     ]
+}
+
+fn overload_case(fixture: &Fixture) -> Case {
+    let revision = fixture.revision_text();
+    let managed = fixture.structure("Calls.cs::Calls::Run");
+    Case {
+        label: "C# overload candidates",
+        arguments: spelled(&[
+            "relations",
+            &revision,
+            &managed.to_string(),
+            "--direction",
+            "outgoing",
+            "--edge-kind",
+            "call",
+            "--certainty",
+            "possible",
+            "--max-depth",
+            "1",
+        ]),
+        tool: "query_relations",
+        parameters: json!({
+            "revision": revision,
+            "structure_id": managed,
+            "direction": "outgoing",
+            "edge_kinds": ["call"],
+            "certainties": ["possible"],
+            "max_depth": 1
+        }),
+        answered: true,
+        shape: envelopes::relations,
+        states: "/result/0/call_gaps",
+    }
 }
 
 /// The question that derives one answer about a whole project graph.
@@ -408,7 +411,7 @@ fn analysis_cases(fixture: &Fixture) -> Vec<Case> {
 /// The questions the index refuses, so parity covers both outcomes.
 fn refusal_cases(fixture: &Fixture) -> Vec<Case> {
     let revision = fixture.revision_text();
-    let python = fixture.structure(PYTHON_BUILD);
+    let isolated = fixture.structure(ISOLATED_RUST);
 
     vec![
         Case {
@@ -425,7 +428,7 @@ fn refusal_cases(fixture: &Fixture) -> Vec<Case> {
             arguments: spelled(&[
                 "relations",
                 &revision,
-                &python.to_string(),
+                &isolated.to_string(),
                 "--direction",
                 "outgoing",
                 "--edge-kind",
@@ -438,7 +441,7 @@ fn refusal_cases(fixture: &Fixture) -> Vec<Case> {
             tool: "query_relations",
             parameters: json!({
                 "revision": revision,
-                "structure_id": python,
+                "structure_id": isolated,
                 "direction": "outgoing",
                 "edge_kinds": ["call"],
                 "certainties": ["resolved"],

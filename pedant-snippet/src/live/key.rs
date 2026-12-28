@@ -216,5 +216,6 @@ fn admitted(rules: &mut IgnoreRules, relative: &str) -> Option<ChangeRole> {
 /// loader reads is left out — the one a rebuild would leave out exactly as the
 /// rules do. The language is asked first, because it costs no rule read.
 fn loose_and_ignored(rules: &mut IgnoreRules, relative: &str, language: Language) -> bool {
-    !resolves(language) && rules.ignores(Path::new(relative), false)
+    !(matches!(language, Language::Rust | Language::Go) && resolves(language))
+        && rules.ignores(Path::new(relative), false)
 }

@@ -130,6 +130,7 @@ pub(crate) const GATED_EDGES: &[GatedEdge] = &[
             "go-ir",
             "go-resolution",
             "kotlin-ir",
+            "local-resolution",
             "python-ir",
             "script-ir",
         ],
@@ -138,13 +139,13 @@ pub(crate) const GATED_EDGES: &[GatedEdge] = &[
     GatedEdge {
         consumer: "pedant-snippet",
         dependency: "pedant-core",
-        selectors: &["graph-go", "graph-rust"],
+        selectors: &["_graph"],
         default_on: true,
     },
     GatedEdge {
         consumer: "pedant-snippet",
         dependency: "pedant-graph",
-        selectors: &["graph-go", "graph-rust"],
+        selectors: &["_graph"],
         default_on: true,
     },
 ];

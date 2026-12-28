@@ -69,10 +69,7 @@ impl Default for RepositoryLimits {
 /// In a build with no graph owner every field's own default is the whole
 /// answer, so that profile derives `Default` rather than restating two values a
 /// derive already states.
-#[cfg_attr(
-    not(any(feature = "graph-rust", feature = "graph-go")),
-    derive(Default)
-)]
+#[cfg_attr(not(feature = "_producer"), derive(Default))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CodeIntelligenceLimits {
     /// Syntax depth and structures per source for every loose inventory.
@@ -86,10 +83,10 @@ pub struct CodeIntelligenceLimits {
     #[cfg(feature = "graph-go")]
     pub go: pedant_core::resolution::go::GoResolutionLimits,
     /// What one graph build may produce.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     pub graph_build: pedant_graph::GraphLimits,
     /// What one graph analysis may cost.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     pub graph_analysis: pedant_graph::GraphAnalysisLimits,
     /// What the bounded Rust graph cache may retain.
     #[cfg(feature = "graph-rust")]
@@ -106,7 +103,7 @@ pub struct CodeIntelligenceLimits {
 /// allowance so one query cannot walk a graph this index would not have
 /// retained, and the cache ceilings are set to a working set a live server can
 /// hold across revisions rather than to a fraction of one repository.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 impl Default for CodeIntelligenceLimits {
     fn default() -> Self {
         Self {

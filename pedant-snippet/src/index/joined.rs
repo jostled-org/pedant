@@ -24,7 +24,7 @@ pub(super) struct StatedStructures {
     pub(super) structures: Box<[CodeStructure]>,
     /// Where the definition each structure states sits, in report coordinates,
     /// absent for a declaration that states none.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     pub(super) definitions: Box<[Option<pedant_types::StructureSpan>]>,
 }
 
@@ -33,12 +33,12 @@ pub(super) struct Joined {
     /// The structures, each carrying its own graph memberships.
     pub(super) structures: Box<[CodeStructure]>,
     /// The same memberships, keyed by the graph node that states them.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     pub(super) nodes: Box<[super::membership::NodeMembership]>,
 }
 
 /// Seal each structure with the project graphs that state it.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub(super) fn of(
     files: &[FileRecord],
     stated: StatedStructures,
@@ -57,7 +57,7 @@ pub(super) fn of(
 }
 
 /// No graph producer is linked, so no structure states a graph membership.
-#[cfg(not(any(feature = "graph-rust", feature = "graph-go")))]
+#[cfg(not(feature = "_producer"))]
 pub(super) fn of(_: &[FileRecord], stated: StatedStructures, _: &[ProjectSlice]) -> Joined {
     Joined {
         structures: stated.structures,

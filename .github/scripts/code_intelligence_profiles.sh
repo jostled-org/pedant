@@ -4,7 +4,7 @@
 #
 # Sourced by every reader; run directly it lists itself and nothing else.
 #
-# `pedant-snippet` publishes seven language features and two graph producers, and
+# `pedant-snippet` publishes twelve language features and eleven graph producers, and
 # four separate authorities used to state which features each named profile
 # selects: the configuration matrix's compile arguments, its identity tokens,
 # its liveness arguments, and the dependency closure's row arguments. Every one
@@ -53,19 +53,18 @@
 if ! command -v cargo_feature_flags > /dev/null 2>&1; then
     CODE_INTELLIGENCE_PROFILES_DIR="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)" \
         || CODE_INTELLIGENCE_PROFILES_DIR=""
-    if [ -z "${CODE_INTELLIGENCE_PROFILES_DIR}" ] \
-        || [ ! -r "${CODE_INTELLIGENCE_PROFILES_DIR}/cargo_infrastructure.sh" ]; then
+    [ -n "${CODE_INTELLIGENCE_PROFILES_DIR}" ] \
+        && [ -r "${CODE_INTELLIGENCE_PROFILES_DIR}/cargo_infrastructure.sh" ] || {
         echo "error: cannot resolve the directory holding ${BASH_SOURCE[0]}" >&2
         exit 75
-    fi
+    }
     # shellcheck source-path=SCRIPTDIR
     # shellcheck source=cargo_infrastructure.sh
     . "${CODE_INTELLIGENCE_PROFILES_DIR}/cargo_infrastructure.sh" || exit 75
 fi
 
-# The thirteen profiles, in the order the plan names them: no feature, each of the
-# seven languages on its own, each resolved language, the combined selection, the
-# installed default, and everything at once.
+# No features, each grammar, each graph producer, a mixed selection, the
+# installed default, and all features.
 code_intelligence_profiles() {
     cat <<'PROFILES'
 snippet-no-features|none|
@@ -78,6 +77,20 @@ snippet-lang-bash|lang-bash|
 snippet-lang-kotlin|lang-kotlin|
 snippet-graph-rust|graph-rust|graph
 snippet-graph-go|graph-go|graph
+snippet-lang-cpp|lang-cpp|
+snippet-lang-cuda|lang-cuda|
+snippet-lang-hip|lang-hip|
+snippet-lang-java|lang-java|
+snippet-lang-csharp|lang-csharp|
+snippet-graph-ecmascript|graph-ecmascript|graph
+snippet-graph-python|graph-python|graph
+snippet-graph-cpp|graph-cpp|graph
+snippet-graph-cuda|graph-cuda|graph
+snippet-graph-hip|graph-hip|graph
+snippet-graph-java|graph-java|graph
+snippet-graph-kotlin|graph-kotlin|graph
+snippet-graph-csharp|graph-csharp|graph
+snippet-graph-bash|graph-bash|graph
 snippet-combined|graph-rust,graph-go,lang-typescript|graph
 snippet-default|default|graph
 snippet-all-features|all|graph
@@ -182,6 +195,10 @@ CODE_INTELLIGENCE_GRAMMARS=(
     tree-sitter-go
     tree-sitter-bash
     tree-sitter-kotlin-codanna
+    tree-sitter-cpp
+    tree-sitter-cuda
+    tree-sitter-java
+    tree-sitter-c-sharp
     tree-sitter-svelte-ng
 )
 CODE_INTELLIGENCE_GRAMMAR_RUNTIME="tree-sitter"
@@ -199,6 +216,10 @@ SNIPPET_GRAMMARS=(
     tree-sitter-go
     tree-sitter-bash
     tree-sitter-kotlin-codanna
+    tree-sitter-cpp
+    tree-sitter-cuda
+    tree-sitter-java
+    tree-sitter-c-sharp
 )
 
 # Every grammar one row does not link, in `CODE_INTELLIGENCE_NO_OTHER_GRAMMAR`.

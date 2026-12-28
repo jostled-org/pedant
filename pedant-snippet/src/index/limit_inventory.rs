@@ -25,7 +25,7 @@ use pedant_core::resolution::go::GoResolutionLimits;
 use pedant_core::resolution::rust::ResolutionLimits;
 #[cfg(feature = "graph-rust")]
 use pedant_graph::GraphCacheLimits;
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 use pedant_graph::{GraphAnalysisLimits, GraphLimits};
 use pedant_syntax::StructureInventoryLimits;
 
@@ -77,9 +77,9 @@ pub fn stated_ceilings(limits: &CodeIntelligenceLimits) -> Box<[(&'static str, u
         rust,
         #[cfg(feature = "graph-go")]
         go,
-        #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+        #[cfg(feature = "_producer")]
         graph_build,
-        #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+        #[cfg(feature = "_producer")]
         graph_analysis,
         #[cfg(feature = "graph-rust")]
         graph_cache,
@@ -102,7 +102,7 @@ pub fn stated_ceilings(limits: &CodeIntelligenceLimits) -> Box<[(&'static str, u
     let stated = stated.chain(rust_rows(rust));
     #[cfg(feature = "graph-go")]
     let stated = stated.chain(go_rows(go));
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     let stated = stated
         .chain(graph_build_rows(graph_build))
         .chain(graph_analysis_rows(graph_analysis));
@@ -193,7 +193,7 @@ fn go_rows(limits: GoResolutionLimits) -> [(&'static str, u64); 11] {
 }
 
 /// What one graph build may produce, read back through its own constructor.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 fn graph_build_rows(limits: GraphLimits) -> [(&'static str, u64); 3] {
     stated_accessors!(
         "graph_build",
@@ -211,7 +211,7 @@ fn graph_build_rows(limits: GraphLimits) -> [(&'static str, u64); 3] {
 }
 
 /// What one graph analysis may cost, read back through its own constructor.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 fn graph_analysis_rows(limits: GraphAnalysisLimits) -> [(&'static str, u64); 4] {
     stated_accessors!(
         "graph_analysis",

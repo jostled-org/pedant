@@ -42,11 +42,11 @@ pub(crate) fn requested(question: &Question) -> Requested<'_> {
         Question::Outline(args) => outline(args),
         Question::Read(args) => read(args),
         Question::At(args) => at(args),
-        #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+        #[cfg(feature = "_producer")]
         Question::Relations(args) => graph_queries::relations(args),
-        #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+        #[cfg(feature = "_producer")]
         Question::Path(args) => graph_queries::path(args),
-        #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+        #[cfg(feature = "_producer")]
         Question::Graph(args) => graph_queries::graph(args),
     }
 }
@@ -112,7 +112,7 @@ fn at(args: &AtArgs) -> Requested<'_> {
 ///
 /// Grouped in one module so the feature gate is written once rather than on
 /// three functions and their three call sites.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 mod graph_queries {
     use pedant_snippet::{AnalysisLimitRequest, ProjectHandle, StructureHandle};
 

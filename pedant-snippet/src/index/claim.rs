@@ -61,7 +61,7 @@ pub enum PagedQuery {
     /// `search_symbols`.
     Symbols,
     /// `query_relations`.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     Relations,
 }
 
@@ -71,7 +71,7 @@ impl PagedQuery {
         match self {
             Self::Projects => "list_projects",
             Self::Symbols => "search_symbols",
-            #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+            #[cfg(feature = "_producer")]
             Self::Relations => "query_relations",
         }
     }
@@ -102,23 +102,23 @@ pub enum QueryField {
     /// Where the next page starts.
     Offset,
     /// The revision-bound structure a graph walk starts at.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     Seed,
     /// The project whose graph a query selects, absent where it selects every
     /// graph the seed appears in.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     Project,
     /// Which way a relation walk follows an edge.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     Direction,
     /// Which edge kinds a graph query admits.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     EdgeKinds,
     /// Which edge certainties a graph query admits.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     Certainties,
     /// How many selected steps a relation walk may take.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     MaxDepth,
 }
 
@@ -134,17 +134,17 @@ impl QueryField {
             Self::PathPrefix => "path_prefix",
             Self::PageSize => "page_size",
             Self::Offset => "offset",
-            #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+            #[cfg(feature = "_producer")]
             Self::Seed => "seed",
-            #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+            #[cfg(feature = "_producer")]
             Self::Project => "project",
-            #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+            #[cfg(feature = "_producer")]
             Self::Direction => "direction",
-            #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+            #[cfg(feature = "_producer")]
             Self::EdgeKinds => "edge_kinds",
-            #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+            #[cfg(feature = "_producer")]
             Self::Certainties => "certainties",
-            #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+            #[cfg(feature = "_producer")]
             Self::MaxDepth => "max_depth",
         }
     }
@@ -287,7 +287,7 @@ impl RevisionClaimInput<'_> {
 /// It enters every claim as its own input, so a change to the framing or to the
 /// input registry can be stated rather than inferred from identities that
 /// silently stopped matching.
-pub(crate) const CLAIM_SCHEMA_VERSION: u32 = 2;
+pub(crate) const CLAIM_SCHEMA_VERSION: u32 = 3;
 
 /// One revision claim, accumulated in the order its inputs are written.
 pub struct RevisionClaim {

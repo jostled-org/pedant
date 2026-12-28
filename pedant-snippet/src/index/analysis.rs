@@ -43,7 +43,7 @@ pub(crate) enum SliceAnalysis<'graph> {
         held: pedant_graph::CachedGraphAnalysis,
     },
     /// A Go graph the direct builder produced, analyzed in place.
-    #[cfg(feature = "graph-go")]
+    #[cfg(feature = "_direct")]
     Direct(pedant_graph::GraphAnalysis<'graph>),
 }
 
@@ -73,7 +73,7 @@ impl<'graph> SliceAnalysis<'graph> {
                 graph: cached.graph(),
                 held: cached.analyze(selection, limits)?,
             }),
-            #[cfg(feature = "graph-go")]
+            #[cfg(feature = "_direct")]
             RetainedGraph::Direct(graph) => {
                 pedant_graph::GraphAnalysis::new(graph, selection, limits).map(Self::Direct)
             }
@@ -85,7 +85,7 @@ impl<'graph> SliceAnalysis<'graph> {
         match self {
             #[cfg(feature = "graph-rust")]
             Self::Reused { graph, .. } => graph,
-            #[cfg(feature = "graph-go")]
+            #[cfg(feature = "_direct")]
             Self::Direct(held) => held.graph(),
         }
     }
@@ -95,7 +95,7 @@ impl<'graph> SliceAnalysis<'graph> {
         match self {
             #[cfg(feature = "graph-rust")]
             Self::Reused { held, .. } => held.limits(),
-            #[cfg(feature = "graph-go")]
+            #[cfg(feature = "_direct")]
             Self::Direct(held) => held.limits(),
         }
     }
@@ -120,7 +120,7 @@ impl<'graph> SliceAnalysis<'graph> {
         match self {
             #[cfg(feature = "graph-rust")]
             Self::Reused { held, .. } => held.subgraph(seed, depth, direction),
-            #[cfg(feature = "graph-go")]
+            #[cfg(feature = "_direct")]
             Self::Direct(held) => held.subgraph(seed, depth, direction).map(Arc::new),
         }
     }
@@ -135,7 +135,7 @@ impl<'graph> SliceAnalysis<'graph> {
         match self {
             #[cfg(feature = "graph-rust")]
             Self::Reused { held, .. } => held.neighbors(seed, depth, direction),
-            #[cfg(feature = "graph-go")]
+            #[cfg(feature = "_direct")]
             Self::Direct(held) => held.neighbors(seed, depth, direction).map(Arc::from),
         }
     }
@@ -154,7 +154,7 @@ impl<'graph> SliceAnalysis<'graph> {
         match self {
             #[cfg(feature = "graph-rust")]
             Self::Reused { held, .. } => held.path(source, target),
-            #[cfg(feature = "graph-go")]
+            #[cfg(feature = "_direct")]
             Self::Direct(held) => held.path(source, target).map(|found| found.map(Arc::new)),
         }
     }
@@ -164,7 +164,7 @@ impl<'graph> SliceAnalysis<'graph> {
         match self {
             #[cfg(feature = "graph-rust")]
             Self::Reused { held, .. } => held.degree_centrality(),
-            #[cfg(feature = "graph-go")]
+            #[cfg(feature = "_direct")]
             Self::Direct(held) => Arc::from(held.degree_centrality()),
         }
     }
@@ -180,7 +180,7 @@ impl<'graph> SliceAnalysis<'graph> {
         match self {
             #[cfg(feature = "graph-rust")]
             Self::Reused { held, .. } => held.betweenness_centrality(),
-            #[cfg(feature = "graph-go")]
+            #[cfg(feature = "_direct")]
             Self::Direct(held) => held.betweenness_centrality().map(Arc::from),
         }
     }
@@ -190,7 +190,7 @@ impl<'graph> SliceAnalysis<'graph> {
         match self {
             #[cfg(feature = "graph-rust")]
             Self::Reused { held, .. } => held.strongly_connected_components(),
-            #[cfg(feature = "graph-go")]
+            #[cfg(feature = "_direct")]
             Self::Direct(held) => Arc::new(held.strongly_connected_components()),
         }
     }
@@ -200,7 +200,7 @@ impl<'graph> SliceAnalysis<'graph> {
         match self {
             #[cfg(feature = "graph-rust")]
             Self::Reused { held, .. } => held.condensation(),
-            #[cfg(feature = "graph-go")]
+            #[cfg(feature = "_direct")]
             Self::Direct(held) => Arc::new(held.condensation()),
         }
     }
@@ -210,7 +210,7 @@ impl<'graph> SliceAnalysis<'graph> {
         match self {
             #[cfg(feature = "graph-rust")]
             Self::Reused { held, .. } => held.divergence(),
-            #[cfg(feature = "graph-go")]
+            #[cfg(feature = "_direct")]
             Self::Direct(held) => Arc::new(held.divergence()),
         }
     }

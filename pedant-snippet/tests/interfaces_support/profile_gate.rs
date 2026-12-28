@@ -31,7 +31,16 @@ macro_rules! complete_profile {
                 feature = "lang-bash",
                 feature = "lang-kotlin",
                 feature = "graph-rust",
-                feature = "graph-go"
+                feature = "graph-go",
+                feature = "graph-ecmascript",
+                feature = "graph-python",
+                feature = "graph-bash",
+                feature = "graph-kotlin",
+                feature = "graph-java",
+                feature = "graph-csharp",
+                feature = "graph-cuda",
+                feature = "graph-hip",
+                feature = "graph-cpp"
             ))]
             $item
         )*

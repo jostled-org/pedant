@@ -17,6 +17,8 @@ mod extract;
 #[cfg_attr(docsrs, doc(cfg(feature = "ts-go")))]
 pub mod go;
 mod language;
+#[cfg(feature = "local-facts")]
+pub mod local;
 mod location;
 mod span;
 mod structure;
@@ -33,7 +35,7 @@ pub use extract::enclosing_unit;
 #[cfg(feature = "rust")]
 #[cfg_attr(docsrs, doc(cfg(feature = "rust")))]
 pub use extract::invalidate_parser_cache;
-pub use language::{SyntaxLanguage, syntax_language};
+pub use language::{SyntaxLanguage, navigation_only, syntax_language};
 pub use location::Location;
 // The shared language enum is part of this crate's public surface already —
 // `detect_language` returns it and `SyntaxLanguage` converts from it — so a

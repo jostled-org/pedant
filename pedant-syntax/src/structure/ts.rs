@@ -131,9 +131,24 @@ pub(super) fn inventory<'source>(
     language: SyntaxLanguage,
     limits: StructureInventoryLimits,
 ) -> Result<StructureInventory<'source>, StructureError> {
+    observed(root, source, language, limits, |_, _, _| Ok(()))
+}
+
+/// Retain binding facts using the declaration ordinals of this walk.
+pub(crate) fn observed<'source, 'tree>(
+    root: Node<'tree>,
+    source: &'source str,
+    language: SyntaxLanguage,
+    limits: StructureInventoryLimits,
+    mut observe: impl FnMut(
+        Node<'tree>,
+        Option<u32>,
+        Option<(u32, Node<'tree>)>,
+    ) -> Result<(), StructureError>,
+) -> Result<StructureInventory<'source>, StructureError> {
     let mut builder = InventoryBuilder::new(source, limits);
     let mut module = FileModule::opened(language);
-    walk(root, language, &mut module, &mut builder)?;
+    walk(root, language, &mut module, &mut builder, &mut observe)?;
     module.close(&mut builder)?;
     Ok(builder.seal(language))
 }
@@ -143,11 +158,16 @@ pub(super) fn inventory<'source>(
 /// Iterative rather than recursive: the depth ceiling is a caller's value, so a
 /// permissive one would otherwise turn a deep source into a stack overflow
 /// instead of a refusal.
-fn walk<'source>(
-    root: Node<'_>,
+fn walk<'source, 'tree>(
+    root: Node<'tree>,
     language: SyntaxLanguage,
     module: &mut FileModule,
     builder: &mut InventoryBuilder<'source>,
+    observe: &mut impl FnMut(
+        Node<'tree>,
+        Option<u32>,
+        Option<(u32, Node<'tree>)>,
+    ) -> Result<(), StructureError>,
 ) -> Result<(), StructureError> {
     let bytes = builder.source().as_bytes();
     let mut cursor = root.walk();
@@ -167,6 +187,8 @@ fn walk<'source>(
             false => recognizer.visit(node, depth),
         };
         at_root = false;
+        let enclosing = open.last().map(|owner| owner.structure);
+        let mut named = None;
         if let Some(structure) = found {
             let name = structure.name.map(|named| node_text(named, bytes));
             let owner = module.owner(&open, &structure.bytes, builder)?;
@@ -177,11 +199,13 @@ fn walk<'source>(
                 structure.lines,
                 owner,
             )?;
+            named = structure.name.map(|name| (position, name));
             open.push(OpenOwner {
                 depth,
                 structure: position,
             });
         }
+        observe(node, enclosing, named)?;
         match descend(&mut cursor, depth, builder)? {
             Some(child) => depth = child,
             // This walk closes an owner by comparing the level it was

@@ -46,6 +46,7 @@ pub const PRODUCTION_SOURCES: &[&str] = &[
     "src/id.rs",
     "src/lib.rs",
     "src/limits.rs",
+    "src/local.rs",
     "src/node.rs",
     "src/projection/assembly.rs",
     "src/projection/draft.rs",
@@ -265,6 +266,10 @@ pub const SOURCES: &[Source] = &[
     Source {
         path: "src/limits.rs",
         text: include_str!("../../src/limits.rs"),
+    },
+    Source {
+        path: "src/local.rs",
+        text: include_str!("../../src/local.rs"),
     },
     Source {
         path: "src/node.rs",

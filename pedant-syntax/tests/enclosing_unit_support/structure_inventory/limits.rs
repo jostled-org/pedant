@@ -413,6 +413,11 @@ fn declaration(language: SyntaxLanguage, name: &str) -> Option<String> {
         SyntaxLanguage::Go
         | SyntaxLanguage::JavaScript
         | SyntaxLanguage::TypeScript
-        | SyntaxLanguage::Tsx => None,
+        | SyntaxLanguage::Tsx
+        | SyntaxLanguage::Cpp
+        | SyntaxLanguage::Cuda
+        | SyntaxLanguage::Hip
+        | SyntaxLanguage::Java
+        | SyntaxLanguage::CSharp => None,
     }
 }

@@ -323,14 +323,28 @@ fn assert_gated_edge(gated: &GatedEdge) {
         "exactly the modelled features of {consumer} select {dependency}"
     );
 
-    let default = default_features(manifest);
-    let selected: Box<[&&str]> = modelled
+    let mut reachable: BTreeSet<_> = default_features(manifest)
         .iter()
-        .filter(|feature| default.iter().any(|selects| *selects == **feature))
+        .map(|s| s.to_string())
         .collect();
+    loop {
+        let before = reachable.len();
+        for feature in feature_table(manifest, consumer).keys() {
+            if reachable.contains(feature) {
+                reachable.extend(
+                    feature_selection(manifest, consumer, feature)
+                        .iter()
+                        .map(|s| s.to_string()),
+                );
+            }
+        }
+        if before == reachable.len() {
+            break;
+        }
+    }
+    let selected = modelled.iter().any(|feature| reachable.contains(*feature));
     assert_eq!(
-        !selected.is_empty(),
-        *default_on,
+        selected, *default_on,
         "{consumer}'s default selection of {dependency} changed; it selects {selected:?}"
     );
 }

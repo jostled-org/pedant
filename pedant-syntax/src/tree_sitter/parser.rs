@@ -170,6 +170,26 @@ fn grammar(language: SyntaxLanguage) -> Option<::tree_sitter::Language> {
     match language {
         // Rust parses through `syn`; it selects no grammar in any build.
         SyntaxLanguage::Rust => None,
+        #[cfg(feature = "ts-csharp")]
+        SyntaxLanguage::CSharp => Some(tree_sitter_c_sharp::LANGUAGE.into()),
+        #[cfg(not(feature = "ts-csharp"))]
+        SyntaxLanguage::CSharp => None,
+        #[cfg(feature = "ts-java")]
+        SyntaxLanguage::Java => Some(tree_sitter_java::LANGUAGE.into()),
+        #[cfg(not(feature = "ts-java"))]
+        SyntaxLanguage::Java => None,
+        #[cfg(feature = "ts-hip")]
+        SyntaxLanguage::Hip => Some(tree_sitter_cuda::LANGUAGE.into()),
+        #[cfg(not(feature = "ts-hip"))]
+        SyntaxLanguage::Hip => None,
+        #[cfg(feature = "ts-cuda")]
+        SyntaxLanguage::Cuda => Some(tree_sitter_cuda::LANGUAGE.into()),
+        #[cfg(not(feature = "ts-cuda"))]
+        SyntaxLanguage::Cuda => None,
+        #[cfg(feature = "ts-cpp")]
+        SyntaxLanguage::Cpp => Some(tree_sitter_cpp::LANGUAGE.into()),
+        #[cfg(not(feature = "ts-cpp"))]
+        SyntaxLanguage::Cpp => None,
         #[cfg(feature = "ts-python")]
         SyntaxLanguage::Python => Some(tree_sitter_python::LANGUAGE.into()),
         #[cfg(not(feature = "ts-python"))]

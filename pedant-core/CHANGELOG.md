@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Resolve calls and imports within bounded local source snapshots with the optional `local-resolution` feature.
+
 ### Fixed
 
 - Resolve explicit Rust imports in lexical scope and attribute capability evidence to the written import or expression.

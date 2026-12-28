@@ -124,7 +124,8 @@ impl Vocabulary {
             SymbolKind::TypeAlias => Some((DefinitionCategory::Type, &self.type_alias)),
             SymbolKind::Constant => Some((DefinitionCategory::Value, &self.constant)),
             SymbolKind::Static => Some((DefinitionCategory::Value, &self.static_declaration)),
-            SymbolKind::Package
+            SymbolKind::Class
+            | SymbolKind::Package
             | SymbolKind::Interface
             | SymbolKind::DefinedType
             | SymbolKind::Variable

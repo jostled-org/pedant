@@ -20,6 +20,8 @@ use super::file_inventory::FileInventory;
 /// One admitted physical source: its text, its digest, and what it declares.
 #[derive(Clone, Debug)]
 pub(crate) struct StoredSource {
+    #[cfg(all(feature = "_local", feature = "_producer"))]
+    pub(super) local: Option<Arc<pedant_syntax::local::FileFacts>>,
     text: Arc<str>,
     digest: [u8; 32],
     language: Language,
@@ -27,7 +29,7 @@ pub(crate) struct StoredSource {
     /// Where the definition each structure states sits, as its own language
     /// owner named it. Empty for a source no resolver reads, because a
     /// syntax-only outline has no report to join to.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     definitions: Arc<[Option<pedant_types::StructureSpan>]>,
     #[cfg(feature = "graph-rust")]
     rust: Option<Arc<pedant_core::resolution::rust::RustFileInventory>>,
@@ -41,15 +43,30 @@ impl StoredSource {
         text: Arc<str>,
         digest: [u8; 32],
         language: Language,
-        structures: Box<[StructureRecord]>,
+        inventory: super::syntax::Inventory,
     ) -> Self {
+        #[cfg(all(feature = "_local", feature = "_producer"))]
+        let definitions = match inventory.facts.as_deref() {
+            None => Arc::from([]),
+            Some(facts) => {
+                let mut spans = vec![None; inventory.structures.len()];
+                for declaration in &facts.declarations {
+                    spans[declaration.ordinal as usize] = Some(declaration.site.span);
+                }
+                spans.into()
+            }
+        };
         Self {
             text,
             digest,
             language,
-            structures: structures.into(),
-            #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+            structures: inventory.structures.into(),
+            #[cfg(all(feature = "_local", feature = "_producer"))]
+            local: inventory.facts,
+            #[cfg(all(feature = "_producer", not(feature = "_local")))]
             definitions: Arc::from([]),
+            #[cfg(all(feature = "_local", feature = "_producer"))]
+            definitions,
             #[cfg(feature = "graph-rust")]
             rust: None,
             #[cfg(feature = "graph-go")]
@@ -80,6 +97,8 @@ impl StoredSource {
                 .map(|position| inventory.definition_span(position))
                 .collect(),
             structures: Arc::from(structures),
+            #[cfg(all(feature = "_local", feature = "_producer"))]
+            local: None,
             #[cfg(feature = "graph-rust")]
             rust: None,
             #[cfg(feature = "graph-go")]
@@ -157,7 +176,7 @@ impl StoredSource {
     /// Absent for a source no resolver read and for a declaration that states
     /// no definition, which are the two ways a structure has no graph node to
     /// be joined to.
-    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+    #[cfg(feature = "_producer")]
     pub(crate) fn definition_span(&self, position: usize) -> Option<pedant_types::StructureSpan> {
         self.definitions.get(position).copied().flatten()
     }

@@ -9,7 +9,7 @@ use crate::command::Output;
 use crate::failure::Failure;
 use crate::journeys::envelopes;
 use crate::journeys::fixture::{
-    Fixture, PYTHON_BUILD, RUST_BINARY_UNIT, RUST_LIBRARY_UNIT, RUST_MAIN, RUST_MAKE,
+    Fixture, ISOLATED_RUST, RUST_BINARY_UNIT, RUST_LIBRARY_UNIT, RUST_MAIN, RUST_MAKE,
 };
 use crate::journeys::outcome::{
     assert_answer, assert_one_text_row_per, assert_states_something, assert_usage_error, refusal,
@@ -173,7 +173,7 @@ async fn refused(fixture: &Fixture) -> Result<Refused, Failure> {
     let revision = fixture.revision_text();
     let make = fixture.structure(RUST_MAKE).to_string();
     let main = fixture.structure(RUST_MAIN).to_string();
-    let python = fixture.structure(PYTHON_BUILD).to_string();
+    let isolated = fixture.structure(ISOLATED_RUST).to_string();
 
     Ok(Refused {
         unavailable: run(
@@ -181,7 +181,7 @@ async fn refused(fixture: &Fixture) -> Result<Refused, Failure> {
             &[
                 "relations",
                 &revision,
-                &python,
+                &isolated,
                 "--direction",
                 "outgoing",
                 "--edge-kind",

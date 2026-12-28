@@ -33,23 +33,43 @@ use super::profile;
 ///
 /// A path whose grammar the substrate names is refused the same way, and it is
 /// the same fact: this build links no inventory that reads it.
+pub(super) struct Inventory {
+    pub structures: Box<[StructureRecord]>,
+    #[cfg(all(feature = "_local", feature = "_producer"))]
+    pub facts: Option<Arc<pedant_syntax::local::FileFacts>>,
+}
+
 pub(crate) fn inventory(
     path: &Arc<str>,
     language: Language,
     text: &str,
     limits: StructureInventoryLimits,
     remaining_structures: u64,
-) -> Result<Box<[StructureRecord]>, CodeIntelligenceError> {
+) -> Result<Inventory, CodeIntelligenceError> {
     if !profile::reads(language) {
         return Err(unavailable(path));
     }
-    let Some(stated) = grammar(path, text) else {
-        return Err(unavailable(path));
+    let stated = match path.ends_with(".h") && language == Language::Cpp {
+        true => SyntaxLanguage::Cpp,
+        false => grammar(path, text).ok_or_else(|| unavailable(path))?,
     };
     let clamped = clamp(limits, remaining_structures)?;
+    #[cfg(all(feature = "_local", feature = "_producer"))]
+    if profile::resolves(language) && !matches!(language, Language::Rust | Language::Go) {
+        let (structures, facts) = pedant_syntax::local::facts(text, stated, clamped)
+            .map_err(|error| inventory_fault(path, error, limits, remaining_structures))?;
+        return Ok(Inventory {
+            structures,
+            facts: Some(Arc::new(facts)),
+        });
+    }
     let walked = structure_inventory(text, stated, clamped)
         .map_err(|error| inventory_fault(path, error, limits, remaining_structures))?;
-    Ok(walked.retained())
+    Ok(Inventory {
+        structures: walked.retained(),
+        #[cfg(all(feature = "_local", feature = "_producer"))]
+        facts: None,
+    })
 }
 
 /// This build links no structure inventory for one source's language.

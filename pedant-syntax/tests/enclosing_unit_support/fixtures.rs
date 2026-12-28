@@ -425,6 +425,16 @@ pub const KOTLIN: Fixture = Fixture {
 /// so a build links exactly the fixtures it links backends for.
 #[cfg(any(feature = "rust", feature = "_ts"))]
 pub const ENABLED: &[Fixture] = &[
+    #[cfg(feature = "ts-csharp")]
+    compiled_fixture(SyntaxLanguage::CSharp),
+    #[cfg(feature = "ts-java")]
+    compiled_fixture(SyntaxLanguage::Java),
+    #[cfg(feature = "ts-hip")]
+    compiled_fixture(SyntaxLanguage::Hip),
+    #[cfg(feature = "ts-cuda")]
+    compiled_fixture(SyntaxLanguage::Cuda),
+    #[cfg(feature = "ts-cpp")]
+    compiled_fixture(SyntaxLanguage::Cpp),
     #[cfg(feature = "rust")]
     RUST,
     #[cfg(feature = "ts-python")]
@@ -442,3 +452,25 @@ pub const ENABLED: &[Fixture] = &[
     #[cfg(feature = "ts-kotlin")]
     KOTLIN,
 ];
+
+#[cfg(any(
+    feature = "ts-cpp",
+    feature = "ts-cuda",
+    feature = "ts-hip",
+    feature = "ts-java",
+    feature = "ts-csharp"
+))]
+pub(crate) const fn compiled_fixture(language: SyntaxLanguage) -> Fixture {
+    Fixture {
+        language,
+        source: "// outside\nclass A {\nint run(){\n  // héllo\n  return 1;\n}\n};\n",
+        outside: "outside",
+        target: Row {
+            needle: "return 1;",
+            kind: SourceUnitKind::Method,
+            name: Some("run"),
+            span: LineSpan { start: 3, end: 6 },
+            text: "int run(){\n  // héllo\n  return 1;\n}",
+        },
+    }
+}

@@ -13,7 +13,7 @@
 
 use std::sync::Arc;
 
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 use pedant_graph::{GraphBuildError, GraphCollection};
 #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
 use pedant_types::ResolutionReportError;
@@ -23,6 +23,7 @@ use super::error::{CapacityCollection, CapacityOwner, CodeIntelligenceError, cap
 use super::issue::{IssueCode, IssueStage};
 use super::limits::CodeIntelligenceLimits;
 use super::project::{ProjectId, ProjectKey, ProjectSlice};
+#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
 use super::seal::AdmittedAuthority;
 
 /// One resolved slice, before it is given its dense identity.
@@ -47,11 +48,13 @@ pub(crate) struct SliceFailure {
     pub(crate) reason: Box<str>,
     /// The package manifest whose unit produced this refusal, when one loaded
     /// project contains enough information to name it.
+    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
     required_manifest: Option<Arc<str>>,
     /// The typed capacity refusal hidden by a loader's fault vocabulary.
     capacity: Option<CodeIntelligenceError>,
     /// A manifest changed between the load that parsed it and the snapshot
     /// that checked it, so the build read two versions of one file.
+    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
     edited: bool,
 }
 
@@ -66,8 +69,10 @@ impl SliceFailure {
             stage,
             code: IssueCode::of_stage(stage),
             reason: reason.to_string().into_boxed_str(),
+            #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
             required_manifest: None,
             capacity: None,
+            #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
             edited: false,
         }
     }
@@ -78,8 +83,10 @@ impl SliceFailure {
             stage,
             code: IssueCode::of_stage(stage),
             reason: error.to_string().into_boxed_str(),
+            #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
             required_manifest: None,
             capacity: Some(error),
+            #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
             edited: false,
         }
     }
@@ -111,6 +118,7 @@ impl SliceFailure {
     /// in its own doc comment over its own copy of one `or_else`, which is two
     /// chances for one of them to prefer the other way round and report a
     /// ceiling that is not the one that ended the snapshot.
+    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
     pub(crate) fn from_provider(
         stage: IssueStage,
         provider: Option<CodeIntelligenceError>,
@@ -152,17 +160,20 @@ impl SliceFailure {
     }
 
     /// Whether this refusal is an edit that landed during the build.
+    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
     pub(crate) fn is_edited_during_build(&self) -> bool {
         self.edited
     }
 
     /// The package manifest whose unit produced this refusal, when known.
+    #[cfg(any(feature = "graph-rust", feature = "graph-go"))]
     pub(crate) fn required_manifest(&self) -> Option<&str> {
         self.required_manifest.as_deref()
     }
 }
 
 /// Everything one authority produced.
+#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
 pub(crate) struct Selection {
     /// The slices, in the order the language owner emitted them.
     pub(crate) slices: Vec<PendingSlice>,
@@ -182,6 +193,7 @@ pub(crate) struct Selection {
     pub(crate) failures: Vec<SliceFailure>,
 }
 
+#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
 impl Selection {
     /// An authority that produced nothing but this one refusal.
     pub(crate) fn refused(failure: SliceFailure) -> Self {
@@ -283,7 +295,7 @@ pub(crate) fn report_capacity(
 /// The graph builder states one ceiling variant today and names the collection
 /// inside it; a second one added beside it must be placed here rather than
 /// reported as the prose refusal a join failure states.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub(crate) fn graph_capacity(
     error: &GraphBuildError,
     admission: &super::graph_budget::GraphAdmission,
@@ -334,7 +346,7 @@ pub(crate) fn graph_capacity(
 /// type. Two copies were byte-for-byte identical, which is what the ledger's
 /// acceptance of the `of_read` twins explicitly is not — those each name their
 /// own language's variants, and this one names none.
-#[cfg(any(feature = "graph-rust", feature = "graph-go"))]
+#[cfg(feature = "_producer")]
 pub(crate) fn graph_failure(
     error: GraphBuildError,
     admission: &super::graph_budget::GraphAdmission,

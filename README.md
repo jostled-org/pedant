@@ -339,7 +339,7 @@ Tools: `query_capabilities`, `query_gate_verdicts`, `query_violations`, `search_
 
 ### pedant-snippet
 
-`pedant-snippet` indexes one repository and answers navigation questions about it. It parses Rust, Python, JavaScript, TypeScript, TSX, Go, Bash, and Kotlin. The server rebuilds the index as the tree changes, so an answer describes the repository as it is.
+`pedant-snippet` indexes one repository and answers navigation questions across the languages listed below. The server rebuilds the index as the tree changes.
 
 ```bash
 cargo install pedant-snippet
@@ -366,15 +366,32 @@ pedant-snippet search make --mode exact
 
 `--root` defaults to the working directory and `--format` defaults to `json`. Both transports call the same library operation and serialize what it returns, so a CLI answer and a tool answer to one question are the same bytes.
 
-Every language and both graph producers are default features, so an installed binary answers all eight questions. A build that selects no graph producer serves the first five and advertises no others.
+The default build supports **search, outline, exact reads, point lookup, callers and callees** in all twelve languages below. To find callers, use `relations` (`query_relations` over MCP) with incoming call edges. Select outgoing edges for callees. Use `list-projects` to see the scope of each answer.
 
-Rust and Go projects are graph-backed, so `relations`, `path`, and `graph` answer from a resolved project graph. JavaScript, TypeScript, Python, Bash, and Kotlin are syntax-only: search, outline, read, and point lookup are complete for them, and a graph request over one of them returns typed syntax-only coverage rather than an empty answer that reads as "no callers". Their graph extractors are later work and change no command, tool, or index.
+| Language | Files | Graph feature | How Pedant finds targets |
+| --- | --- | --- | --- |
+| **Rust** | `.rs` | `graph-rust` | Cargo targets and their module trees |
+| **Go** | `.go` | `graph-go` | Packages in Go modules |
+| **TypeScript** | `.ts`, `.tsx`, `.mts`, `.cts` | `graph-ecmascript` | Local declarations, relative imports and re-exports. JSX components are references |
+| **JavaScript** | `.js`, `.jsx`, `.mjs`, `.cjs` | `graph-ecmascript` | Local declarations, relative imports and literal CommonJS bindings |
+| **Python** | `.py` | `graph-python` | Lexical scopes and local package imports under the nearest `pyproject.toml` or repository root |
+| **C++** | `.cpp`, `.cc`, `.cxx`, `.C`, `.hpp`, `.hh`, `.hxx`, `.ipp`, `.inl` | `graph-cpp` | Qualified names and quoted includes. Only an included `.h` joins the graph |
+| **CUDA** | `.cu`, `.cuh` | `graph-cuda` | C++ lookup plus kernel launches |
+| **HIP** | `.hip` | `graph-hip` | CUDA-compatible launches. A literal kernel passed to `hipLaunchKernelGGL` is a possible target |
+| **Java** | `.java` | `graph-java` | Packages, classes and explicit imports within a Java source set |
+| **Kotlin** | `.kt`, `.kts` | `graph-kotlin` | Packages, classes, objects and renamed imports within a Kotlin source set |
+| **C#** | `.cs` | `graph-csharp` | Namespaces, partial types and imports under the nearest `.csproj` |
+| **Bash** | `.sh`, `.bash`, `.zsh` | `graph-bash` | Shell functions and literal `source` or `.` paths. Runtime working directories make sourced calls possible |
+
+Local lookup also works without a manifest. A directory project uses only indexed files and requires lexical or import evidence. A bare name in an unrelated script supplies no evidence. Script projects read `tsconfig.json` and `jsconfig.json` with comments and trailing commas. They use `files`, `include`, `exclude` and `compilerOptions.allowJs` to select sources. No package installation, build evaluation or runtime binding lookup takes place. Cross-language bindings such as Python extensions are outside this graph.
+
+Call edges carry `resolved` or `possible` certainty. Templates, overloads, macro expansion and dynamic dispatch can leave several candidates or none. Inspect `call_gaps` for the reasons behind selected possible calls and `unresolved` for unlinked sites. Incoming queries retain seed-specific `incoming_gaps` even when the certainty filter hides a possible edge. For the local producers, `unassigned_calls` counts unlinked calls by reason across the project. These counts warn that callers may be missing without attributing them to this declaration. JSON omits empty warning fields. Text rows show incoming reasons after the unresolved count, followed by any per-call reasons and project counts.
+
+A build with only `lang-*` grammars serves the five navigation commands. A mixed build reports `syntax_only` when a declaration has no graph project. A missing project, a partial parse or an uncertain answer cannot establish that a declaration is unused.
 
 Rust caller queries can report `coverage: possible` when attributes may hide callers. For example, `kernels::add_one::AddOne::new()` can yield a possible call to an attributed `add_one` if ordinary lookup fails and no competing owner exists. Pedant does not expand the macro. A direct call keeps its own certainty.
 
-Incoming and bidirectional walks that include calls return `"incoming_gaps": ["macro_expansion"]` for such declarations, even with only resolved edges selected. JSON omits the field when empty. The final tab-separated column of a text relation row lists incoming gaps after the unresolved count and uses `-` for none. A selected possible edge also limits neighborhood coverage to `possible`. An empty result cannot prove a function is unused.
-
-The index reads source files and does nothing else. It writes no file, spawns no process, opens no socket, and invokes no language server or toolchain, so it is safe to point at a repository you did not author.
+The index reads repository files without writing files, spawning processes, opening sockets or invoking language servers.
 
 ## Configuration
 

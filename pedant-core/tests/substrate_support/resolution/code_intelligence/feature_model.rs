@@ -31,8 +31,22 @@ pub(crate) const FEATURE_ROWS: &[FeatureRow] = &[
             "lang-python",
             "lang-bash",
             "lang-kotlin",
+            "lang-cpp",
+            "lang-cuda",
+            "lang-hip",
+            "lang-java",
+            "lang-csharp",
             "graph-rust",
             "graph-go",
+            "graph-ecmascript",
+            "graph-python",
+            "graph-cpp",
+            "graph-cuda",
+            "graph-hip",
+            "graph-java",
+            "graph-kotlin",
+            "graph-csharp",
+            "graph-bash",
         ],
     },
     FeatureRow {
@@ -64,17 +78,84 @@ pub(crate) const FEATURE_ROWS: &[FeatureRow] = &[
         selects: &["pedant-syntax/ts-kotlin"],
     },
     FeatureRow {
+        feature: "_graph",
+        selects: &["dep:pedant-core", "dep:pedant-graph"],
+    },
+    FeatureRow {
+        feature: "lang-cpp",
+        selects: &["pedant-syntax/ts-cpp"],
+    },
+    FeatureRow {
+        feature: "lang-cuda",
+        selects: &["pedant-syntax/ts-cuda"],
+    },
+    FeatureRow {
+        feature: "lang-hip",
+        selects: &["pedant-syntax/ts-hip"],
+    },
+    FeatureRow {
+        feature: "lang-java",
+        selects: &["pedant-syntax/ts-java"],
+    },
+    FeatureRow {
+        feature: "lang-csharp",
+        selects: &["pedant-syntax/ts-csharp"],
+    },
+    FeatureRow {
+        feature: "graph-cpp",
+        selects: &["lang-cpp", "_local", "_producer"],
+    },
+    FeatureRow {
+        feature: "graph-python",
+        selects: &["lang-python", "_local", "_producer"],
+    },
+    FeatureRow {
+        feature: "graph-java",
+        selects: &["lang-java", "_local", "_producer"],
+    },
+    FeatureRow {
+        feature: "graph-kotlin",
+        selects: &["lang-kotlin", "_local", "_producer"],
+    },
+    FeatureRow {
+        feature: "graph-csharp",
+        selects: &["lang-csharp", "_local", "_producer"],
+    },
+    FeatureRow {
+        feature: "graph-bash",
+        selects: &["lang-bash", "_local", "_producer"],
+    },
+    FeatureRow {
+        feature: "_producer",
+        selects: &["_graph"],
+    },
+    FeatureRow {
+        feature: "_direct",
+        selects: &["_graph"],
+    },
+    FeatureRow {
+        feature: "_local",
+        selects: &["_direct", "pedant-graph/local"],
+    },
+    FeatureRow {
         feature: "graph-rust",
-        selects: &["lang-rust", "dep:pedant-core", "dep:pedant-graph"],
+        selects: &["lang-rust", "_producer"],
     },
     FeatureRow {
         feature: "graph-go",
-        selects: &[
-            "lang-go",
-            "dep:pedant-core",
-            "dep:pedant-graph",
-            "pedant-graph/go",
-        ],
+        selects: &["lang-go", "_producer", "_direct", "pedant-graph/go"],
+    },
+    FeatureRow {
+        feature: "graph-ecmascript",
+        selects: &["lang-typescript", "lang-javascript", "_local", "_producer"],
+    },
+    FeatureRow {
+        feature: "graph-cuda",
+        selects: &["lang-cuda", "graph-cpp"],
+    },
+    FeatureRow {
+        feature: "graph-hip",
+        selects: &["lang-hip", "graph-cpp"],
     },
     FeatureRow {
         feature: "test-support",
@@ -92,10 +173,27 @@ pub(crate) const LANGUAGE_FEATURES: &[&str] = &[
     "lang-python",
     "lang-bash",
     "lang-kotlin",
+    "lang-cpp",
+    "lang-cuda",
+    "lang-hip",
+    "lang-java",
+    "lang-csharp",
 ];
 
 /// The two graph-producer features.
-pub(crate) const GRAPH_FEATURES: &[&str] = &["graph-rust", "graph-go"];
+pub(crate) const GRAPH_FEATURES: &[&str] = &[
+    "graph-rust",
+    "graph-go",
+    "graph-ecmascript",
+    "graph-python",
+    "graph-cpp",
+    "graph-cuda",
+    "graph-hip",
+    "graph-java",
+    "graph-kotlin",
+    "graph-csharp",
+    "graph-bash",
+];
 
 /// Feature names no `pedant-snippet` row may select, at any depth of spelling.
 ///
@@ -109,5 +207,4 @@ pub(crate) const FORBIDDEN_FEATURE_FRAGMENTS: &[&str] = &[
     "ra_ap",
     "line-index",
     "resolution-test-support",
-    "ecmascript",
 ];

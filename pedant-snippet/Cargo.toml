@@ -20,7 +20,7 @@ path = "src/main.rs"
 test-support = []
 
 # What `cargo install pedant-snippet` compiles: every supported language and
-# both graph producers. The installed application is the one that has to answer
+# all graph producers. The installed application is the one that has to answer
 # for a mixed repository, so it selects the whole closed table rather than a
 # profile a caller has to know to ask for.
 default = [
@@ -31,8 +31,22 @@ default = [
   "lang-python",
   "lang-bash",
   "lang-kotlin",
+  "lang-cpp",
+  "lang-cuda",
+  "lang-hip",
+  "lang-java",
+  "lang-csharp",
   "graph-rust",
   "graph-go",
+  "graph-ecmascript",
+  "graph-python",
+  "graph-cpp",
+  "graph-cuda",
+  "graph-hip",
+  "graph-java",
+  "graph-kotlin",
+  "graph-csharp",
+  "graph-bash",
 ]
 
 # One language each, and each one forwards to exactly one `pedant-syntax`
@@ -48,18 +62,27 @@ lang-python = ["pedant-syntax/ts-python"]
 lang-bash = ["pedant-syntax/ts-bash"]
 lang-kotlin = ["pedant-syntax/ts-kotlin"]
 
-# The two graph producers. Each one selects the resolution substrate and the
-# graph projector, and neither selects the judgment surface, the semantic tier,
-# rust-analyzer, or ECMAScript resolution — `pedant-core` is taken with
-# `default-features = false` below, so `checks` is off unless something names
-# it, and nothing here does.
-#
-# `graph-go` reaches `pedant-core/go-resolution` through `pedant-graph/go`
-# rather than naming it directly: the graph adapter and the resolution surface
-# it projects must never be selectable apart, and one forwarding edge is the
-# only shape in which they cannot be.
-graph-rust = ["lang-rust", "dep:pedant-core", "dep:pedant-graph"]
-graph-go = ["lang-go", "dep:pedant-core", "dep:pedant-graph", "pedant-graph/go"]
+lang-cpp = ["pedant-syntax/ts-cpp"]
+lang-cuda = ["pedant-syntax/ts-cuda"]
+lang-hip = ["pedant-syntax/ts-hip"]
+lang-java = ["pedant-syntax/ts-java"]
+lang-csharp = ["pedant-syntax/ts-csharp"]
+
+_graph = ["dep:pedant-core", "dep:pedant-graph"]
+_producer = ["_graph"]
+_direct = ["_graph"]
+_local = ["_direct", "pedant-graph/local"]
+graph-rust = ["lang-rust", "_producer"]
+graph-go = ["lang-go", "_producer", "_direct", "pedant-graph/go"]
+graph-ecmascript = ["lang-typescript", "lang-javascript", "_local", "_producer"]
+graph-python = ["lang-python", "_local", "_producer"]
+graph-cpp = ["lang-cpp", "_local", "_producer"]
+graph-cuda = ["lang-cuda", "graph-cpp"]
+graph-hip = ["lang-hip", "graph-cpp"]
+graph-java = ["lang-java", "_local", "_producer"]
+graph-kotlin = ["lang-kotlin", "_local", "_producer"]
+graph-csharp = ["lang-csharp", "_local", "_producer"]
+graph-bash = ["lang-bash", "_local", "_producer"]
 
 [dependencies]
 pedant-types = { version = "0.20.0", path = "../pedant-types" }
@@ -140,7 +163,21 @@ features = [
   "lang-python",
   "lang-bash",
   "lang-kotlin",
+  "lang-cpp",
+  "lang-cuda",
+  "lang-hip",
+  "lang-java",
+  "lang-csharp",
   "graph-rust",
   "graph-go",
+  "graph-ecmascript",
+  "graph-python",
+  "graph-cpp",
+  "graph-cuda",
+  "graph-hip",
+  "graph-java",
+  "graph-kotlin",
+  "graph-csharp",
+  "graph-bash",
 ]
 rustdoc-args = ["--cfg", "docsrs"]

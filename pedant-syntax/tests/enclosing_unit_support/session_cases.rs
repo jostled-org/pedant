@@ -449,6 +449,16 @@ fn enabled_cases() -> Box<[SessionCase]> {
         BASH_CASE,
         #[cfg(feature = "ts-kotlin")]
         KOTLIN_CASE,
+        #[cfg(feature = "ts-csharp")]
+        crate::session_probe::compiled_case(SyntaxLanguage::CSharp),
+        #[cfg(feature = "ts-java")]
+        crate::session_probe::compiled_case(SyntaxLanguage::Java),
+        #[cfg(feature = "ts-hip")]
+        crate::session_probe::compiled_case(SyntaxLanguage::Hip),
+        #[cfg(feature = "ts-cuda")]
+        crate::session_probe::compiled_case(SyntaxLanguage::Cuda),
+        #[cfg(feature = "ts-cpp")]
+        crate::session_probe::compiled_case(SyntaxLanguage::Cpp),
     ]
     .into_iter()
     .collect()

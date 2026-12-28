@@ -71,9 +71,7 @@ const PACKAGED_INSTALL_STEPS: &[&str] = &[
 /// Every source the journey repository holds, one per admitted language plus
 /// the three project authorities.
 ///
-/// The whole table is the claim. This build links seven grammars and both graph
-/// producers. The all-language search reads every row, because a fixture nobody
-/// asks about lets a binary that lost a language pass the journey unchanged.
+/// Search must reach all twelve languages in the installed binary.
 const JOURNEY_FIXTURE_SOURCES: &[&str] = &[
     "${journey_root}/Cargo.toml",
     "${journey_root}/crate-a/Cargo.toml",
@@ -86,6 +84,11 @@ const JOURNEY_FIXTURE_SOURCES: &[&str] = &[
     "${journey_root}/web/app.js",
     "${journey_root}/web/app.ts",
     "${journey_root}/android/Assemble.kt",
+    "${journey_root}/lib.cpp",
+    "${journey_root}/sum.cu",
+    "${journey_root}/add.hip",
+    "${journey_root}/Build.java",
+    "${journey_root}/Build.cs",
 ];
 
 /// Every question the CLI journey asks, in order.
@@ -115,9 +118,10 @@ const JOURNEY_QUESTIONS: &[&str] = &[
 /// One field per question, and never only the exit status: a binary that
 /// printed an empty envelope for everything would answer zero to every one.
 const JOURNEY_EXPECTATIONS: &[&str] = &[
-    "assert_journey_field projects '[.result[].language] | sort | unique | join(\",\")' \"go,rust\"",
+    "assert_journey_field projects '[.result[].language] | sort | unique | join(\",\")' \
+     \"bash,c_sharp,cpp,go,java,kotlin,python,rust,type_script\"",
     "assert_journey_field languages '[.result[].language] | unique | join(\",\")' \
-     \"bash,go,java_script,kotlin,python,rust,type_script\"",
+     \"bash,c_sharp,cpp,cuda,go,hip,java,java_script,kotlin,python,rust,type_script\"",
     "assert_journey_field search '.result | length' 1",
     "assert_journey_field entry '.result | length' 1",
     "assert_journey_field outline '.result.structures | length' 1",

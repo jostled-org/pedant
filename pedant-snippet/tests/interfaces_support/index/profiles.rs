@@ -90,6 +90,11 @@ const SOURCES: &[(Language, &str, &str)] = &[
     (Language::Go, "a.go", "package a\n\nfunc a() {}\n"),
     (Language::Bash, "a.sh", "a() {\n  true\n}\n"),
     (Language::Kotlin, "a.kt", "fun a() {}\n"),
+    (Language::Cpp, "a.cpp", "void a(){}"),
+    (Language::Cuda, "a.cu", "__global__ void a(){}"),
+    (Language::Hip, "a.hip", "__global__ void a(){}"),
+    (Language::Java, "a.java", "class a{}"),
+    (Language::CSharp, "a.cs", "class a{}"),
 ];
 
 /// A build reads every source in a language it links, and passes over the rest
@@ -106,7 +111,7 @@ fn code_intelligence_profiles_admit_only_their_own_languages() {
         &[],
         CodeIntelligenceLimits::default(),
     )
-    .expect("a repository of seven languages indexes in every profile");
+    .expect("a repository of twelve languages indexes in every profile");
 
     let enabled = expected_languages();
     let mut expected: Vec<&str> = SOURCES
@@ -128,12 +133,13 @@ fn code_intelligence_profiles_admit_only_their_own_languages() {
             .outline_file(path)
             .unwrap_or_else(|error| panic!("{path} outlines: {error}"));
         // Some languages state the file's module or package beside it.
-        let functions = outline
-            .result()
-            .structures()
-            .iter()
-            .filter(|structure| structure.kind() == StructureKind::Function);
-        assert_eq!(functions.count(), 1, "{path} states its one function");
+        let functions = outline.result().structures().iter().filter(|structure| {
+            matches!(
+                structure.kind(),
+                StructureKind::Function | StructureKind::Class
+            )
+        });
+        assert_eq!(functions.count(), 1, "{path} states its one declaration");
     }
 }
 
@@ -153,6 +159,11 @@ fn expected_languages() -> Box<[Language]> {
         (cfg!(feature = "lang-go"), Language::Go),
         (cfg!(feature = "lang-bash"), Language::Bash),
         (cfg!(feature = "lang-kotlin"), Language::Kotlin),
+        (cfg!(feature = "lang-cpp"), Language::Cpp),
+        (cfg!(feature = "lang-cuda"), Language::Cuda),
+        (cfg!(feature = "lang-hip"), Language::Hip),
+        (cfg!(feature = "lang-java"), Language::Java),
+        (cfg!(feature = "lang-csharp"), Language::CSharp),
     ])
 }
 
@@ -160,7 +171,17 @@ fn expected_languages() -> Box<[Language]> {
 fn expected_coverage() -> Box<[Language]> {
     selected(&[
         (cfg!(feature = "graph-rust"), Language::Rust),
+        (cfg!(feature = "graph-python"), Language::Python),
+        (cfg!(feature = "graph-ecmascript"), Language::JavaScript),
+        (cfg!(feature = "graph-ecmascript"), Language::TypeScript),
         (cfg!(feature = "graph-go"), Language::Go),
+        (cfg!(feature = "graph-bash"), Language::Bash),
+        (cfg!(feature = "graph-kotlin"), Language::Kotlin),
+        (cfg!(feature = "graph-cpp"), Language::Cpp),
+        (cfg!(feature = "graph-cuda"), Language::Cuda),
+        (cfg!(feature = "graph-hip"), Language::Hip),
+        (cfg!(feature = "graph-java"), Language::Java),
+        (cfg!(feature = "graph-csharp"), Language::CSharp),
     ])
 }
 

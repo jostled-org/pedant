@@ -27,8 +27,7 @@ pub(crate) const PACKAGED_WORKSPACE_SCRIPT: &str = ".github/scripts/check_packag
 
 /// That script in the two spellings its provers read it in.
 pub(crate) struct ProofScript {
-    /// The script exactly as tracked, for a claim about what one function body
-    /// holds line by line.
+    /// The entry point with each sourced proof section expanded in place.
     pub(crate) source: &'static str,
     /// The same script with every continued line folded onto one, for a claim
     /// about a whole command.
@@ -49,7 +48,15 @@ pub(crate) struct ProofScript {
 pub(crate) fn packaged_workspace_script() -> &'static ProofScript {
     static SCRIPT: OnceLock<ProofScript> = OnceLock::new();
     SCRIPT.get_or_init(|| {
-        let source: &'static str = Box::leak(read_text(PACKAGED_WORKSPACE_SCRIPT).into_boxed_str());
+        let mut script = read_text(PACKAGED_WORKSPACE_SCRIPT);
+        for section in ["stage", "archives", "journey"] {
+            let name = format!("packaged_workspace_{section}.sh");
+            let import = format!(r#". "${{script_dir}}/{name}""#);
+            assert_eq!(script.lines().filter(|line| *line == import).count(), 1);
+            let body = read_text(&format!(".github/scripts/{name}"));
+            script = script.replacen(&import, &body, 1);
+        }
+        let source: &'static str = Box::leak(script.into_boxed_str());
         ProofScript {
             source,
             joined: Box::leak(joined_lines(source)),

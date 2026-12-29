@@ -189,24 +189,18 @@ fn assert_persisted_profile_is_flat_and_exact(baselines: &baseline_store::Baseli
     assert_eq!(completeness.analyzed_files, 4);
     assert_eq!(completeness.skipped_files, 0);
 
-    let persisted: Vec<(Capability, &str, &str, usize)> = attestation
-        .profile
-        .findings
-        .iter()
-        .map(|finding| {
-            (
-                finding.capability,
-                &*finding.location.file,
-                &*finding.evidence,
-                finding.location.line,
-            )
-        })
-        .collect();
+    let findings = &attestation.profile.findings;
     assert_eq!(
-        persisted,
-        [(Capability::FileRead, "./src/util.rs", "std::fs", 1)],
-        "the persisted flat profile is exactly what the stored IR projects"
+        findings.len(),
+        1,
+        "only the metadata call reads the filesystem"
     );
+    let finding = &findings[0];
+    assert_eq!(finding.capability, Capability::FileRead);
+    assert_eq!(finding.location.file.as_ref(), "./src/util.rs");
+    assert_eq!(finding.evidence.as_ref(), "fs::metadata");
+    assert_eq!(finding.origin, Some(pedant_types::FindingOrigin::CodeSite));
+    assert_eq!((finding.location.line, finding.location.column), (2, 25));
 
     for field in ["\"symbols\"", "\"symbol_attribution\""] {
         assert!(

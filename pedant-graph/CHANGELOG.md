@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0](https://github.com/jostled-org/pedant/compare/pedant-graph-v0.10.0...pedant-graph-v0.11.0) - 2026-12-29
+
+### Fixed
+
+- *(supply-chain)* [**breaking**] keep verifying independent dependencies
+
 ## [0.10.0](https://github.com/jostled-org/pedant/compare/pedant-graph-v0.9.0...pedant-graph-v0.10.0) - 2026-12-29
 
 ### Added

@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.13.1](https://github.com/jostled-org/pedant/compare/pedant-lang-v0.13.0...pedant-lang-v0.13.1) - 2026-12-29
+
+### Other
+
+- updated the following local packages: pedant-syntax
+
 ## [0.13.0](https://github.com/jostled-org/pedant/compare/pedant-lang-v0.12.0...pedant-lang-v0.13.0) - 2026-12-29
 
 ### Added

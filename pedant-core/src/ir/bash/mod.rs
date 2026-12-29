@@ -1,9 +1,8 @@
 //! Bash facts, from one walk over a tree-sitter tree.
 //!
-//! [`extract_bash`](crate::ir::bash::extract_bash) parses a source and reads,
-//! in one pass, what the Bash checks judge: control flow in the Rust IR's own
-//! [`ControlFlowFact`] vocabulary, functions, and
-//! the single sites each Bash check is about.
+//! [`extract_bash`] records functions, control flow, and the sites each Bash
+//! check examines. It uses [`ControlFlowFact`](crate::ir::ControlFlowFact)
+//! to represent control flow in the same way as the Rust extractor.
 //!
 //! The Bash grammar cannot read some valid Bash, so a file it reads in part is
 //! not refused. Each top-level statement that holds code the parser guessed at

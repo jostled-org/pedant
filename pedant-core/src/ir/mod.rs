@@ -6,7 +6,6 @@
     feature = "python-ir"
 ))]
 mod around;
-/// Bash facts, from one walk over a tree-sitter tree.
 #[cfg(feature = "bash-ir")]
 pub mod bash;
 /// Normalized `#[cfg(…)]` conditions carried by the site inventory.
@@ -31,16 +30,13 @@ pub mod dataflow;
     feature = "python-ir"
 ))]
 mod extent;
-/// Single-pass AST visitor that populates [`FileIr`] from a parsed source file.
 pub mod extract;
 /// IR data structures: fact types, spans, and enums.
 pub mod facts;
 /// Structural fingerprints of functions, in any language.
 mod fingerprint;
-/// Go facts, from one parse.
 #[cfg(feature = "go-ir")]
 pub mod go;
-/// Kotlin facts, from one walk over a tree-sitter tree.
 #[cfg(feature = "kotlin-ir")]
 pub mod kotlin;
 /// A run of lines.
@@ -53,10 +49,8 @@ mod line_range;
     feature = "python-ir"
 ))]
 mod nesting;
-/// Python facts, from one walk over a tree-sitter tree.
 #[cfg(feature = "python-ir")]
 pub mod python;
-/// JavaScript and TypeScript facts, from one walk over a tree-sitter tree.
 #[cfg(feature = "script-ir")]
 pub mod script;
 /// Adapter for `ra_ap_ide` semantic analysis (type resolution, trait queries).

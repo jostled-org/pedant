@@ -1,4 +1,4 @@
-//! Single-pass AST extraction of a [`FileIr`].
+//! Extract [`FileIr`](crate::ir::FileIr) from a Rust syntax tree in one pass.
 //!
 //! The traversal is split by responsibility: `extractor` owns fact storage
 //! and traversal context, `visitor` is the `syn` dispatch that drives it,

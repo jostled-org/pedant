@@ -1,17 +1,14 @@
 //! JavaScript and TypeScript facts, from one walk over a tree-sitter tree.
 //!
-//! [`extract_script`](crate::ir::script::extract_script) parses a source in
-//! its [`ScriptDialect`](crate::ir::script::ScriptDialect) and reads, in
-//! one pass, what the script checks judge: control flow with its depth and
-//! enclosing branch, functions, classes, and single sites such as an `any`
-//! type or an empty `catch`. It refuses a tree the parser had to recover, so
-//! no check ever judges code the parser guessed at.
+//! [`extract_script`] parses a file in its [`ScriptDialect`]. It records
+//! control flow depth, enclosing branches, functions, classes, and sites
+//! such as an `any` type or an empty `catch`. It rejects trees that required
+//! parser recovery.
 //!
-//! [`extract_component`](crate::ir::script::extract_component) states the
-//! same facts for a Svelte component: each region of its scripts and markup is
-//! read in its own language, every position moves back to where the author
-//! wrote it, and the component's own constructs, its directives, slots, and
-//! `{@html}` tags, join the sites. Runes are read in every script, because
+//! [`extract_component`] collects the same facts for a Svelte component.
+//! It reads each script and markup region in its own language and maps
+//! positions back to the original component. It also records directives,
+//! slots, and `{@html}` tags. It reads runes in every script because
 //! `$state` means the same in a `.svelte.ts` module as in a component.
 //!
 //! These are facts, not opinions: no type here knows a threshold or a switch.

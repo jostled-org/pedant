@@ -1,12 +1,9 @@
 //! Kotlin facts, from one walk over a tree-sitter tree.
 //!
-//! [`extract_kotlin`](crate::ir::kotlin::extract_kotlin) parses a source and
-//! reads, in one pass, what the Kotlin checks judge: control flow in the Rust
-//! IR's own [`ControlFlowFact`] vocabulary,
-//! callables, types, how the file's top-level types connect, and the single
-//! sites each Kotlin check is about. It refuses a
-//! tree the parser had to recover, so no check ever judges code the parser
-//! guessed at.
+//! [`extract_kotlin`] records callables, types, relationships between top-level
+//! types, and the sites each Kotlin check examines. It represents control flow
+//! with [`ControlFlowFact`](crate::ir::ControlFlowFact) and rejects trees that
+//! required parser recovery.
 //!
 //! These are facts, not opinions: no type here knows a threshold or a switch.
 

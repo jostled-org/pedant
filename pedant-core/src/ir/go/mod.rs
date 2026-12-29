@@ -1,12 +1,10 @@
 //! Go facts, from one parse.
 //!
-//! [`extract_go`](crate::ir::go::extract_go) parses a source once. Its imports,
-//! declarations, bindings, and calls come from the one Go inventory,
-//! `pedant_syntax::go::GoFileFacts`. One walk over the same tree reads what
-//! that inventory does not state: control flow in the Rust IR's own
-//! [`ControlFlowFact`] vocabulary, how long each
-//! body is, and the single sites each Go check is about. It refuses a tree the
-//! parser had to recover, so no check ever judges code the parser guessed at.
+//! [`extract_go`] reads imports, declarations, bindings, and calls from
+//! `pedant_syntax::go::GoFileFacts`. It walks the same tree to measure body
+//! lengths, collect [`ControlFlowFact`](crate::ir::ControlFlowFact) records,
+//! and locate the sites each Go check examines. It rejects trees that
+//! required parser recovery.
 //!
 //! These are facts, not opinions: no type here knows a threshold or a switch.
 

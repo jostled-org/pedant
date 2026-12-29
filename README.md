@@ -60,7 +60,7 @@ In a Cargo workspace, start with dependencies you have reviewed. Run `pedant sup
 
 After a lockfile change, run `pedant supply-chain verify --fail-on new-dependency`. This flags new dependencies, new capabilities, and changes to the hashed source of the same version. Review the findings before accepting a new baseline with `pedant supply-chain update`.
 
-The [supply chain guide](examples/supply-chain-check.md) explains which source files count toward the hash and how to choose a CI policy.
+If one dependency cannot be verified, Pedant still checks the others. An unaccepted gap exits with code 2 even under `--fail-on none`. The [supply chain guide](examples/supply-chain-check.md#review-a-missing-module) explains how to review a specific missing module and see which package remains unchecked.
 
 ## Navigate a repository
 

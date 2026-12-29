@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use pedant_core::resolution::rust::{ResolutionLimits, RustProject};
 
-use super::dir::{entry_file_type, read_dir_sorted};
+use super::dir::{entry_file_type, optional_metadata, read_dir_sorted};
 use super::error::{SupplyChainError, path_text};
 
 /// Every directory under the vendor root that carries a `Cargo.toml`.
@@ -19,7 +19,7 @@ pub(super) fn vendored_project_dirs(
             continue;
         }
         let dir = entry.path();
-        if !dir.join("Cargo.toml").is_file() {
+        if !optional_metadata(&dir.join("Cargo.toml"))?.is_some_and(|entry| entry.is_file()) {
             continue;
         }
         dirs.push(dir);

@@ -68,6 +68,7 @@ mod module_candidates;
 /// Which child modules one Rust source declares, and how. The one reading
 /// [`test_identity`] walks a module path with.
 pub(crate) mod module_scan;
+mod primary_failures;
 /// One production tree, claimed whole: the shape a model states it in, and the
 /// walk that refuses a module nothing registered.
 pub(crate) mod production_tree;

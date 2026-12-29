@@ -55,6 +55,9 @@ pub struct FlatModuleFamily {
 #[derive(Debug, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct ConfigFile {
+    /// Reviewed coverage exceptions for Cargo dependency verification.
+    #[serde(default, rename = "supply-chain")]
+    pub supply_chain: super::supply_chain::SupplyChainConfig,
     /// Security gate rules configuration.
     #[serde(default)]
     pub gate: GateConfig,

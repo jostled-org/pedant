@@ -6,7 +6,25 @@ use super::attestation::CrateAttestation;
 use super::source_input::SourceFileInput;
 
 /// Dump one crate's attestation inputs for `--debug-package`.
-pub(super) fn emit_debug_package(stderr: &mut impl Write, attestation: &CrateAttestation) {
+pub(super) fn emit_debug_package(
+    stderr: &mut impl Write,
+    member: &pedant_core::resolution::rust::RustPackage,
+    result: Option<&CrateAttestation>,
+) {
+    match result {
+        Some(attestation) => emit_inputs(stderr, attestation),
+        None => crate::report_error(
+            stderr,
+            format_args!(
+                "debug-package: {}@{} incomplete, no attestation",
+                member.name(),
+                member.version()
+            ),
+        ),
+    }
+}
+
+fn emit_inputs(stderr: &mut impl Write, attestation: &CrateAttestation) {
     let content = &attestation.content;
     std::mem::drop(writeln!(
         stderr,

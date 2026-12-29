@@ -1,6 +1,7 @@
 //! Filesystem candidates and lookup directories for module declarations.
 
 use std::ffi::OsStr;
+use std::fs::Metadata;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -38,7 +39,11 @@ impl ModuleCandidate {
 ///
 /// When a `cfg_attr` applies every override, a build where no predicate
 /// holds uses the standard directory, so it joins the declared ones.
-pub(super) fn inline_directories(context: &ChildContext<'_>) -> Box<[PathBuf]> {
+pub(super) fn inline_directories(
+    store: &SourceStore,
+    context: &ChildContext<'_>,
+    site: &ClosureSite,
+) -> Result<Box<[PathBuf]>, SourceClosureFailure> {
     let declaration = context.declaration;
     let standard = context
         .frame
@@ -48,14 +53,14 @@ pub(super) fn inline_directories(context: &ChildContext<'_>) -> Box<[PathBuf]> {
         &*declaration.declared_paths,
         declaration.paths_are_conditional,
     ) {
-        ([], _) => Box::from([standard]),
+        ([], _) => Ok(Box::from([standard])),
         ([first, ..], false) => {
             let fallback = context.frame.declared_directory.join(&**first);
-            shipped_or(declared_directories(context), fallback)
+            shipped_or(store, site, declared_directories(context), fallback)
         }
         (_, true) => {
             let shipped = declared_directories(context).chain(std::iter::once(standard.clone()));
-            shipped_or(shipped, standard)
+            shipped_or(store, site, shipped, standard)
         }
     }
 }
@@ -71,12 +76,25 @@ fn declared_directories<'a>(context: &'a ChildContext<'_>) -> impl Iterator<Item
 
 /// The directories among `directories` this package actually ships, or
 /// `fallback` when it ships none.
-fn shipped_or(directories: impl Iterator<Item = PathBuf>, fallback: PathBuf) -> Box<[PathBuf]> {
-    let shipped: Box<[PathBuf]> = directories.filter(|directory| directory.is_dir()).collect();
-    match shipped.is_empty() {
-        true => Box::from([fallback]),
-        false => shipped,
+fn shipped_or(
+    store: &SourceStore,
+    site: &ClosureSite,
+    directories: impl Iterator<Item = PathBuf>,
+    fallback: PathBuf,
+) -> Result<Box<[PathBuf]>, SourceClosureFailure> {
+    let mut shipped = Vec::new();
+    for directory in directories {
+        if store
+            .candidate(&directory, site, Metadata::is_dir)?
+            .is_some()
+        {
+            shipped.push(directory);
+        }
     }
+    if shipped.is_empty() {
+        shipped.push(fallback);
+    }
+    Ok(shipped.into_boxed_slice())
 }
 
 /// Every source a `mod` item may select.
@@ -121,10 +139,9 @@ fn declared_candidate(
 ) -> Result<PathBuf, SourceClosureFailure> {
     let (site, declared) = request;
     let candidate = context.frame.declared_directory.join(declared);
-    match candidate.is_file() {
-        true => Ok(candidate),
-        false => Err(missing(store, site, &candidate)),
-    }
+    store
+        .candidate(&candidate, site, Metadata::is_file)?
+        .ok_or_else(|| missing(store, site, &candidate))
 }
 
 /// Every declared alternative this package can reach within its root.
@@ -137,8 +154,8 @@ fn reachable_alternatives(
     let mut reachable: Vec<ModuleCandidate> = Vec::new();
     for declared in alternatives {
         let candidate = context.frame.declared_directory.join(&**declared);
-        if reachable_alternative(store, &candidate, site)? {
-            reachable.push(ModuleCandidate::declared(candidate));
+        if let Some(path) = reachable_alternative(store, &candidate, site)? {
+            reachable.push(ModuleCandidate::declared(path));
         }
     }
     Ok(reachable)
@@ -189,13 +206,10 @@ fn reachable_alternative(
     store: &SourceStore,
     candidate: &Path,
     site: &ClosureSite,
-) -> Result<bool, SourceClosureFailure> {
-    match (
-        lexically_inside(store.root(), candidate),
-        candidate.is_file(),
-    ) {
-        (false, _) | (_, false) => Ok(false),
-        (true, true) => store.canonical_inside(candidate, site).map(|_| true),
+) -> Result<Option<PathBuf>, SourceClosureFailure> {
+    match lexically_inside(store.root(), candidate) {
+        false => Ok(None),
+        true => store.candidate(candidate, site, Metadata::is_file),
     }
 }
 
@@ -224,11 +238,12 @@ fn present_standard_candidate(
         .directory
         .join(module_file_name(&context.declaration.name))
         .join("mod.rs");
-    match (flat.is_file(), nested.is_file()) {
-        (true, true) => Err(ambiguous(store, site, &flat)),
-        (true, false) => Ok(Some(flat)),
-        (false, true) => Ok(Some(nested)),
-        (false, false) => Ok(None),
+    match (
+        store.candidate(&flat, site, Metadata::is_file)?,
+        store.candidate(&nested, site, Metadata::is_file)?,
+    ) {
+        (Some(_), Some(_)) => Err(ambiguous(store, site, &flat)),
+        (candidate, None) | (None, candidate) => Ok(candidate),
     }
 }
 

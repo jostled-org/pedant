@@ -460,6 +460,7 @@ cases!(visibility: [
 ]);
 
 cases!(config: [
+    test_supply_chain_rules_are_exact_and_unique,
     test_path_override_precedence_matches_documented_behavior,
     test_path_override_disabled_most_specific_wins,
     test_config_file_rejects_unknown_top_level_key,

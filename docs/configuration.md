@@ -4,13 +4,15 @@ Save the rules your team shares in `.pedant.toml` at the project root. Run [Peda
 
 ## Choose a configuration file
 
-Pedant uses the first file it finds in this order.
+For checks and gates, Pedant uses the first file it finds in this order.
 
 1. The file you pass with `--config`.
 2. `.pedant.toml` in the working directory. For `gate --project <ROOT>`, Pedant looks in `<ROOT>`.
 3. `$XDG_CONFIG_HOME/pedant/config.toml`. If `XDG_CONFIG_HOME` is unset, empty, or relative, Pedant uses `~/.config/pedant/config.toml`.
 
 Project settings replace the global file. Compare the [project example](../examples/project-config.toml) with the [global example](../examples/global-config.toml).
+
+`supply-chain verify` reads [missing-module exceptions](../examples/supply-chain-check.md#review-a-missing-module) only from a regular `.pedant.toml` beside the workspace lockfile. Global rules and path overrides cannot authorize an exception. A missing file gives verification an empty rule set. A symlink, unreadable file or invalid configuration stops verification before Cargo runs.
 
 ## Set a project policy
 

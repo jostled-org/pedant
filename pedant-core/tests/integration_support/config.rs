@@ -121,3 +121,45 @@ pub(crate) fn test_config_file_rejects_unknown_path_override_key() {
 
     assert!(error.to_string().contains("unknown field `unknown_key`"));
 }
+
+pub(crate) fn test_supply_chain_rules_are_exact_and_unique() {
+    let rule = r#"
+[[supply-chain.missing-module]]
+crate="sample"
+version="1.0.0+build"
+target-kind="lib"
+target="sample"
+declared-in="src/lib.rs"
+module="ghost"
+attempted="src/ghost.rs"
+reason="reviewed"
+"#;
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join(".pedant.toml");
+    let load = |body: &str| {
+        std::fs::write(&path, body).unwrap();
+        pedant_core::check_config::load_config_file(&path)
+    };
+    load(&format!("max_depth=2\n[gate]\n{rule}")).unwrap();
+    for (from, to) in [
+        ("reviewed", " "),
+        ("reviewed", " leading"),
+        ("reviewed", "a\\nb"),
+        ("reason=", "unknown="),
+        ("ghost", "*"),
+        ("1.0.0+build", "^1"),
+        ("lib\"", "other\""),
+        ("src/lib.rs", "./src/lib.rs"),
+        ("src/ghost.rs", "../ghost.rs"),
+        ("src/lib.rs", "/src/lib.rs"),
+        ("src/lib.rs", "C:/src/lib.rs"),
+        ("src/lib.rs", "src//lib.rs"),
+        ("src/lib.rs", "src\\\\lib.rs"),
+        ("src/lib.rs", "src/../lib.rs"),
+    ] {
+        assert!(load(&rule.replace(from, to)).is_err(), "{to:?}");
+    }
+    assert!(load(&format!("{rule}{}", rule.replace("reviewed", "second"))).is_err());
+    assert!(load(&format!("{rule}extra=true")).is_err());
+    assert!(load("[supply-chain]\nignore=true").is_err());
+}

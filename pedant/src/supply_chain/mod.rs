@@ -6,11 +6,13 @@ mod capability_text;
 mod commands;
 mod compare;
 mod completeness;
+mod coverage;
 mod debug_output;
 mod dir;
 mod discovery;
 mod error;
 mod github_output;
+mod policy;
 #[cfg(feature = "resolution-test-support")]
 mod receipt;
 mod report;

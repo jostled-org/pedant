@@ -251,9 +251,10 @@ fn inline_frames(
     inline: (u32, &mut Walk),
 ) -> Result<Vec<Frame>, SourceClosureFailure> {
     let (scope, walk) = inline;
-    let children = store.declarations((&*context.frame.source, scope), &module_site(context))?;
+    let site = module_site(context);
+    let children = store.declarations((&*context.frame.source, scope), &site)?;
     let mut frames = Vec::new();
-    for directory in inline_directories(context).into_vec() {
+    for directory in inline_directories(store, context, &site)?.into_vec() {
         frames.push(inline_frame(
             context,
             (scope, Arc::clone(&children), Arc::from(directory)),
@@ -319,8 +320,8 @@ fn external_frame<P: SourceSupply<RustFileInventory, RustSourceFault>>(
     walk: &mut Walk,
 ) -> Result<Option<Frame>, SourceClosureFailure> {
     let (candidate, site) = candidate;
-    let canonical = store.canonical_inside(&candidate.path, site)?;
-    let path = store.intern(provider, &canonical, site, context.frame.edition)?;
+    let canonical = candidate.path.as_path();
+    let path = store.intern(provider, canonical, site, context.frame.edition)?;
     check_instances(walk, context)?;
     let module = walk.push(RustModuleInstance {
         id: walk.next_id(),
@@ -336,12 +337,12 @@ fn external_frame<P: SourceSupply<RustFileInventory, RustSourceFault>>(
     match walk.ancestor_holds(context.frame.module, &path) {
         true => Ok(None),
         false => {
-            let declared: Arc<Path> = Arc::from(file_directory(&canonical));
+            let declared: Arc<Path> = Arc::from(file_directory(canonical));
             Ok(Some(Frame {
                 module,
                 declarations: store.declarations((&*path, 0), site)?,
                 source: path,
-                directory: external_child_directory(&canonical, candidate.declared, &declared),
+                directory: external_child_directory(canonical, candidate.declared, &declared),
                 declared_directory: declared,
                 depth: context.depth,
                 edition: context.frame.edition,

@@ -1,5 +1,6 @@
 use serde::Serialize;
 
+use super::coverage::CoverageGap;
 use crate::config::FailOn;
 use crate::github::AnnotationLevel;
 
@@ -41,11 +42,6 @@ impl FindingLevel {
             Self::AnalysisIncomplete => 0,
         }
     }
-
-    /// Shifted so `AnalysisIncomplete` outranks the "clean" floor of zero.
-    fn status_rank(self) -> usize {
-        self.severity_rank() + 1
-    }
 }
 
 #[derive(Serialize)]
@@ -57,19 +53,27 @@ pub(super) struct ReportFinding {
     pub(super) detail: Box<str>,
 }
 
-#[derive(Serialize)]
+#[derive(Default, Serialize)]
 pub(super) struct Report {
     pub(super) findings: Vec<ReportFinding>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(super) coverage_gaps: Vec<CoverageGap>,
 }
 
 /// The worst level present, or `clean` when nothing was found.
-pub(super) fn overall_status(findings: &[ReportFinding]) -> &'static str {
-    findings
+pub(super) fn overall_status(report: &Report) -> &'static str {
+    let worst = report
+        .findings
         .iter()
         .map(|finding| finding.level)
-        .max_by_key(|level| level.status_rank())
-        .map(FindingLevel::as_str)
-        .unwrap_or("clean")
+        .max_by_key(|level| level.severity_rank());
+    match worst {
+        None | Some(FindingLevel::AnalysisIncomplete) if !report.coverage_gaps.is_empty() => {
+            "verification-incomplete"
+        }
+        Some(level) => level.as_str(),
+        None => "clean",
+    }
 }
 
 pub(super) fn should_fail(findings: &[ReportFinding], fail_on: FailOn) -> bool {

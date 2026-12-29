@@ -14,10 +14,10 @@ inputs:
 
 outputs:
   status:
-    description: 'Overall result, the most severe finding present: hash-mismatch, new-capability, new-dependency, analysis-incomplete, or clean when there is none'
+    description: 'Highest status in order of precedence — hash-mismatch, new-capability, new-dependency, verification-incomplete, analysis-incomplete, clean'
     value: ${{ steps.scan.outputs.status }}
   report:
-    description: 'Path to the full JSON report'
+    description: 'Path to the JSON findings and any coverage_gaps, including reviewed exceptions'
     value: ${{ steps.scan.outputs.report }}
 
 runs:

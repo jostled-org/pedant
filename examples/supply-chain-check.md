@@ -76,7 +76,29 @@ Pass `--fail-on` to the CLI or set `fail-on` in the action. Each threshold inclu
 | `new-capability` | Also fails when an existing dependency gains a capability |
 | `new-dependency` | Also fails when a dependency has no baseline |
 
-Use `none` to report findings without failing on them. The `analysis-incomplete` status is advisory at every level. Inspect the report to see which parts of the scan were incomplete.
+Use `none` to report comparison findings without failing on them. The `analysis-incomplete` status is advisory at every level. It can occur when an older baseline lacks complete capability analysis.
+
+### Review a missing module
+
+When a dependency cannot be verified, Pedant continues comparing the others. For example, the published `rustls-webpki` 0.103.17 archive declares a test helper but omits its source. Review the archive and the diagnostic before committing an exception to the workspace `.pedant.toml` beside `Cargo.lock`.
+
+```toml
+[[supply-chain.missing-module]]
+crate = "rustls-webpki"
+version = "0.103.17"
+target-kind = "lib"
+target = "webpki"
+declared-in = "src/lib.rs"
+module = "test_utils"
+attempted = "src/test_utils.rs"
+reason = "The published archive omits the test helper declared in src/lib.rs."
+```
+
+**The entire package remains unverified.** Pedant prints the reason and skips its hash comparison. A same-version change in another dependency still fails at the default threshold. Neither `init` nor `update` accepts exceptions. Incomplete input prevents all baseline writes and pruning.
+
+Every field is required. Use the exact version, target kind (`lib`, `bin`, or `build-script`), name and package-relative paths. Each distinct missing declaration needs its own rule. A different version, an unreadable source, a parse error or a broken symlink remains a failure. If the source returns, verification automatically resumes for that package. Remove obsolete rules.
+
+Upgrade the CLI and pinned Action together before adding rules. Older config readers may reject the section. Remove it before rolling back. Existing baseline files need no conversion.
 
 ### Inputs
 
@@ -84,7 +106,15 @@ The [action](../.github/actions/supply-chain-check/action.yml) also accepts `bas
 
 ## Outputs
 
-The action exposes `status` and `report`. The status gives the most severe finding or `clean`. The report points to a JSON file with all findings.
+The action exposes `status` and `report`. Status precedence is `hash-mismatch`, `new-capability`, `new-dependency`, `verification-incomplete`, `analysis-incomplete`, then `clean`. A stronger finding can coexist with a gap.
+
+`report` points to JSON containing `findings` and, when present, `coverage_gaps`. Each gap identifies the failed stage, vendor directory, package name and version when known, whether it was `accepted`, and its `errors`. Matched errors carry the review `reason`. Inspect this array even when the command succeeds.
+
+| Exit | Meaning |
+| --- | --- |
+| 2 | Any unaccepted gap, even with `none`, or an operational failure such as failed vendoring. A completed scan publishes its report even with rejected gaps. |
+| 1 | A comparison meets the chosen threshold and there are no unaccepted gaps. |
+| 0 | No unaccepted gaps or blocking findings. Reviewed gaps still appear as warnings. |
 
 To read the status in a later step, give the verification step `id: supply-chain` and use this step after it.
 

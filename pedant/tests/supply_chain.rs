@@ -26,6 +26,9 @@ mod real_vendor;
 #[path = "supply_chain_support/journey.rs"]
 mod journey;
 
+#[path = "supply_chain_support/coverage_cases.rs"]
+mod coverage_cases;
+
 #[path = "supply_chain_support/guard_cases.rs"]
 mod guard_cases;
 
@@ -86,8 +89,8 @@ fn process_tree_fixture() {
 }
 
 /// The union of a package's primary target closures is exactly what a
-/// supply-chain command hashes, and any selected-source failure aborts every
-/// command with the baseline store byte-for-byte unchanged.
+/// supply-chain command hashes. Every unreviewed selected-source failure
+/// leaves the store byte-for-byte unchanged and exits with code 2.
 #[test]
 fn supply_chain_snapshot_journey_is_root_only_complete_and_failure_atomic() {
     journey::primary_target_union_is_root_only_and_complete();

@@ -26,7 +26,7 @@ pub(super) fn emit_github_output(report: &Report) -> Result<(), SupplyChainError
         .open(&github_output)
         .map_err(&fail)?;
     let report_file = write_report(report)?;
-    writeln!(output, "status={}", overall_status(&report.findings)).map_err(&fail)?;
+    writeln!(output, "status={}", overall_status(report)).map_err(&fail)?;
     writeln!(output, "report={}", report_file.path().display()).map_err(&fail)?;
     report_file
         .into_temp_path()

@@ -61,4 +61,4 @@ Review your current dependencies, run `pedant supply-chain init` locally, and co
 
 The [supply chain action](../.github/actions/supply-chain-check/action.yml) defaults to blocking changes in hashed source for the same package version. The example also blocks new capabilities and new dependencies.
 
-When the check fails, inspect the report before updating the baseline. The [supply chain guide](../examples/supply-chain-check.md) covers thresholds, reports, and dependency updates.
+When the check fails, inspect the report before updating the baseline. On revisions with [coverage reporting](../examples/supply-chain-check.md#outputs), inspect `coverage_gaps` even when the status names a stronger finding. Give the reporting step `if: always()` so it can read results on failure. Upgrade the pinned Action and local readers to a revision that supports the policy before adding missing-module exceptions.

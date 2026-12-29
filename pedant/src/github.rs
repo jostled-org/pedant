@@ -61,7 +61,7 @@ impl From<GateSeverity> for AnnotationLevel {
 ///
 /// `%` must be replaced first, or the escapes introduced below would be escaped
 /// again on their own percent signs.
-fn escape_message(raw: &str) -> Cow<'_, str> {
+pub(crate) fn escape_message(raw: &str) -> Cow<'_, str> {
     match raw.contains(['%', '\r', '\n']) {
         false => Cow::Borrowed(raw),
         true => Cow::Owned(

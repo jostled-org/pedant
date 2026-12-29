@@ -2,8 +2,8 @@
 //!
 //! The union case fixes what a package's primary targets reach. The failure
 //! table breaks one healthy vendored crate in each of the ways the
-//! specification calls security-fatal, and requires every command to refuse it
-//! with the baseline store byte-for-byte unchanged.
+//! specification calls security-fatal. Without a matching rule every command
+//! must reject the package and leave the baseline store byte-for-byte unchanged.
 
 use std::path::Path;
 

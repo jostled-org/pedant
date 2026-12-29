@@ -26,7 +26,7 @@ use std::sync::Arc;
 
 use pedant_types::SourceRecord;
 
-use crate::resolution::confinement::{ConfinementFault, canonical_present};
+use crate::resolution::confinement::{self, ConfinementFault, canonical_present};
 use crate::resolution::path_normalization::RelativePathError;
 use crate::resolution::read::{ByteCeilings, ReadFault};
 use crate::resolution::rust::edition::CargoEdition;
@@ -89,7 +89,42 @@ impl SourceStore {
         path: &Path,
         site: &ClosureSite,
     ) -> Result<PathBuf, SourceClosureFailure> {
-        canonical_present(self.root(), path).map_err(|fault| match fault {
+        canonical_present(self.root(), path).map_err(|fault| self.lookup_failure(path, site, fault))
+    }
+
+    /// Only a confirmed absence permits a missing-module diagnosis.
+    pub(super) fn candidate(
+        &self,
+        path: &Path,
+        site: &ClosureSite,
+        expected: fn(&std::fs::Metadata) -> bool,
+    ) -> Result<Option<PathBuf>, SourceClosureFailure> {
+        let result = confinement::canonical_inside(self.root(), path)
+            .map_err(|fault| self.lookup_failure(path, site, fault))?;
+        let canonical = match result {
+            Some(path) => path,
+            None => return Ok(None),
+        };
+        let metadata = std::fs::metadata(&canonical).map_err(|source| {
+            self.lookup_failure(path, site, ConfinementFault::Unreadable(source))
+        })?;
+        if !expected(&metadata) {
+            return Err(failure(
+                site.read_kind(),
+                (site, self.relative_of(path)),
+                format!("{site}: module candidate has the wrong file type"),
+            ));
+        }
+        Ok(Some(canonical))
+    }
+
+    fn lookup_failure(
+        &self,
+        path: &Path,
+        site: &ClosureSite,
+        fault: ConfinementFault,
+    ) -> SourceClosureFailure {
+        match fault {
             ConfinementFault::Unreadable(source) => failure(
                 site.read_kind(),
                 (site, self.relative_of(path)),
@@ -104,7 +139,7 @@ impl SourceStore {
             ConfinementFault::OutOfRoot { canonical } => {
                 outside_root(site, self.relative_of(path), &paths::path_text(&canonical))
             }
-        })
+        }
     }
 
     /// Instantiate `canonical` in this snapshot unless it is already held, and

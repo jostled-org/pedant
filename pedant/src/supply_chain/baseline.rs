@@ -7,7 +7,7 @@ use pedant_types::AttestationContent;
 use semver::Version;
 
 use super::attestation::CrateAttestation;
-use super::dir::{entry_file_type, read_dir_sorted};
+use super::dir::{entry_file_type, optional_metadata, read_dir_sorted};
 use super::error::{SupplyChainError, path_text, write_error};
 
 /// The only ecosystem this baseline store covers; also the first path segment.
@@ -21,15 +21,22 @@ pub(super) fn baseline_file_path(baseline_root: &Path, name: &str, version: &str
         .join(format!("{version}.json"))
 }
 
-pub(super) fn load_baseline(path: &Path) -> Result<AttestationContent, SupplyChainError> {
+pub(super) fn load_baseline(path: &Path) -> Result<Option<AttestationContent>, SupplyChainError> {
+    match optional_metadata(path)? {
+        None => return Ok(None),
+        Some(entry) if !entry.is_file() => return Err(SupplyChainError::NotFile(path_text(path))),
+        Some(_) => (),
+    }
     let raw = fs::read_to_string(path).map_err(|source| SupplyChainError::ReadFile {
         path: path_text(path),
         source,
     })?;
-    serde_json::from_str(&raw).map_err(|source| SupplyChainError::BaselineParse {
-        path: path_text(path),
-        source,
-    })
+    serde_json::from_str(&raw)
+        .map(Some)
+        .map_err(|source| SupplyChainError::BaselineParse {
+            path: path_text(path),
+            source,
+        })
 }
 
 pub(super) fn write_baseline_file(
@@ -155,7 +162,7 @@ pub(super) fn best_prior_baseline(
     baseline_dir: &Path,
     current_version: &str,
 ) -> Result<Option<PriorBaseline>, SupplyChainError> {
-    if !baseline_dir.is_dir() {
+    if optional_metadata(baseline_dir)?.is_none() {
         return Ok(None);
     }
 

@@ -3,13 +3,16 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use crate::config::FailOn;
+use crate::github::escape_message;
 
-use super::attestation::{CrateAttestation, collect_attestations};
+use super::attestation::{CrateAttestation, collect_attestations, visit_attestations};
 use super::baseline::{prune_stale_baselines, write_baseline_file};
 use super::compare::compare_attestation;
+use super::coverage::CoverageGap;
 use super::debug_output::emit_debug_package;
 use super::error::SupplyChainError;
 use super::github_output::emit_github_output;
+use super::policy::load_policy;
 use super::report::{Report, should_fail};
 use super::vendor::{current_workspace_root, vendor_cargo_deps};
 
@@ -93,17 +96,25 @@ fn verify_current_workspace(
     debug_package: Option<&str>,
     stderr: &mut impl Write,
 ) -> Result<Report, SupplyChainError> {
-    let attestations = attest_current_workspace()?;
-    let mut findings = Vec::new();
+    let root = current_workspace_root()?;
+    let policy = load_policy(&root)?;
+    let vendor = vendor_cargo_deps(&root)?;
+    let mut report = Report::default();
     let mut emitted_debug = false;
 
-    for attestation in &attestations {
-        if debug_package.is_some_and(|name| name == attestation.name.as_ref()) {
-            emit_debug_package(stderr, attestation);
+    visit_attestations(&vendor.vendor_root(), |directory, package, result| {
+        if let Some(member) = package.filter(|member| debug_package == Some(member.name())) {
+            emit_debug_package(stderr, member, result.as_ref().ok());
             emitted_debug = true;
         }
-        findings.extend(compare_attestation(baseline_root, attestation)?);
-    }
+        match result {
+            Ok(attestation) => compare_package(&mut report, baseline_root, directory, attestation),
+            Err(error) => report
+                .coverage_gaps
+                .push(CoverageGap::refusal(directory, package, error, &policy)),
+        }
+        Ok(())
+    })?;
 
     if let (Some(name), false) = (debug_package, emitted_debug) {
         std::mem::drop(writeln!(
@@ -112,16 +123,40 @@ fn verify_current_workspace(
         ));
     }
 
-    Ok(Report { findings })
+    Ok(report)
+}
+
+fn compare_package(
+    report: &mut Report,
+    baseline_root: &Path,
+    directory: &Path,
+    attestation: CrateAttestation,
+) {
+    match compare_attestation(baseline_root, &attestation) {
+        Ok(findings) => report.findings.extend(findings),
+        Err(error) => report.coverage_gaps.push(CoverageGap::comparison(
+            directory,
+            attestation.name,
+            attestation.version,
+            error,
+        )),
+    }
 }
 
 /// Print the findings, publish them, and pick the exit code.
 fn finalize_verify(report: Report, fail_on: FailOn, stderr: &mut impl Write) -> ExitCode {
+    let clean = report.findings.is_empty() && report.coverage_gaps.is_empty();
+    if !clean {
+        print_findings(&report);
+    }
+    for gap in &report.coverage_gaps {
+        print_gap(gap, stderr);
+    }
     if let Err(error) = emit_github_output(&report) {
         return report_failure(stderr, &error);
     }
 
-    if report.findings.is_empty() {
+    if clean {
         std::mem::drop(writeln!(
             std::io::stdout().lock(),
             "All dependencies match baselines."
@@ -129,7 +164,9 @@ fn finalize_verify(report: Report, fail_on: FailOn, stderr: &mut impl Write) -> 
         return ExitCode::from(0);
     }
 
-    print_findings(&report);
+    if report.coverage_gaps.iter().any(|gap| !gap.accepted) {
+        return ExitCode::from(2);
+    }
     match should_fail(&report.findings, fail_on) {
         true => ExitCode::from(1),
         false => ExitCode::from(0),
@@ -141,18 +178,51 @@ fn print_findings(report: &Report) {
     let mut stdout = std::io::stdout().lock();
     std::mem::drop(writeln!(
         stdout,
-        "=== Supply Chain Check: {} finding(s) ===",
-        report.findings.len()
+        "=== Supply Chain Check: {} finding(s){} ===",
+        report.findings.len(),
+        match report.coverage_gaps.len() {
+            0 => String::new(),
+            count => format!(", {count} coverage gap(s)"),
+        }
     ));
     for finding in &report.findings {
         std::mem::drop(writeln!(
             stdout,
-            "::{}::[{}] {}@{} — {}",
+            "::{}::{}",
             finding.level.annotation_level().command(),
-            finding.ecosystem,
-            finding.name,
-            finding.version,
-            finding.detail
+            escape_message(&format!(
+                "[{}] {}@{} — {}",
+                finding.ecosystem, finding.name, finding.version, finding.detail
+            ))
         ));
+    }
+}
+
+fn print_gap(gap: &CoverageGap, stderr: &mut impl Write) {
+    let (level, decision) = match gap.accepted {
+        true => ("warning", "accepted"),
+        false => ("error", "unaccepted"),
+    };
+    let name = gap.name.as_deref().unwrap_or(&gap.directory);
+    let identity = gap
+        .version
+        .as_deref()
+        .map_or_else(|| name.to_owned(), |version| format!("{name}@{version}"));
+    let mut stdout = std::io::stdout().lock();
+    for cause in &gap.errors {
+        let mut message = format!(
+            "[cargo] {identity} — verification incomplete ({}, {decision}): {}",
+            gap.stage, cause.detail
+        );
+        if let Some(reason) = &cause.reason {
+            message.push_str(&format!(" — reviewed exception: {reason}"));
+        }
+        std::mem::drop(writeln!(stdout, "::{level}::{}", escape_message(&message)));
+        if !gap.accepted {
+            crate::report_error(
+                stderr,
+                format_args!("error: {name}: {}", escape_message(&cause.detail)),
+            );
+        }
     }
 }

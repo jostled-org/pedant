@@ -16,8 +16,8 @@ use crate::resolution::rust::target::{CargoTargetKind, RustTarget};
 use crate::resolution::supply::SourceSupply;
 
 use super::authority;
-use super::closure::{self, ClosureEntry, UnitClosure};
-use super::error::RustSnapshotError;
+use super::closure::{self, ClosureEntry, UnitClosure, UnitWalk};
+use super::error::{RustSnapshotError, SourceClosureFailure};
 use super::source::RustSource;
 use super::store::{SourceStore, refuse};
 
@@ -82,23 +82,43 @@ impl RustPackageSnapshot {
     }
 }
 
-/// A package snapshot failed while validating the package or walking one
-/// primary target.
+#[derive(Debug)]
+struct TargetFailures {
+    target: TargetId,
+    failures: Box<[SourceClosureFailure]>,
+}
+
+/// A package snapshot failed validation or one or more primary targets failed.
 #[derive(Debug, thiserror::Error)]
 #[error("{source}")]
 pub struct RustPackageSnapshotError {
-    target: Option<TargetId>,
+    target: Option<Box<TargetId>>,
     #[source]
     source: RustSnapshotError,
+    later: Box<[TargetFailures]>,
 }
 
 impl RustPackageSnapshotError {
-    /// The primary target whose closure failed, when source traversal began.
+    /// The first failed primary target, when source traversal began.
     pub fn target(&self) -> Option<TargetId> {
-        self.target
+        self.target.as_deref().copied()
     }
 
-    /// Consume the package context and return the underlying typed failure.
+    /// All failed target walks in traversal order. Package authority failures
+    /// have no target. A terminal limit ends the walk after its own group.
+    pub fn target_failures(&self) -> impl Iterator<Item = (TargetId, &[SourceClosureFailure])> {
+        let first = match (self.target(), &self.source) {
+            (Some(id), RustSnapshotError::SourceClosure(error)) => Some((id, error.failures())),
+            _ => None,
+        };
+        first.into_iter().chain(
+            self.later
+                .iter()
+                .map(|group| (group.target, group.failures.as_ref())),
+        )
+    }
+
+    /// Consume the package context and return the first underlying failure.
     pub fn into_source(self) -> RustSnapshotError {
         self.source
     }
@@ -107,13 +127,7 @@ impl RustPackageSnapshotError {
         Self {
             target: None,
             source,
-        }
-    }
-
-    fn for_target(target: TargetId, source: RustSnapshotError) -> Self {
-        Self {
-            target: Some(target),
-            source,
+            later: Box::default(),
         }
     }
 }
@@ -131,31 +145,36 @@ pub(in crate::resolution::rust) fn build<P: SourceSupply<RustFileInventory, Rust
         .filter(|target| is_primary(target.kind()));
     let mut store = SourceStore::new(project.root(), project.limits());
     let mut targets = Vec::new();
+    let mut refusals = Vec::new();
     for target in primary_targets {
-        targets.push(build_target(&mut store, provider, target)?);
+        let entry = ClosureEntry::of_target(target);
+        let mut failures = Vec::new();
+        let walk = closure::walk_unit(&mut store, provider, &entry, &mut failures);
+        let terminal = matches!(walk, UnitWalk::Halted(_) | UnitWalk::Exhausted);
+        match (walk.completed(), failures.is_empty()) {
+            (Some(closure), true) => targets.push(target_snapshot(target, closure)),
+            _ => refusals.push(TargetFailures {
+                target: target.id(),
+                failures: failures.into_boxed_slice(),
+            }),
+        }
+        if terminal {
+            break;
+        }
+    }
+    let mut groups = refusals.into_iter();
+    if let Some(first) = groups.next() {
+        return Err(RustPackageSnapshotError {
+            target: Some(Box::new(first.target)),
+            source: refuse(&store, first.failures.into_vec()),
+            later: groups.collect(),
+        });
     }
     Ok(RustPackageSnapshot {
         package: id,
         targets: targets.into_boxed_slice(),
         sources: store.finish(),
     })
-}
-
-fn build_target<P: SourceSupply<RustFileInventory, RustSourceFault>>(
-    store: &mut SourceStore,
-    provider: &mut P,
-    target: &RustTarget,
-) -> Result<RustPrimaryTargetSnapshot, RustPackageSnapshotError> {
-    let entry = ClosureEntry::of_target(target);
-    let mut failures = Vec::new();
-    let closure = closure::walk_unit(store, provider, &entry, &mut failures).completed();
-    match (closure, failures.is_empty()) {
-        (Some(closure), true) => Ok(target_snapshot(target, closure)),
-        (None, _) | (Some(_), false) => Err(RustPackageSnapshotError::for_target(
-            target.id(),
-            refuse(store, failures),
-        )),
-    }
 }
 
 fn target_snapshot(target: &RustTarget, closure: UnitClosure) -> RustPrimaryTargetSnapshot {

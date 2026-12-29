@@ -33,8 +33,8 @@ pub(super) struct SelectedSource<'a> {
 }
 
 impl PackageSnapshots {
-    /// Snapshot every primary target of `package`, failing on the first target
-    /// whose closure is incomplete.
+    /// Snapshot every primary target of `package`, refusing the union
+    /// if any closure is incomplete.
     pub(super) fn take(
         project: &RustProject,
         package: &RustPackage,

@@ -9,7 +9,7 @@ use super::capability_text::{capability_list, capability_names};
 use super::completeness::{
     attestation_completeness_summary, attestation_is_complete, completeness_summary,
 };
-use super::error::SupplyChainError;
+use super::error::{SupplyChainError, path_text};
 use super::report::{FindingLevel, ReportFinding};
 
 /// Compare one crate against its baseline.
@@ -21,11 +21,10 @@ pub(super) fn compare_attestation(
     current: &CrateAttestation,
 ) -> Result<Vec<ReportFinding>, SupplyChainError> {
     let exact_baseline = baseline_file_path(baseline_root, &current.name, &current.version);
-    if !exact_baseline.is_file() {
-        return compare_new_or_upgraded_dependency(baseline_root, current);
-    }
-
-    let baseline = load_baseline(&exact_baseline)?;
+    let baseline = match load_baseline(&exact_baseline)? {
+        Some(baseline) => baseline,
+        None => return compare_new_or_upgraded_dependency(baseline_root, current),
+    };
     match baseline.source_hash == current.content.source_hash {
         true => Ok(Vec::new()),
         false => Ok(vec![finding(
@@ -45,11 +44,15 @@ fn compare_new_or_upgraded_dependency(
     current: &CrateAttestation,
 ) -> Result<Vec<ReportFinding>, SupplyChainError> {
     let baseline_dir = baseline_root.join(ECOSYSTEM).join(current.name.as_ref());
-    let Some(prior_baseline) = best_prior_baseline(&baseline_dir, &current.version)? else {
-        return Ok(new_dependency_findings(current));
+    let prior_baseline = match best_prior_baseline(&baseline_dir, &current.version)? {
+        Some(baseline) => baseline,
+        None => return Ok(new_dependency_findings(current)),
     };
 
-    let prior = load_baseline(&prior_baseline.path)?;
+    let prior = load_baseline(&prior_baseline.path)?.ok_or_else(|| SupplyChainError::ReadFile {
+        path: path_text(&prior_baseline.path),
+        source: std::io::ErrorKind::NotFound.into(),
+    })?;
     let prior_version = &prior_baseline.version;
     if let Some(finding) = incomplete_analysis_finding(&prior, current, prior_version) {
         return Ok(vec![finding]);

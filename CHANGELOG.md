@@ -10,6 +10,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.35.0](https://github.com/jostled-org/pedant/compare/pedant-v0.34.0...pedant-v0.35.0) - 2026-12-29
+
+### Added
+
+- *(snippet)* [**breaking**] support navigation and call graphs in 12 languages
+
+### Fixed
+
+- correct rust capability evidence and attribute macro callers
+
+### Other
+
+- *(supply-chain)* assert file read evidence at the metadata call
+- introduce pedant with a quick start and focused guides
+- name Jostled, LLC in copyright notices and ship both licenses
+
 ### Fixed
 
 - Follow explicit Rust aliases for filesystem, environment and process operations. Bare filesystem namespaces and exit statuses no longer trigger reads or execution. Glob imports, macros and cross-file aliases can still hide operations.

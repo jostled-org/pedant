@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0](https://github.com/jostled-org/pedant/compare/pedant-syntax-v0.11.0...pedant-syntax-v0.12.0) - 2026-12-29
+
+### Added
+
+- *(snippet)* [**breaking**] support navigation and call graphs in 12 languages
+
+### Fixed
+
+- correct rust capability evidence and attribute macro callers
+
+### Other
+
+- introduce pedant with a quick start and focused guides
+- name Jostled, LLC in copyright notices and ship both licenses
+
 ### Added
 
 - [**breaking**] Add C++, CUDA, HIP, Java and C# syntax languages. Retain local declaration, import and invocation facts in the same parse as the outline.

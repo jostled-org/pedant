@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.30.0](https://github.com/jostled-org/pedant/compare/pedant-core-v0.29.0...pedant-core-v0.30.0) - 2026-12-29
+
+### Added
+
+- *(snippet)* [**breaking**] support navigation and call graphs in 12 languages
+
+### Fixed
+
+- correct rust capability evidence and attribute macro callers
+
+### Other
+
+- *(core)* fix module links for rustdoc 1.101
+- introduce pedant with a quick start and focused guides
+- name Jostled, LLC in copyright notices and ship both licenses
+
 ### Added
 
 - Resolve calls and imports within bounded local source snapshots with the optional `local-resolution` feature.

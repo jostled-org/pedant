@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.0](https://github.com/jostled-org/pedant/compare/pedant-types-v0.20.0...pedant-types-v0.21.0) - 2026-12-29
+
+### Added
+
+- *(snippet)* [**breaking**] support navigation and call graphs in 12 languages
+
+### Fixed
+
+- correct rust capability evidence and attribute macro callers
+
+### Other
+
+- name Jostled, LLC in copyright notices and ship both licenses
+
 ### Changed
 
 - [**breaking**] Extend `Language` with C++, CUDA, HIP, Java and C# and `SymbolKind` with classes.

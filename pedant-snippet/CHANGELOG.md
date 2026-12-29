@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0](https://github.com/jostled-org/pedant/compare/pedant-snippet-v0.9.0...pedant-snippet-v0.10.0) - 2026-12-29
+
+### Added
+
+- *(snippet)* [**breaking**] support navigation and call graphs in 12 languages
+
+### Fixed
+
+- correct rust capability evidence and attribute macro callers
+
+### Other
+
+- introduce pedant with a quick start and focused guides
+- name Jostled, LLC in copyright notices and ship both licenses
+
 ### Changed
 
 - [**breaking**] Add local project authorities, callers and callees for ten languages. Enable every producer by default. Report possible call reasons and counts of unassigned calls. Refresh revision handles and cursors.

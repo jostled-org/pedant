@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.13.0](https://github.com/jostled-org/pedant/compare/pedant-lang-v0.12.0...pedant-lang-v0.13.0) - 2026-12-29
+
+### Added
+
+- *(snippet)* [**breaking**] support navigation and call graphs in 12 languages
+
+### Other
+
+- name Jostled, LLC in copyright notices and ship both licenses
+
 ## [0.12.0](https://github.com/jostled-org/pedant/compare/pedant-lang-v0.11.0...pedant-lang-v0.12.0) - 2026-12-20
 
 ### Added

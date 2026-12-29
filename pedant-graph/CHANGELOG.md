@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0](https://github.com/jostled-org/pedant/compare/pedant-graph-v0.9.0...pedant-graph-v0.10.0) - 2026-12-29
+
+### Added
+
+- *(snippet)* [**breaking**] support navigation and call graphs in 12 languages
+
+### Fixed
+
+- correct rust capability evidence and attribute macro callers
+
+### Other
+
+- introduce pedant with a quick start and focused guides
+- name Jostled, LLC in copyright notices and ship both licenses
+
 ### Added
 
 - Project validated local reports with the optional `local` adapter.
